@@ -13,7 +13,7 @@ rust-version = "1.100.1"
 authors = ["younsl <cysl@kakao.com>"]
 license = "Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/younsl/ct"
+repository = "https://github.com/younsl/addons"
 
 [workspace.dependencies]
 node-configuration-common = { path = "crates/common" }

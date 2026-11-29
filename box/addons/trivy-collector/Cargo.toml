@@ -16,7 +16,7 @@ edition = "2024"
 rust-version = "1.100.1"
 authors = ["younsl <cysl@kakao.com>"]
 license = "Apache-2.0"
-repository = "https://github.com/younsl/ct"
+repository = "https://github.com/younsl/addons"
 
 [workspace.dependencies]
 trivy-collector-core = { path = "crates/core" }
