@@ -122,17 +122,25 @@ export function UsersTable({ me, users }: { me: Me; users: User[] }) {
     },
     {
       header: t("common.status"),
-      accessorFn: (user) => (user.disabled ? 1 : 0),
+      accessorFn: (user) => (user.disabled ? 2 : user.lock_reason === "inactivity" ? 1 : 0),
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span
             className={
               row.original.disabled
                 ? "size-2 rounded-full bg-destructive"
-                : "size-2 rounded-full bg-[var(--fx-success)]"
+                : row.original.lock_reason === "inactivity"
+                  ? "size-2 rounded-full bg-[var(--fx-warning)]"
+                  : "size-2 rounded-full bg-[var(--fx-success)]"
             }
           />{" "}
-          {row.original.disabled ? t("common.status.disabled") : t("common.status.active")}
+          <span data-testid="value-user-status">
+            {row.original.disabled
+              ? t("common.status.disabled")
+              : row.original.lock_reason === "inactivity"
+                ? t("common.expired")
+                : t("common.status.active")}
+          </span>
         </span>
       ),
     },

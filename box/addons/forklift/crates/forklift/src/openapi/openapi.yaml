@@ -2524,7 +2524,7 @@ components:
           description: How many users hold this role.
     User:
       type: object
-      required: [created_at, disabled, email, failed_login_count, id, last_login_at, locked, lockout_enabled, protected, robot, roles, source, token_count, username]
+      required: [created_at, disabled, email, expires_at, failed_login_count, id, inactive_days, inactivity_lock_days, last_login_at, lock_reason, locked, lockout_enabled, protected, robot, roles, source, token_count, username]
       properties:
         id: { type: integer }
         username: { type: string }
@@ -2544,6 +2544,20 @@ components:
           items: { $ref: "#/components/schemas/RoleRef" }
         lockout_enabled: { type: boolean }
         locked: { type: boolean }
+        lock_reason:
+          type: string
+          enum: ["", failed-logins, inactivity]
+          description: Why the account is locked. An inactivity lock (shown as expired) refuses every credential of the account until an administrator unlocks it. Empty when not locked.
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the inactivity policy locks the account if it stays unused. Null when the policy is off or does not apply (robot, disabled, already locked, bootstrap admin).
+        inactive_days:
+          type: [integer, "null"]
+          description: Whole days since the account was last used (sign-in, token use or unlock). Null when the inactivity policy does not cover it.
+        inactivity_lock_days:
+          type: integer
+          description: The inactivity policy window in days. 0 when the policy is off.
         failed_login_count:
           type: integer
           description: Consecutive failed password logins; the account locks at the hard limit of 5. Reset on success or unlock.

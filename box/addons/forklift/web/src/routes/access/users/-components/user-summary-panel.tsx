@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useDateTime, useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { UserStatusHelp } from "@/routes/access/users/-components/user-status-help";
 
 import type { User } from "@/services/v1/openapi-types";
 
@@ -11,8 +12,12 @@ import type { User } from "@/services/v1/openapi-types";
 // this surfaces the account type, source, status and timestamps at a glance.
 export function UserSummaryPanel({ user }: { user: User }) {
   const { t } = useTranslation();
+  const expired = user.lock_reason === "inactivity";
   const fmtDate = useDateTime();
   const fmt = (iso: string | null) => fmtDate(iso) || "-";
+  const daysLeft = user.expires_at
+    ? Math.ceil((new Date(user.expires_at).getTime() - Date.now()) / 86_400_000)
+    : null;
 
   return (
     <Card size="sm" className="mb-4" data-testid="panel-summary">
@@ -29,11 +34,32 @@ export function UserSummaryPanel({ user }: { user: User }) {
               <span
                 className={cn(
                   "size-2 rounded-full",
-                  user.disabled ? "bg-destructive" : "bg-[var(--fx-success)]",
+                  user.disabled
+                    ? "bg-destructive"
+                    : expired
+                      ? "bg-[var(--fx-warning)]"
+                      : "bg-[var(--fx-success)]",
                 )}
               />
-              {user.disabled ? t("common.status.disabled") : t("common.status.active")}
-              {user.locked && <span className="text-muted-foreground">({t("common.locked")})</span>}
+              <UserStatusHelp user={user}>
+                {user.disabled
+                  ? t("common.status.disabled")
+                  : expired
+                    ? t("common.expired")
+                    : t("common.status.active")}
+                {user.locked && !expired && ` (${t("common.locked")})`}
+              </UserStatusHelp>
+              {daysLeft !== null && (
+                <span className="text-muted-foreground" data-testid="value-expires">
+                  (
+                  {daysLeft <= 0
+                    ? t("user.expires-due")
+                    : daysLeft === 1
+                      ? t("user.expires-days-left-one")
+                      : t("user.expires-days-left").replace("{count}", String(daysLeft))}
+                  )
+                </span>
+              )}
             </span>
           </SummaryItem>
           <SummaryItem label={t("common.email")} value={user.email || "-"} />

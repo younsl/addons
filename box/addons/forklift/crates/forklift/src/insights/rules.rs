@@ -294,8 +294,8 @@ pub const CATALOG: &[Rule] = &[
         audiences: &[Audience::Security, Audience::Devops],
         title: "Dormant accounts with access",
         rationale: "Accounts nobody uses are not watched. If their credentials leak, the access they still hold is used without anyone noticing.",
-        criteria: "Yellow: an enabled, non-robot account with at least one role has not signed in for 90 days (or never, and was created over 90 days ago).",
-        recommendation: "Disable accounts that are no longer needed, or remove their roles. With OIDC, check that leavers are removed from the mapped groups.",
+        criteria: "Yellow: an enabled, non-robot account with at least one role has not signed in for 90 days (or never, and was created over 90 days ago). Expired accounts are not counted.",
+        recommendation: "Disable accounts that are no longer needed, or remove their roles. With OIDC, check that leavers are removed from the mapped groups. The inactivity lock (FORKLIFT_INACTIVITY_LOCK_DAYS) expires unused accounts on its own.",
     },
     Rule {
         id: "locked-accounts",
@@ -1287,6 +1287,7 @@ fn stale_accounts(s: &DataSnapshot) -> Option<Finding> {
         .filter(|u| {
             !u.disabled
                 && !u.robot
+                && !u.inactivity_locked()
                 && s.roles_by_user.get(&u.id).is_some_and(|r| !r.is_empty())
                 && u.last_login_at
                     .map_or(u.created_at < s.now - DORMANT, |at| at < s.now - DORMANT)
@@ -1391,6 +1392,7 @@ fn locked_accounts(s: &DataSnapshot) -> Option<Finding> {
     let rows: Vec<Affected> = s
         .users
         .iter()
+        .filter(|u| !u.inactivity_locked())
         .filter_map(|u| {
             u.locked_at.map(|at| {
                 user_affected(

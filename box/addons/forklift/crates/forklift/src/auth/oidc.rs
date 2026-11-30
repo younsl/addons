@@ -305,6 +305,9 @@ pub async fn handle_callback(State(svc): State<Arc<Service>>, req: Request) -> R
     if u.robot || u.disabled {
         return text_error(StatusCode::FORBIDDEN, "account may not log in");
     }
+    if u.inactivity_locked() {
+        return redirect(ACCOUNT_EXPIRED_REDIRECT);
+    }
     // Materialize the user's group-mapped forklift roles so the assignment is
     // durable and visible in the UI, syncing on every login to track the
     // identity provider's current group membership. Best-effort: effective
@@ -336,6 +339,10 @@ pub async fn handle_logout() -> Response {
     super::middleware::clear_session_cookie(&mut resp);
     resp
 }
+
+/// Where a sign-in refused by the inactivity lock lands. The login page
+/// explains the lock in the visitor's language.
+const ACCOUNT_EXPIRED_REDIRECT: &str = "/login?error=account-expired";
 
 fn redirect(location: &str) -> Response {
     let mut resp = Response::new(axum::body::Body::empty());

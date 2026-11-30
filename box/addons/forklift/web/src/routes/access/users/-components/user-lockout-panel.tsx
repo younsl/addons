@@ -43,7 +43,7 @@ export function UserLockoutPanel({
           />
           <span>{user.lockout_enabled ? t("user.lockout-enabled") : t("user.lockout-disabled")}</span>
         </label>
-        {user.locked && (
+        {user.locked && user.lock_reason !== "inactivity" && (
           <div className="mt-4 flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:flex-wrap max-sm:items-stretch">
             <StateBadge state="locked">{t("common.locked")}</StateBadge>
             <Button

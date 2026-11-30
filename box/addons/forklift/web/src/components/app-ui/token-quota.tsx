@@ -27,9 +27,33 @@ export const MAX_FAILED_LOGINS = 5;
 // current usage and the allocated limit. Currently the only quota is access
 // tokens; the table generalizes to more. Shared by the admin user detail page
 // and the self-service tokens page so a user can see their own quota.
-export function QuotasPanel({ tokenUsed, loginFailures, robot }: { tokenUsed: number; loginFailures?: number; robot?: boolean }) {
+export function QuotasPanel({
+  tokenUsed,
+  loginFailures,
+  robot,
+  inactiveDays,
+  inactivityLockDays,
+}: {
+  tokenUsed: number;
+  loginFailures?: number;
+  robot?: boolean;
+  inactiveDays?: number | null;
+  inactivityLockDays?: number;
+}) {
   const { t } = useTranslation();
-  const quotas = [
+  const amount = (value: number, unit?: "days") =>
+    unit === "days"
+      ? (value === 1 ? t("quota.days-one") : t("quota.days")).replace("{count}", String(value))
+      : value;
+  const quotas: {
+    name: string;
+    description: string;
+    type: string;
+    typeDesc: string;
+    current: number | null;
+    limit: number | null;
+    unit?: "days";
+  }[] = [
     {
       name: t("quota.access-tokens"),
       description: t("quota.access-tokens-desc"),
@@ -50,6 +74,19 @@ export function QuotasPanel({ tokenUsed, loginFailures, robot }: { tokenUsed: nu
           typeDesc: robot ? t("quota.login-failures-robot-desc") : t("quota.hard-limit-desc"),
           current: robot ? null : loginFailures,
           limit: robot ? null : MAX_FAILED_LOGINS,
+        }]
+      : []),
+    // Shown only where the policy is on and the caller knows it (the admin
+    // user detail page). An account the policy skips renders as not applicable.
+    ...(inactivityLockDays
+      ? [{
+          name: t("quota.inactive-days"),
+          description: inactiveDays == null ? t("quota.inactive-days-exempt-desc") : t("quota.inactive-days-desc"),
+          type: inactiveDays == null ? t("quota.not-applicable") : t("quota.soft-limit"),
+          typeDesc: inactiveDays == null ? t("quota.inactive-days-exempt-desc") : t("quota.soft-limit-desc"),
+          current: inactiveDays ?? null,
+          limit: inactiveDays == null ? null : inactivityLockDays,
+          unit: "days" as const,
         }]
       : []),
   ];
@@ -90,8 +127,8 @@ export function QuotasPanel({ tokenUsed, loginFailures, robot }: { tokenUsed: nu
                         <TooltipContent>{q.typeDesc}</TooltipContent>
                       </Tooltip>
                     </TableCell>
-                    <TableCell className={cn("tabular-nums", atCap && "text-destructive", q.current === null && "text-muted-foreground")}>{q.current ?? t("quota.not-applicable")}</TableCell>
-                    <TableCell className={cn("tabular-nums", q.limit === null && "text-muted-foreground")}>{q.limit ?? t("quota.not-applicable")}</TableCell>
+                    <TableCell className={cn("tabular-nums", atCap && "text-destructive", q.current === null && "text-muted-foreground")}>{q.current === null ? t("quota.not-applicable") : amount(q.current, q.unit)}</TableCell>
+                    <TableCell className={cn("tabular-nums", q.limit === null && "text-muted-foreground")}>{q.limit === null ? t("quota.not-applicable") : amount(q.limit, q.unit)}</TableCell>
                   </TableRow>
                 );
               })}

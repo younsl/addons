@@ -71,6 +71,7 @@ All settings are environment variables (the Helm chart maps values to them).
 | `FORKLIFT_OCI_UPLOAD_SESSION_TTL` | `24h` | Age at which an incomplete OCI push session is pruned |
 | `FORKLIFT_OCI_PRUNE_INTERVAL` | `1h` | How often the leader prunes unreachable OCI objects |
 | `FORKLIFT_BOOTSTRAP_ADMIN_USER` / `_PASSWORD` | `admin` / (none) | Seed first admin on empty install |
+| `FORKLIFT_INACTIVITY_LOCK_DAYS` | `60` | Days without a sign-in or token use after which an account expires: password, OIDC, session and token are refused until an administrator unlocks it. Robot accounts and the bootstrap admin are exempt. `0` turns the policy off, and accounts already expired stay so until unlocked |
 | `FORKLIFT_OIDC_ENABLED` | `false` | Enable Keycloak OIDC login |
 | `FORKLIFT_OIDC_ISSUER_URL` / `_CLIENT_ID` / `_CLIENT_SECRET` / `_REDIRECT_URL` | | OIDC settings |
 | `FORKLIFT_OIDC_GROUPS_CLAIM` | `groups` | Claim mapped to roles |

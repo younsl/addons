@@ -9,6 +9,10 @@ pub(crate) const PG_MIGRATIONS: &[(&str, &str)] = &[
         "0002_leader_jobs.sql",
         include_str!("migrations_pg/0002_leader_jobs.sql"),
     ),
+    (
+        "0003_user_inactivity_lock.sql",
+        include_str!("migrations_pg/0003_user_inactivity_lock.sql"),
+    ),
 ];
 
 /// (file name, SQL body) pairs sorted by name; names look like `0001_init.sql`.
@@ -209,5 +213,9 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     (
         "0050_leader_jobs.sql",
         include_str!("migrations/0050_leader_jobs.sql"),
+    ),
+    (
+        "0051_user_inactivity_lock.sql",
+        include_str!("migrations/0051_user_inactivity_lock.sql"),
     ),
 ];

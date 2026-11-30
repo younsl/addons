@@ -44,6 +44,12 @@ pub(super) async fn login(State(h): State<Arc<Handler>>, request: Request) -> Re
                 "account locked: too many failed attempts, contact an administrator",
             );
         }
+        Err(auth::Error::AccountInactive) => {
+            return write_error(
+                StatusCode::FORBIDDEN,
+                "account locked for inactivity, contact an administrator",
+            );
+        }
         Err(_) => return write_error(StatusCode::UNAUTHORIZED, "invalid credentials"),
     };
     // Best-effort: a bookkeeping failure must not block the login.
@@ -699,6 +705,17 @@ struct UserDTO {
     // Account lockout fields.
     lockout_enabled: bool,
     locked: bool,
+    /// Why the account is locked: `failed-logins` or `inactivity`. Empty when
+    /// it is not locked.
+    lock_reason: &'static str,
+    /// When the inactivity policy locks the account if it stays unused. Null
+    /// when the policy does not apply to it.
+    expires_at: Option<DateTime<Utc>>,
+    /// Whole days since the account was last used. Null when the inactivity
+    /// policy does not cover it.
+    inactive_days: Option<i64>,
+    /// The inactivity policy window in days. 0 when the policy is off.
+    inactivity_lock_days: i64,
     /// The consecutive failed-password count that feeds the lockout threshold;
     /// reset to 0 on success or unlock.
     failed_login_count: i64,
@@ -711,8 +728,33 @@ struct UserDTO {
 }
 
 impl Handler {
-    fn to_user_dto(&self, u: User, roles: &[Role], token_count: i64) -> UserDTO {
+    /// Idle state under the inactivity policy, by user id. A failure only
+    /// hides it, so it does not fail the request.
+    async fn inactivity_overview(&self) -> HashMap<i64, auth::Idle> {
+        let Some(authz) = &self.authz else {
+            return HashMap::new();
+        };
+        authz.inactivity_overview().await.unwrap_or_else(|err| {
+            tracing::warn!(err = %err, "inactivity overview");
+            HashMap::new()
+        })
+    }
+
+    fn to_user_dto(
+        &self,
+        u: User,
+        roles: &[Role],
+        token_count: i64,
+        idle: Option<auth::Idle>,
+    ) -> UserDTO {
         let locked = u.locked();
+        let lock_reason = if u.inactivity_locked() {
+            "inactivity"
+        } else if locked {
+            "failed-logins"
+        } else {
+            ""
+        };
         let protected = self
             .authz
             .as_ref()
@@ -735,6 +777,13 @@ impl Handler {
                 .collect(),
             lockout_enabled: u.lockout_enabled,
             locked,
+            lock_reason,
+            expires_at: idle.and_then(|idle| idle.expires_at),
+            inactive_days: idle.map(|idle| (Utc::now() - idle.last_active).num_days().max(0)),
+            inactivity_lock_days: self
+                .authz
+                .as_ref()
+                .map_or(0, |authz| authz.inactivity_lock_days()),
             failed_login_count: u.failed_login_count,
             protected,
             token_count,
@@ -755,13 +804,15 @@ pub(super) async fn list_users(State(h): State<Arc<Handler>>) -> Response {
         Ok(tokens_by) => tokens_by,
         Err(err) => return map_error(err),
     };
+    let idle_by = h.inactivity_overview().await;
     let empty: Vec<Role> = Vec::new();
     let out: Vec<UserDTO> = users
         .into_iter()
         .map(|u| {
             let roles = roles_by.get(&u.id).unwrap_or(&empty).clone();
             let tokens = tokens_by.get(&u.id).copied().unwrap_or_default();
-            h.to_user_dto(u, &roles, tokens)
+            let idle = idle_by.get(&u.id).copied();
+            h.to_user_dto(u, &roles, tokens, idle)
         })
         .collect();
     write_json(StatusCode::OK, out)
@@ -963,7 +1014,7 @@ pub(super) async fn update_user(
         }
     }
     if req.unlock == Some(true)
-        && let Err(err) = h.store.reset_failed_login(id).await
+        && let Err(err) = h.store.unlock_user(id).await
     {
         return map_error(err);
     }
@@ -981,7 +1032,11 @@ pub(super) async fn update_user(
         Err(err) => return map_error(err),
     };
     let roles = roles_by.get(&id).cloned().unwrap_or_default();
-    write_json(StatusCode::OK, h.to_user_dto(target, &roles, token_count))
+    let idle = h.inactivity_overview().await.get(&id).copied();
+    write_json(
+        StatusCode::OK,
+        h.to_user_dto(target, &roles, token_count, idle),
+    )
 }
 
 pub(super) async fn delete_user(

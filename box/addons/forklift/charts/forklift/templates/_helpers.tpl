@@ -519,6 +519,8 @@ credential chain (EKS IRSA / Pod Identity).
   value: {{ .Values.audit.downloadRetention | quote }}
 - name: FORKLIFT_SESSION_TTL
   value: {{ .Values.auth.sessionTTL | quote }}
+- name: FORKLIFT_INACTIVITY_LOCK_DAYS
+  value: {{ .Values.auth.inactivityLockDays | quote }}
 {{- if eq (include "forklift.haEnabled" .) "true" }}
 - name: FORKLIFT_HA_ENABLED
   value: "true"

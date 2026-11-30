@@ -10,7 +10,7 @@ Lightweight Kubernetes-native artifact repository (Maven, npm, Cargo, Go, PyPI) 
 
 | Repository | Name | Version |
 |------------|------|---------|
-| https://seaweedfs.github.io/seaweedfs/helm | seaweedfs | 4.52.0 |
+| https://seaweedfs.github.io/seaweedfs/helm | seaweedfs | 4.55.0 |
 
 ## Installation
 
@@ -211,6 +211,7 @@ The following table lists the configurable parameters and their default values.
 | seaweedfs.allInOne.tolerations | string | `""` | Pod tolerations as a multi-line string. Subchart default. |
 | auth.anonymousRead | bool | `false` | Allow unauthenticated read (pull) access. |
 | auth.sessionTTL | string | `"12h"` | Session cookie lifetime. |
+| auth.inactivityLockDays | int | `60` | Days without a sign-in or token use after which an account expires and stays locked until an administrator unlocks it. Robot accounts and the bootstrap admin are exempt. 0 turns the policy off. |
 | auth.sessionSecret | string | `""` | Session cookie signing secret, shared across replicas. Empty generates one into the chart Secret. |
 | auth.bootstrap.adminUser | string | `"admin"` | Admin username seeded on first run. |
 | auth.bootstrap.adminPassword | string | `""` | Admin password seeded on first run. Empty generates one into the chart Secret (key: bootstrap-admin-password). |

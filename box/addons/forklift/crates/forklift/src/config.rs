@@ -317,6 +317,9 @@ pub struct AuthConfig {
     /// first login.
     pub bootstrap_admin_user: String,
     pub bootstrap_admin_password: String,
+    /// Locks an account nobody has used for this long, until an administrator
+    /// unlocks it. Zero turns the policy off.
+    pub inactivity_lock: Duration,
 
     pub oidc: OIDCConfig,
     pub rbac: RBACConfig,
@@ -556,6 +559,9 @@ impl Config {
                 anonymous_read: env_bool("FORKLIFT_ANONYMOUS_READ", false),
                 bootstrap_admin_user: env("FORKLIFT_BOOTSTRAP_ADMIN_USER", "admin"),
                 bootstrap_admin_password: env("FORKLIFT_BOOTSTRAP_ADMIN_PASSWORD", ""),
+                inactivity_lock: Duration::from_hours(
+                    24 * env_int("FORKLIFT_INACTIVITY_LOCK_DAYS", 60).max(0) as u64,
+                ),
                 oidc: OIDCConfig {
                     enabled: env_bool("FORKLIFT_OIDC_ENABLED", false),
                     issuer_url: env("FORKLIFT_OIDC_ISSUER_URL", ""),

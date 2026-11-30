@@ -535,6 +535,10 @@ export interface User {
   roles: RoleRef[];
   lockout_enabled: boolean;
   locked: boolean;
+  lock_reason?: "" | "failed-logins" | "inactivity";
+  expires_at?: string | null;
+  inactive_days?: number | null;
+  inactivity_lock_days?: number;
   // failed_login_count: consecutive failed password logins (locks at 5).
   failed_login_count?: number;
   // protected: the default admin, which cannot be locked out.

@@ -10,7 +10,7 @@ sources:
   - https://github.com/younsl/addons/tree/main/box/addons/forklift/charts/forklift
 dependencies:
   - name: seaweedfs
-    version: "4.52.0"
+    version: "4.55.0"
     repository: https://seaweedfs.github.io/seaweedfs/helm
     condition: seaweedfs.enabled
 maintainers:
@@ -28,6 +28,10 @@ keywords:
   - nexus
 annotations:
   artifacthub.io/changes: |
+    - kind: added
+      description: "auth.inactivityLockDays (default 60) expires an account with no sign-in and no token use for that many days, until an administrator unlocks it. 0 turns the policy off"
+    - kind: changed
+      description: "Bundled SeaweedFS subchart bumped from 4.52.0 to 4.55.0 (image chrislusf/seaweedfs:4.55). The all-in-one Deployment uses the Recreate strategy, so object storage is briefly unavailable during the upgrade"
     - kind: fixed
       description: "appVersion 0.22.2. Analyze now on the security insights page keeps showing the run until its report lands on an active-active install, instead of going back to idle with the old report"
     - kind: fixed

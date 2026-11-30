@@ -66,7 +66,7 @@ The categories are:
 | EX-01 | `public-repositories` | High (any hosted) or Medium | Exposure | Security, DevOps | A repository allows anonymous downloads |
 | EX-02 | `plaintext-upstream` | High | Exposure | DevOps | A proxy fetches from an `http://` upstream |
 | AC-01 | `admin-sprawl` | Medium | Access | Security | More than 3 enabled accounts hold admin on `*` |
-| AC-02 | `stale-accounts` | Medium | Access | Security, DevOps | An enabled human account with a role has not signed in for 90 days |
+| AC-02 | `stale-accounts` | Medium | Access | Security, DevOps | An enabled human account with a role has not signed in for 90 days. Accounts expired by the inactivity lock are not counted |
 | AC-03 | `locked-accounts` | Info | Access | Security | An account is locked after failed sign-ins |
 | AC-04 | `tokens-no-expiry` | High (any admin-owned) or Medium | Access | Security | An access token has no expiry |
 | AC-05 | `tokens-unscoped-admin` | High | Access | Security, DevOps | An administrator's token carries no scopes |

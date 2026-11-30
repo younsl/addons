@@ -659,3 +659,92 @@ async fn user_lockout_toggle() {
         "lockout_enabled should be false after disable"
     );
 }
+
+#[tokio::test]
+async fn inactivity_lock_is_reported_and_unlocked() {
+    let srv = new_test_server().await;
+
+    let resp = srv
+        .admin_do(
+            Method::POST,
+            "/users",
+            r#"{"username":"idle","password":"pw123456"}"#,
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::CREATED, "{}", resp.text());
+    let id = resp.json()["id"].as_i64().expect("user id");
+
+    let users = srv.admin_do(Method::GET, "/users", "").await.json();
+    assert!(
+        find_user(&users, "idle").expect("idle")["expires_at"].is_null(),
+        "the test server runs without the policy"
+    );
+
+    assert!(srv.store.lock_inactive_user(id).await.expect("lock"));
+    let users = srv.admin_do(Method::GET, "/users", "").await.json();
+    let idle = find_user(&users, "idle").expect("idle");
+    assert!(
+        idle["locked"] == true && idle["lock_reason"] == "inactivity",
+        "flags: {idle}"
+    );
+
+    let resp = srv
+        .anon_do(
+            Method::POST,
+            "/login",
+            r#"{"username":"idle","password":"pw123456"}"#,
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::FORBIDDEN, "{}", resp.text());
+
+    let resp = srv
+        .admin_do(Method::PUT, &format!("/users/{id}"), r#"{"unlock":true}"#)
+        .await;
+    assert_eq!(resp.status, StatusCode::OK, "{}", resp.text());
+    assert!(
+        resp.json()["locked"] == false && resp.json()["lock_reason"] == "",
+        "after unlock: {}",
+        resp.text()
+    );
+}
+
+#[tokio::test]
+async fn user_reports_when_it_expires() {
+    let srv = forklift::testing::api::new_test_server_opts(forklift::auth::Options {
+        session_secret: b"test-secret-test-secret-test-secret".to_vec(),
+        bootstrap_admin_user: "admin".to_string(),
+        inactivity_lock: std::time::Duration::from_hours(90 * 24),
+        ..Default::default()
+    })
+    .await;
+
+    let resp = srv
+        .admin_do(
+            Method::POST,
+            "/users",
+            r#"{"username":"fresh","password":"pw123456"}"#,
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::CREATED, "{}", resp.text());
+
+    let users = srv.admin_do(Method::GET, "/users", "").await.json();
+    let fresh = find_user(&users, "fresh").expect("fresh");
+    let created = chrono::DateTime::parse_from_rfc3339(fresh["created_at"].as_str().unwrap());
+    let expires = chrono::DateTime::parse_from_rfc3339(fresh["expires_at"].as_str().unwrap());
+    assert_eq!(
+        expires.unwrap() - created.unwrap(),
+        chrono::TimeDelta::days(90)
+    );
+    assert!(
+        fresh["inactive_days"] == 0 && fresh["inactivity_lock_days"] == 90,
+        "quota: {fresh}"
+    );
+    assert!(
+        find_user(&users, "admin").expect("admin")["inactive_days"].is_null(),
+        "the bootstrap admin has no idle quota"
+    );
+    assert!(
+        find_user(&users, "admin").expect("admin")["expires_at"].is_null(),
+        "the bootstrap admin never expires"
+    );
+}

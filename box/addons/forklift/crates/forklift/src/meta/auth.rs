@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use forklift_metadb::{Row, params, params_from_iter};
 
 use super::time::{format_time_opt, now_rfc3339, parse_time, parse_time_opt};
-use super::{Error, GroupMapping, Permission, Result, Role, SOURCE_LOCAL, Store, Token, User};
+use super::{
+    Error, GroupMapping, LOCK_REASON_INACTIVITY, Permission, Result, Role, SOURCE_LOCAL, Store,
+    Token, User,
+};
 
 const fn ensure_affected(n: usize) -> Result<()> {
     if n == 0 {
@@ -68,7 +71,7 @@ impl Store {
     pub async fn get_user(&self, id: i64) -> Result<User> {
         self.read(move |conn| {
             conn.query_row(
-                "SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot FROM users WHERE id = ?",
+                "SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot, lock_reason, unlocked_at FROM users WHERE id = ?",
                 params![id],
                 scan_user,
             )
@@ -82,7 +85,7 @@ impl Store {
         let username = username.to_string();
         self.read(move |conn| {
             conn.query_row(
-                "SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot FROM users WHERE username = ?",
+                "SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot, lock_reason, unlocked_at FROM users WHERE username = ?",
                 params![username],
                 scan_user,
             )
@@ -95,7 +98,7 @@ impl Store {
     pub async fn list_users(&self) -> Result<Vec<User>> {
         self.read(|conn| {
             let mut stmt = conn
-                .prepare("SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot FROM users ORDER BY username")
+                .prepare("SELECT id, username, password_hash, source, email, disabled, created_at, updated_at, last_login_at, lockout_enabled, failed_login_count, locked_at, robot, lock_reason, unlocked_at FROM users ORDER BY username")
                 .map_err(|e| Error::sqlite("list users", e))?;
             let out = stmt
                 .query_map([], scan_user)
@@ -153,7 +156,8 @@ impl Store {
 
     /// Toggles a user's failed-password lockout. Disabling it also clears any
     /// accumulated failure count and unlocks the account, so turning the
-    /// feature off can never leave someone stuck locked out.
+    /// feature off can never leave someone stuck locked out. An inactivity
+    /// lock is a separate policy and stays.
     pub async fn set_lockout_enabled(&self, id: i64, enabled: bool) -> Result<()> {
         self.write(move |conn| {
             let n = if enabled {
@@ -163,7 +167,9 @@ impl Store {
                 )
             } else {
                 conn.execute(
-                    "UPDATE users SET lockout_enabled = 0, failed_login_count = 0, locked_at = '', updated_at = ? WHERE id = ?",
+                    "UPDATE users SET lockout_enabled = 0, failed_login_count = 0,
+                        locked_at = CASE WHEN lock_reason = 'inactivity' THEN locked_at ELSE '' END,
+                        updated_at = ? WHERE id = ?",
                     params![now_rfc3339(), id],
                 )
             }
@@ -206,6 +212,38 @@ impl Store {
                 )
                 .map_err(|e| Error::sqlite("reset failed login", e))?;
             ensure_affected(n)
+        })
+        .await
+    }
+
+    /// Admin unlock. Clears either kind of lock and restarts the idle clock,
+    /// so the inactivity sweep does not lock the account again right away.
+    pub async fn unlock_user(&self, id: i64) -> Result<()> {
+        self.write(move |conn| {
+            let now = now_rfc3339();
+            let n = conn
+                .execute(
+                    "UPDATE users SET failed_login_count = 0, locked_at = '', lock_reason = '', unlocked_at = ?, updated_at = ? WHERE id = ?",
+                    params![now, now, id],
+                )
+                .map_err(|e| Error::sqlite("unlock user", e))?;
+            ensure_affected(n)
+        })
+        .await
+    }
+
+    /// Locks an account for inactivity. Reports false when the account is
+    /// already locked, whose original lock and reason are kept.
+    pub async fn lock_inactive_user(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| {
+            let now = now_rfc3339();
+            let n = conn
+                .execute(
+                    "UPDATE users SET locked_at = ?, lock_reason = ?, updated_at = ? WHERE id = ? AND locked_at = ''",
+                    params![now, LOCK_REASON_INACTIVITY, now, id],
+                )
+                .map_err(|e| Error::sqlite("lock inactive user", e))?;
+            Ok(n > 0)
         })
         .await
     }
@@ -754,7 +792,7 @@ impl Store {
 
 // --- scan helpers ---
 
-/// Reads one row of the 13-column users projection.
+/// Reads one row of the 15-column users projection.
 fn scan_user(r: &Row<'_>) -> forklift_metadb::Result<User> {
     let disabled: i64 = r.get(5)?;
     let created: String = r.get(6)?;
@@ -763,6 +801,7 @@ fn scan_user(r: &Row<'_>) -> forklift_metadb::Result<User> {
     let lockout_enabled: i64 = r.get(9)?;
     let locked_at: String = r.get(11)?;
     let robot: i64 = r.get(12)?;
+    let unlocked_at: String = r.get(14)?;
     Ok(User {
         id: r.get(0)?,
         username: r.get(1)?,
@@ -777,6 +816,8 @@ fn scan_user(r: &Row<'_>) -> forklift_metadb::Result<User> {
         lockout_enabled: lockout_enabled != 0,
         failed_login_count: r.get(10)?,
         locked_at: parse_time_opt(Some(&locked_at)),
+        lock_reason: r.get(13)?,
+        unlocked_at: parse_time_opt(Some(&unlocked_at)),
     })
 }
 

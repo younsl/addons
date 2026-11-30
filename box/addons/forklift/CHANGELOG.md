@@ -6,11 +6,30 @@ Notable changes per release. Container image versions come from the
 
 ## 0.22.2 (2026-11-28)
 
+### Added
+
+- Inactivity lock. An account with no sign-in and no token use for `FORKLIFT_INACTIVITY_LOCK_DAYS` (default 60, chart: `auth.inactivityLockDays`) expires: its password, OIDC sign-in, sessions and tokens are refused until an administrator unlocks it. Robot accounts, disabled accounts and the bootstrap admin are exempt, and `0` turns the policy off. The worker applies it at startup and every hour, so accounts already idle past the window expire right after the upgrade.
+- Users shows an expired account as **expired**, and the user page offers **Unlock account**, which restarts the idle clock. The Status value shows the days left before an account expires and explains each status in a tooltip.
+- The Quotas table of a user lists **Inactive days**, the days since the account was last used against the configured limit.
+- A sign-in refused by the inactivity lock explains it on the login page, for a password and for an OIDC sign-in.
+- `GET /api/v1/users` reports `lock_reason`, `expires_at`, `inactive_days` and `inactivity_lock_days` per user.
+
+### Changed
+
+- Dormant accounts with access (AC-02) and Accounts locked by failed sign-ins (AC-03) no longer count accounts expired by the inactivity lock.
+- Create token starts with the expiry set one year ahead, the longest lifetime allowed. The date stays editable.
+- Turning password lockout off for a user no longer clears an inactivity lock.
+- Chart: bundled SeaweedFS subchart 4.55.0 (image `chrislusf/seaweedfs:4.55`), up from 4.52.0. The chart is republished at the same version.
+
 ### Fixed
 
 - **Analyze now** on the security insights page went back to idle and kept showing the old report on an active-active PostgreSQL install, although the worker finished the analysis. The page stopped following the run the first time a pod answered that nothing was running. It now follows a requested run until the new report lands, and gives up only after no pod has reported a run for ten seconds.
 - A run requested through an API pod is reported as running from the moment the worker claims it. Before, the claim cleared the request and the run's first heartbeat marked it running in a second write, so a pod asked in between reported no run. This also covers **Scan now** on the coverage page.
 - An analysis started on the pod that leads is published to the other pods before it starts, not with its first heartbeat.
+
+### Security
+
+- curve25519-dalek 5.1.0 (RUSTSEC-2026-0620), released after the first build of this version, so the forklift image is rebuilt at the same version.
 
 ## 0.22.1 (2026-11-18)
 

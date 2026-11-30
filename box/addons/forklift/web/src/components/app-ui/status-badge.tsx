@@ -19,6 +19,7 @@ const stateVariant: Record<string, React.ComponentProps<typeof Badge>["variant"]
   offline: "destructive",
   rejected: "destructive",
   pending: "warning",
+  expired: "warning",
 }
 
 function ApprovalStatusBadge({

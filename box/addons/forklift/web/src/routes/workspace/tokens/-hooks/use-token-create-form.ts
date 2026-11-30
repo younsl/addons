@@ -25,7 +25,6 @@ export function useTokenCreateForm() {
   const [description, setDescription] = useState("");
   const [entries, setEntries] = useState<PermissionEntry[]>([]);
   const scopes = toTokenScopes(entries);
-  const [expiresOn, setExpiresOn] = useState<Date | undefined>();
   const [error, setError] = useState("");
   // The secret is shown once and never fetched again, so it lives in state
   // rather than in the cache: a refetch could not produce it a second time.
@@ -40,6 +39,9 @@ export function useTokenCreateForm() {
   // reject should not be selectable.
   const maxDate = new Date(today);
   maxDate.setDate(today.getDate() + 365);
+  // Starts at the longest lifetime the API allows, so the common case needs
+  // no date picking. The date stays editable.
+  const [expiresOn, setExpiresOn] = useState<Date | undefined>(maxDate);
 
   const isComplete = Boolean(
     name.trim() && description.trim() && scopes.length > 0 && expiresOn,

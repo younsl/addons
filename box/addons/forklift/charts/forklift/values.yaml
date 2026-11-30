@@ -378,6 +378,8 @@ auth:
   anonymousRead: false
   # -- (string) Session cookie lifetime.
   sessionTTL: 12h
+  # -- (int) Days without a sign-in or token use after which an account expires and stays locked until an administrator unlocks it. Robot accounts and the bootstrap admin are exempt. 0 turns the policy off.
+  inactivityLockDays: 60
   # -- (string) Session cookie signing secret, shared across replicas. Empty generates one into the chart Secret.
   sessionSecret: ""
   bootstrap:

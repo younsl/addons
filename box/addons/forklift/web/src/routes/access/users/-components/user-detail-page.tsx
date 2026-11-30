@@ -59,7 +59,13 @@ export function UserDetailPage({ me }: { me: Me }) {
 
       <UserSummaryPanel user={user} />
       <UserRolesPanel user={user} roles={roles} canWrite={canWrite} runAction={runAction} />
-      <QuotasPanel tokenUsed={tokens.length} loginFailures={user.failed_login_count ?? 0} robot={user.robot} />
+      <QuotasPanel
+        tokenUsed={tokens.length}
+        loginFailures={user.failed_login_count ?? 0}
+        robot={user.robot}
+        inactiveDays={user.inactive_days}
+        inactivityLockDays={user.inactivity_lock_days}
+      />
       <UserTokensPanel
         user={user}
         tokens={tokens}

@@ -210,6 +210,9 @@ impl Leadership {
             cfg.license.rescan_interval,
             cfg.license.ttl,
         ));
+        tokio::spawn(
+            Arc::clone(&self.authz).run_inactivity_lock(cancel.clone(), Duration::from_hours(1)),
+        );
         if let Some(recorder) = &self.recorder {
             tokio::spawn(Arc::clone(recorder).run_retention(
                 cancel.clone(),

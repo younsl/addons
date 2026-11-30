@@ -279,6 +279,7 @@ async fn run(cfg: Arc<config::Config>, cancel: CancellationToken) -> anyhow::Res
             oidc: oidc.clone(),
             default_role: cfg.auth.rbac.default_role.clone(),
             bootstrap_admin_user: cfg.auth.bootstrap_admin_user.clone(),
+            inactivity_lock: cfg.auth.inactivity_lock,
         },
     );
     // The first declarative pass happens here, before anything else, so a

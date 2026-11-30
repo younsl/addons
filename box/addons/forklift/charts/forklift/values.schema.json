@@ -487,6 +487,10 @@
         "sessionTTL": {
           "$ref": "#/definitions/duration"
         },
+        "inactivityLockDays": {
+          "type": "integer",
+          "minimum": 0
+        },
         "sessionSecret": {
           "type": ["string", "null"]
         },

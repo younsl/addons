@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const ACCOUNT_EXPIRED = "account-expired";
+
 export function Login({ onLogin }: { onLogin: () => void | Promise<void> }) {
   const { t } = useTranslation();
   // Instance-wide totals for the welcome line; hidden until they load so the
@@ -62,7 +64,13 @@ function LoginForm({
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  // An SSO sign-in refused by the inactivity lock comes back here with the
+  // reason in the query string, since the callback has no page of its own.
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).get("error") === "account-expired"
+      ? ACCOUNT_EXPIRED
+      : "",
+  );
   const [busy, setBusy] = useState(false);
   // Only offer Keycloak when OIDC is configured; otherwise /auth/login 404s.
   const [oidcEnabled, setOidcEnabled] = useState(false);
@@ -85,7 +93,8 @@ function LoginForm({
       await api.login(username, password);
       await onLogin();
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      setError(message.includes("locked for inactivity") ? ACCOUNT_EXPIRED : message);
     } finally {
       setBusy(false);
     }
@@ -128,7 +137,11 @@ function LoginForm({
                   required
                   aria-invalid={Boolean(error)}
                 />
-                {error && <FieldError>{error}</FieldError>}
+                {error && (
+                  <FieldError data-testid="login-error">
+                    {error === ACCOUNT_EXPIRED ? t("login.account-expired") : error}
+                  </FieldError>
+                )}
               </Field>
               <Field className="gap-3 pt-1">
                 <Button className="h-11 w-full" disabled={busy || !canSubmit} type="submit">

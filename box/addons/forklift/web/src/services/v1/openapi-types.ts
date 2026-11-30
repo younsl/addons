@@ -14,7 +14,7 @@ export interface Permission { id: number; repo_pattern: string; actions: string[
 
 export interface Role { id: number; name: string; description: string; created_at: string; managed: boolean; permissions: Permission[]; user_count: number; }
 
-export interface User { id: number; username: string; source: "local" | "oidc"; email: string; disabled: boolean; robot: boolean; created_at: string; last_login_at: string | null; roles: RoleRef[]; lockout_enabled: boolean; locked: boolean; failed_login_count: number; protected: boolean; token_count: number; }
+export interface User { id: number; username: string; source: "local" | "oidc"; email: string; disabled: boolean; robot: boolean; created_at: string; last_login_at: string | null; roles: RoleRef[]; lockout_enabled: boolean; locked: boolean; lock_reason: "" | "failed-logins" | "inactivity"; expires_at: string | null; inactive_days: number | null; inactivity_lock_days: number; failed_login_count: number; protected: boolean; token_count: number; }
 
 export interface Token { id: number; name: string; description: string; scopes_json: string; expires_at: string | null; last_used_at: string | null; created_at: string; }
 

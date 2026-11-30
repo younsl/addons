@@ -13,6 +13,7 @@ use crate::meta;
 
 pub(crate) mod authz;
 mod credentials;
+mod inactivity;
 pub mod middleware;
 mod oidc;
 mod policy;
@@ -31,6 +32,7 @@ pub use credentials::{
     MAX_FAILED_LOGINS, generate_token, hash_password, hash_token, is_pat, random_password,
     set_test_hash_cost, verify_password,
 };
+pub use inactivity::Idle;
 pub use middleware::{
     OptionalPrincipal, RequirePrincipal, clear_session_cookie, from_request, from_request_parts,
     middleware, require, require_any, require_auth, set_session_cookie, unauthorized,
@@ -51,6 +53,10 @@ pub enum Error {
     /// must be unlocked by an administrator.
     #[error("account locked")]
     AccountLocked,
+    /// The account was locked by the inactivity policy and must be unlocked
+    /// by an administrator.
+    #[error("account locked for inactivity")]
+    AccountInactive,
     /// A session cookie was malformed, forged or expired.
     #[error("{0}")]
     Session(String),
@@ -100,6 +106,9 @@ pub struct Options {
     /// lockout so an operator can never lock themselves out of the only
     /// guaranteed admin.
     pub bootstrap_admin_user: String,
+    /// Locks an account nobody has used for this long. Zero turns the policy
+    /// off.
+    pub inactivity_lock: Duration,
 }
 
 /// Authenticates requests and resolves effective permissions.
@@ -110,6 +119,7 @@ pub struct Service {
     anonymous_read: bool,
     default_role: String,
     bootstrap_admin: String,
+    inactivity_lock: Option<chrono::TimeDelta>,
 }
 
 impl Service {
@@ -136,6 +146,9 @@ impl Service {
             anonymous_read: opts.anonymous_read,
             default_role: opts.default_role,
             bootstrap_admin: opts.bootstrap_admin_user,
+            inactivity_lock: chrono::TimeDelta::from_std(opts.inactivity_lock)
+                .ok()
+                .filter(|window| !window.is_zero()),
         })
     }
 
@@ -180,7 +193,11 @@ impl Service {
         }
         let protected = self.is_protected_admin(&u.username);
         if u.locked() && !protected {
-            return Err(Error::AccountLocked);
+            return Err(if u.inactivity_locked() {
+                Error::AccountInactive
+            } else {
+                Error::AccountLocked
+            });
         }
         let hash = u.password_hash.clone();
         let plain = password.to_string();
@@ -306,7 +323,7 @@ impl Service {
         };
         // Robot accounts never hold a session (login is refused), but reject any
         // stale/forged session cookie for one defensively.
-        if u.disabled || u.robot {
+        if u.disabled || u.robot || u.inactivity_locked() {
             return Ok(None);
         }
         let mut p = self
@@ -339,7 +356,7 @@ impl Service {
             return Ok(None);
         }
         let u = match self.store.get_user(t.user_id).await {
-            Ok(u) if !u.disabled => u,
+            Ok(u) if !u.disabled && !u.inactivity_locked() => u,
             _ => return Ok(None),
         };
         // A token whose scopes are missing or unreadable authenticates nothing,
@@ -381,7 +398,7 @@ impl Service {
         };
         // OIDC is an interactive login path; a disabled or robot account must not
         // authenticate through it (robots use personal access tokens only).
-        if u.disabled || u.robot {
+        if u.disabled || u.robot || u.inactivity_locked() {
             return Ok(None);
         }
         Ok(Some(Arc::new(
@@ -432,7 +449,7 @@ impl Service {
         let users = self.store.list_users().await?;
         let mut out = Vec::new();
         for u in users {
-            if u.disabled {
+            if u.disabled || u.inactivity_locked() {
                 continue;
             }
             let p = self.build_principal(&u, &[], false, Vec::new()).await?;

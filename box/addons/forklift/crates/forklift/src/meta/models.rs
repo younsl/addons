@@ -193,12 +193,28 @@ pub struct User {
     pub failed_login_count: i64,
     /// `None` when not locked.
     pub locked_at: Option<DateTime<Utc>>,
+    /// Why `locked_at` is set: empty for failed password attempts,
+    /// [`LOCK_REASON_INACTIVITY`] for the global inactivity policy.
+    pub lock_reason: String,
+    /// When an administrator last unlocked the account, which restarts the
+    /// idle clock of the inactivity policy.
+    pub unlocked_at: Option<DateTime<Utc>>,
 }
+
+/// `lock_reason` of an account locked for not being used.
+pub const LOCK_REASON_INACTIVITY: &str = "inactivity";
 
 impl User {
     /// Reports whether the account is currently locked out.
     pub const fn locked(&self) -> bool {
         self.locked_at.is_some()
+    }
+
+    /// Reports whether the account is locked for inactivity. Unlike a
+    /// failed-password lock, this one refuses every credential the account
+    /// holds, tokens and sessions included.
+    pub fn inactivity_locked(&self) -> bool {
+        self.locked() && self.lock_reason == LOCK_REASON_INACTIVITY
     }
 }
 
