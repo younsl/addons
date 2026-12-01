@@ -3,8 +3,8 @@ name: trivy-collector
 description: Multi-cluster Trivy report collector and viewer
 type: application
 deprecated: false
-version: 0.16.0
-appVersion: "1.8.3"
+version: 0.16.1
+appVersion: "1.8.4"
 keywords:
   - trivy
   - security
@@ -21,4 +21,4 @@ maintainers:
 annotations:
   artifacthub.io/changes: |
     - kind: security
-      description: "App 1.8.2 updates rustls, rustls-webpki, webpki-root-certs, rmcp, sqlx (bundled SQLite 3.54.1), quinn-proto, quinn-udp, ctutils, and tokio for 17 RUSTSEC advisories"
+      description: "App 1.8.4 updates react-router-dom to 7.18.6 for CVE-2026-139994, CVE-2026-139995, CVE-2026-139996, and CVE-2026-139998"

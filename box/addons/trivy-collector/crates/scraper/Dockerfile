@@ -6,7 +6,7 @@ FROM scratch AS runtime
 
 LABEL org.opencontainers.image.title="trivy-collector-scraper" \
       org.opencontainers.image.description="trivy-collector scraper: watches Trivy Operator reports across clusters and owns the report database" \
-      org.opencontainers.image.version="1.8.3" \
+      org.opencontainers.image.version="1.8.4" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.base.name="scratch" \
       org.opencontainers.image.deprecated="false"

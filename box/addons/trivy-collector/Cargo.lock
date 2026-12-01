@@ -3565,7 +3565,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-alertrule-crd"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3580,7 +3580,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-alerts"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3604,7 +3604,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-core"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3622,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-database"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3636,7 +3636,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-runtime"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -3654,7 +3654,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-scraper"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -3680,7 +3680,7 @@ dependencies = [
 
 [[package]]
 name = "trivy-collector-server"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "async-trait",
