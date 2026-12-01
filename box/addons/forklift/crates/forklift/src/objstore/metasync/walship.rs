@@ -80,6 +80,8 @@ pub(super) struct Shipper {
     restart_ok: bool,
     pending: VecDeque<Pending>,
     pending_bytes: usize,
+    #[cfg(test)]
+    max_rounds: Option<usize>,
 }
 
 struct Generation {
@@ -617,9 +619,45 @@ impl MetaSync {
     /// One leader cycle: capture committed frames, start a generation when
     /// one is due, upload what is pending, and publish an unpublished base.
     /// A final flush (demotion, shutdown) only starts a generation when there
-    /// is no usable one, since nothing else could carry the changes.
+    /// is no usable one, since nothing else could carry the changes. A final
+    /// flush that cannot read the WAL to its end within [`MAX_ROUNDS`] has no
+    /// next cycle to finish it, so it abandons the generation and publishes a
+    /// new base, which carries every committed frame.
     pub(super) async fn ship(&self, st: &mut SyncState, final_flush: bool) -> Result<()> {
-        for _ in 0..MAX_ROUNDS {
+        if self.ship_rounds(st, final_flush).await? {
+            return Ok(());
+        }
+        if !final_flush {
+            tracing::warn!(
+                "objstore: wal writes outpaced shipping this cycle; continuing next cycle"
+            );
+            return Ok(());
+        }
+        st.ship
+            .mark_broken("the final flush could not read the wal to its end", true);
+        self.ship_rounds(st, final_flush).await?;
+        let replaced = st
+            .ship
+            .generation
+            .as_ref()
+            .is_some_and(|g| !g.broken && matches!(g.base, Base::Published));
+        if replaced {
+            Ok(())
+        } else {
+            Err(Error::Unavailable(
+                "final wal flush left committed frames unshipped".into(),
+            ))
+        }
+    }
+
+    /// Runs up to [`MAX_ROUNDS`] capture rounds and reports whether the cycle
+    /// finished, `false` when writers outpaced it.
+    async fn ship_rounds(&self, st: &mut SyncState, final_flush: bool) -> Result<bool> {
+        #[cfg(test)]
+        let rounds = st.ship.max_rounds.unwrap_or(MAX_ROUNDS);
+        #[cfg(not(test))]
+        let rounds = MAX_ROUNDS;
+        for _ in 0..rounds {
             let reason = st.ship.rotation_wanted(final_flush);
             let rotate = reason.is_some();
             let read = st.ship.generation.as_ref().is_some_and(|g| !g.broken);
@@ -657,11 +695,10 @@ impl MetaSync {
             self.upload_pending(st).await?;
             self.publish_base(st).await?;
             if cap.drained || cap.truncated || (!progressed && cap.lost.is_none()) {
-                return Ok(());
+                return Ok(true);
             }
         }
-        tracing::warn!("objstore: wal writes outpaced shipping this cycle; continuing next cycle");
-        Ok(())
+        Ok(false)
     }
 
     /// Encodes captured frames as the next segments of the current generation.
@@ -1957,6 +1994,43 @@ mod tests {
         }
         assert_eq!(bucket.generation().unwrap(), first);
         assert_eq!(restored(&bucket).await, rows(&a.store).await);
+    }
+
+    /// A demotion that finds more WAL than one cycle reads still leaves every
+    /// committed row in the bucket: the final flush replaces the generation
+    /// instead of stopping at the round limit.
+    #[tokio::test]
+    async fn final_flush_past_the_round_limit_ships_everything() {
+        let bucket = Bucket::new();
+        let a = leader(&bucket, 1).await;
+        a.sync.sync().await.unwrap();
+        let first = bucket.generation();
+        for batch in 0..12_i64 {
+            a.store
+                .write(move |c| {
+                    let tx = c.transaction().map_err(|e| meta::Error::sqlite("tx", e))?;
+                    for i in batch * 2000..(batch + 1) * 2000 {
+                        tx.execute(
+                            "INSERT INTO wal_test(id, v) VALUES (?1, ?2)",
+                            forklift_metadb::params![i, "w".repeat(1000)],
+                        )
+                        .map_err(|e| meta::Error::sqlite("insert", e))?;
+                    }
+                    tx.commit().map_err(|e| meta::Error::sqlite("commit", e))
+                })
+                .await
+                .unwrap();
+        }
+        a.sync.sync_mu.lock().await.ship.max_rounds = Some(1);
+        a.sync.demote().await;
+        assert_ne!(
+            bucket.generation(),
+            first,
+            "the final flush published a new base"
+        );
+        let want = rows(&a.store).await;
+        assert_eq!(want.len(), 24_000);
+        assert_eq!(restored(&bucket).await, want);
     }
 
     /// Writers keep committing while the leader ships, a rotation lands in
