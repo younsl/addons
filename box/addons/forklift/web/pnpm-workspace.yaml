@@ -2,6 +2,9 @@ allowBuilds:
   '@swc/core': true
   esbuild: true
   unrs-resolver: true
+# Every patched cross-spawn (GHSA-ghv9-86vm-4v8m) is younger than the release-age window.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2
 # Security-patch pins for transitive dependencies flagged by Dependabot.
 # Each selector matches only the vulnerable range, so nothing else moves.
 # Drop an entry once every dependent resolves to a patched version on its own.
@@ -30,8 +33,9 @@ overrides:
   vite@>=8.0.0 <8.1.6: 8.1.6
   body-parser@>=2.0.0 <2.4.0: 2.4.0
   qs@>=6.7.0 <=6.16.0: 6.16.1
-  glob@>=9.0.0 <=14.0.1: 14.0.2
+  glob@>=9.0.0 <=14.0.5: 14.0.6
   minimatch@>=7.0.0 <11.0.1: 11.0.1
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
   systeminformation@<5.33.16: 5.33.16
   zod@<4.6.6: 4.6.6
   joi@<17.13.9: 17.13.9

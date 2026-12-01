@@ -4,6 +4,12 @@ Notable changes per release. Container image versions come from the
 `org.opencontainers.image.version` label in the `Dockerfile`; chart versions from
 `charts/forklift/Chart.yaml`.
 
+## 0.22.3 (2026-12-01)
+
+### Security
+
+- cross-spawn 7.1.2 (CVE-2026-137199, GHSA-ghv9-86vm-4v8m) and glob 14.0.6 (CVE-2026-137196, GHSA-qxr8-q827-836c) in the web build tooling. Both reach only dev dependencies (shadcn, jest, storybook test runner), so the served UI does not change. cross-spawn 7.1.2 is exempted from the pnpm release-age window, since every patched release is younger than seven days.
+
 ## 0.22.2 (2026-11-28)
 
 ### Added

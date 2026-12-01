@@ -3,8 +3,8 @@ name: forklift
 description: Lightweight Kubernetes-native artifact repository (Maven, npm, Cargo, Go, PyPI) with proxy caching and supply-chain controls (age policy, package approval, vulnerability scanning)
 type: application
 deprecated: false
-version: 0.25.2
-appVersion: "0.22.2"
+version: 0.25.3
+appVersion: "0.22.3"
 home: https://github.com/younsl/addons/tree/main/box/addons/forklift
 sources:
   - https://github.com/younsl/addons/tree/main/box/addons/forklift/charts/forklift
@@ -28,11 +28,5 @@ keywords:
   - nexus
 annotations:
   artifacthub.io/changes: |
-    - kind: added
-      description: "auth.inactivityLockDays (default 60) expires an account with no sign-in and no token use for that many days, until an administrator unlocks it. 0 turns the policy off"
-    - kind: changed
-      description: "Bundled SeaweedFS subchart bumped from 4.52.0 to 4.55.0 (image chrislusf/seaweedfs:4.55). The all-in-one Deployment uses the Recreate strategy, so object storage is briefly unavailable during the upgrade"
-    - kind: fixed
-      description: "appVersion 0.22.2. Analyze now on the security insights page keeps showing the run until its report lands on an active-active install, instead of going back to idle with the old report"
-    - kind: fixed
-      description: "appVersion 0.22.2. A coverage scan or insights analysis asked for on an API pod is reported as running from the moment the worker claims it"
+    - kind: security
+      description: "appVersion 0.22.3. Web build tooling updates cross-spawn to 7.1.2 (CVE-2026-137199) and glob to 14.0.6 (CVE-2026-137196)"
