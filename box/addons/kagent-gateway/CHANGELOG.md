@@ -2,6 +2,20 @@
 
 Notable changes to the kagent-gateway app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.5.0 (2026-12-02)
+
+Agent replies that hold a markdown table render as a native Slack table.
+
+### Added
+
+- A reply holding a GFM table is posted as Block Kit blocks: the first table becomes a Slack table block with a bold header row, column alignment from the delimiter row, and wrapped cells. Inline code, bold, links, and user mentions in cells keep their formatting. The text around the table stays mrkdwn in section blocks. Status lines and replies without a table are posted unchanged.
+- Slack allows one table per message, so any other table, or one over 20 columns, 100 rows, or 10,000 characters, is shown as an aligned code block.
+- A block payload Slack refuses is sent again as plain text, so a layout problem never costs the reader the answer.
+
+### Changed
+
+- The built-in `ANALYSIS_INSTRUCTIONS` and `CHAT_INSTRUCTIONS` ask for one markdown table for tabular data instead of forbidding tables. Deployments that override them keep their own wording.
+
 ## 0.4.1 (2026-11-25)
 
 The typing indicator shows the agent's real progress instead of a generic "working" label.
