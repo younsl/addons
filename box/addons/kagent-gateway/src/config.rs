@@ -13,7 +13,8 @@ use anyhow::{Context, Result, anyhow, bail};
 pub const DEFAULT_INSTRUCTIONS: &str =
     "Investigate the alert above with the tools available to you.
 Inspect only; never create, modify, or delete any resource.
-Reply in Slack mrkdwn: *bold* uses single asterisks, no markdown headings, no tables.
+Reply in Slack mrkdwn: *bold* uses single asterisks, no markdown headings.
+Put tabular data in one markdown table (header row, then a |---| row), at most 20 columns and 99 rows.
 Keep the whole reply under 3000 characters and use exactly these sections:
 *Summary* - one or two sentences on what is broken.
 *Evidence* - the queries or commands you ran and what they returned.
@@ -30,7 +31,8 @@ The alert the question was asked under is quoted above it. When the rest of that
 conversation matters and you have a Slack tool, read the thread with the channel
 and thread identifiers given above; otherwise answer from the alert alone.
 Inspect only; never create, modify, or delete any resource.
-Reply in Slack mrkdwn: *bold* uses single asterisks, no markdown headings, no tables.
+Reply in Slack mrkdwn: *bold* uses single asterisks, no markdown headings.
+Put tabular data in one markdown table (header row, then a |---| row), at most 20 columns and 99 rows.
 Keep the reply under 2000 characters and answer directly, without restating the question.
 Say so plainly when the tools cannot answer, instead of guessing.";
 

@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};
 use tracing::warn;
 
+use super::blocks;
 use crate::observability::Metrics;
 
 const MAX_ATTEMPTS: u32 = 3;
@@ -54,6 +55,9 @@ pub enum Error {
     /// separate being told to slow down from actually failing.
     #[error("slack rate limited")]
     RateLimited,
+    /// Slack refused the call with an error code that retrying cannot fix.
+    #[error("slack error: {0}")]
+    Api(String),
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
@@ -322,6 +326,28 @@ impl Client {
         }
     }
 
+    /// Sends `body` with `text` rendered as blocks when it holds a table, so
+    /// Slack draws the table natively. `text` stays as the notification
+    /// fallback. A refused block payload is sent again as plain text: the
+    /// answer reaching the reader matters more than its layout.
+    async fn write_rich(&self, method: &str, body: Value, text: &str) -> Result<String, Error> {
+        let Some(blocks) = blocks::render(text) else {
+            return self.write(method, &body).await;
+        };
+        let mut rich = body.clone();
+        rich["blocks"] = Value::Array(blocks);
+        match self.write(method, &rich).await {
+            Err(Error::Api(code)) => {
+                warn!(
+                    method,
+                    code, "slack refused the table blocks, sending plain text"
+                );
+                self.write(method, &body).await
+            }
+            out => out,
+        }
+    }
+
     async fn write_once(&self, method: &str, body: &Value) -> Result<String, Attempt> {
         let resp = self
             .http
@@ -573,7 +599,7 @@ async fn decode_response(resp: reqwest::Response) -> Result<Value, Attempt> {
             "service_unavailable" | "internal_error" => {
                 Attempt::transient(Error::other(format!("slack error: {code}")))
             }
-            _ => Attempt::permanent(Error::other(format!("slack error: {code}"))),
+            _ => Attempt::permanent(Error::Api(code)),
         });
     }
     Ok(value)
@@ -608,18 +634,18 @@ impl SlackClient for Client {
         }
         if msg.title.is_empty() && msg.color.is_empty() {
             body["text"] = json!(msg.text);
-        } else {
-            // The title doubles as the notification text: Slack shows the
-            // top-level text field in the sidebar and in push notifications,
-            // and attachment content alone would leave both blank.
-            body["text"] = json!(msg.title);
-            body["attachments"] = json!([{
-                "color": msg.color,
-                "title": msg.title,
-                "text": msg.text,
-                "mrkdwn_in": ["text"],
-            }]);
+            return self.write_rich("chat.postMessage", body, &msg.text).await;
         }
+        // The title doubles as the notification text: Slack shows the
+        // top-level text field in the sidebar and in push notifications,
+        // and attachment content alone would leave both blank.
+        body["text"] = json!(msg.title);
+        body["attachments"] = json!([{
+            "color": msg.color,
+            "title": msg.title,
+            "text": msg.text,
+            "mrkdwn_in": ["text"],
+        }]);
         self.write("chat.postMessage", &body).await
     }
 
@@ -627,9 +653,10 @@ impl SlackClient for Client {
     /// progresses, instead of filling the thread with one message per state
     /// change.
     async fn update(&self, channel: &str, ts: &str, text: &str) -> Result<(), Error> {
-        self.write(
+        self.write_rich(
             "chat.update",
-            &json!({"channel": channel, "ts": ts, "text": text}),
+            json!({"channel": channel, "ts": ts, "text": text}),
+            text,
         )
         .await
         .map(|_| ())
@@ -886,6 +913,75 @@ mod tests {
         assert_eq!(reply["text"], "reply");
         assert_eq!(reply["thread_ts"], "1700000000.000100");
         assert!(reply.get("attachments").is_none());
+        assert!(reply.get("blocks").is_none());
+    }
+
+    const TABLE_REPLY: &str = "*Summary*\n| Pod | Restarts |\n|---|---:|\n| api-0 | 12 |";
+
+    #[tokio::test]
+    async fn table_replies_post_and_update_as_blocks() {
+        let server = MockServer::start().await;
+        Mock::given(path("/chat.postMessage"))
+            .respond_with(ok_ts("1"))
+            .mount(&server)
+            .await;
+        Mock::given(path("/chat.update"))
+            .respond_with(ok_ts("1"))
+            .mount(&server)
+            .await;
+        let c = client(&server, Arc::new(Metrics::new()));
+        c.post(Message {
+            channel: "C0000001".into(),
+            text: TABLE_REPLY.into(),
+            thread_ts: "1".into(),
+            ..Message::default()
+        })
+        .await
+        .unwrap();
+        c.update("C0000001", "2", TABLE_REPLY).await.unwrap();
+
+        let received = server.received_requests().await.unwrap();
+        assert_eq!(received.len(), 2);
+        for req in &received {
+            let body: Value = serde_json::from_slice(&req.body).unwrap();
+            assert_eq!(body["text"], TABLE_REPLY);
+            assert_eq!(body["blocks"][0]["type"], "section");
+            assert_eq!(body["blocks"][1]["type"], "table");
+            assert_eq!(body["blocks"][1]["column_settings"][1]["align"], "right");
+        }
+    }
+
+    #[tokio::test]
+    async fn refused_blocks_fall_back_to_plain_text() {
+        let server = MockServer::start().await;
+        Mock::given(path("/chat.postMessage"))
+            .and(body_partial_json(json!({"blocks": [{"type": "section"}]})))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"ok": false, "error": "invalid_blocks"})),
+            )
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        Mock::given(path("/chat.postMessage"))
+            .respond_with(ok_ts("9"))
+            .mount(&server)
+            .await;
+        let ts = client(&server, Arc::new(Metrics::new()))
+            .post(Message {
+                channel: "C0000001".into(),
+                text: TABLE_REPLY.into(),
+                ..Message::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(ts, "9");
+
+        let received = server.received_requests().await.unwrap();
+        assert_eq!(received.len(), 2);
+        let last: Value = serde_json::from_slice(&received[1].body).unwrap();
+        assert_eq!(last["text"], TABLE_REPLY);
+        assert!(last.get("blocks").is_none());
     }
 
     #[tokio::test]
