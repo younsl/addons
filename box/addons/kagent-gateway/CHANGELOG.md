@@ -15,6 +15,7 @@ Agent replies that hold a markdown table render as a native Slack table.
 ### Changed
 
 - The built-in `ANALYSIS_INSTRUCTIONS` and `CHAT_INSTRUCTIONS` ask for one markdown table for tabular data instead of forbidding tables. Deployments that override them keep their own wording.
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
 
 ## 0.4.1 (2026-11-25)
 
