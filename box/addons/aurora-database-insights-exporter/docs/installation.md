@@ -61,7 +61,7 @@ No KMS statement is needed. The `aws/rds` key policy already allows principals i
 
 #### Case 2: customer managed key
 
-`DecryptPerformanceInsightsData` adds `kms:Decrypt` and `kms:GenerateDataKey` on every CMK that encrypts Performance Insights on a target instance. List each key ARN in `Resource`. The conditions limit the grant to Performance Insights data read through RDS. The key policy has to delegate to IAM, which the default `Enable IAM User Permissions` statement does.
+`DecryptPerformanceInsightsData` adds `kms:Decrypt` and `kms:GenerateDataKey` on every CMK that encrypts Performance Insights on a target instance. List each key ARN in `Resource`. Following the [AWS example for a customer managed key](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_PerfInsights.access-control.cmk-policy.html), the conditions pin `kms:ViaService` to `rds.ap-northeast-2.amazonaws.com` and the encryption context to `service=pi` and `aws:pi:service=rds`, so the role cannot decrypt with the key for anything other than reading Performance Insights. The key policy has to delegate to IAM, which the default `Enable IAM User Permissions` statement does.
 
 ```json
 {
