@@ -12,6 +12,10 @@ Migration steps live in [docs/upgrading.md](docs/upgrading.md), not here. This f
 
 - react-router-dom and react-router 7.18.6 in the web UI: ReDoS in route matching (CVE-2026-139998, GHSA-x8j4-g9rr-8j87), denial of service via unbounded route matching (CVE-2026-139995, GHSA-2rq8-3rm6-2w8f), prototype pollution in the vendored turbo-stream (CVE-2026-139996, GHSA-qhgm-jj2j-75wj), and XSS in the meta refresh redirect (CVE-2026-139994, GHSA-mjj8-rxh9-q8f5).
 
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
+
 ## app 1.8.3 / chart 0.16.0
 
 The single image splits into a scraper image and a server image, and alert rules learn to match vulnerabilities.
