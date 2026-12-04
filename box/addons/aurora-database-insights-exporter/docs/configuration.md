@@ -51,31 +51,4 @@ adie --config config.example.yaml --log-format text --log-level debug
 
 ## IAM permissions
 
-Minimum IAM policy required for the exporter.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "RDSDiscovery",
-      "Effect": "Allow",
-      "Action": [
-        "rds:DescribeDBInstances"
-      ],
-      "Resource": "arn:aws:rds:*:*:db:*"
-    },
-    {
-      "Sid": "PerformanceInsightsRead",
-      "Effect": "Allow",
-      "Action": [
-        "pi:GetResourceMetrics",
-        "pi:DescribeDimensionKeys",
-        "pi:GetDimensionKeyDetails",
-        "pi:ListAvailableResourceMetrics"
-      ],
-      "Resource": "arn:aws:pi:*:*:metrics/rds/*"
-    }
-  ]
-}
-```
+The exporter role needs `rds:DescribeDBInstances` and the Performance Insights read actions, plus KMS access when Performance Insights uses a customer managed key. See [IAM](iam.md) for the policy of each case.
