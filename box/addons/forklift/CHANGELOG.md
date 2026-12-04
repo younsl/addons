@@ -10,6 +10,10 @@ Notable changes per release. Container image versions come from the
 
 - cross-spawn 7.1.2 (CVE-2026-137199, GHSA-ghv9-86vm-4v8m) and glob 14.0.6 (CVE-2026-137196, GHSA-qxr8-q827-836c) in the web build tooling. Both reach only dev dependencies (shadcn, jest, storybook test runner), so the served UI does not change. cross-spawn 7.1.2 is exempted from the pnpm release-age window, since every patched release is younger than seven days.
 
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0. The image is rebuilt at the same version.
+
 ## 0.22.2 (2026-11-28)
 
 ### Added
