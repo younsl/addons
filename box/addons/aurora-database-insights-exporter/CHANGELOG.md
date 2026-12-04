@@ -25,3 +25,7 @@ Only the crates with an advisory move, so the lockfile stays close to 0.1.2.
 ### Tests
 
 - `make test-emulator` runs the RDS and Performance Insights client code against a local AWS Emulator. See [development](docs/development.md).
+
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
