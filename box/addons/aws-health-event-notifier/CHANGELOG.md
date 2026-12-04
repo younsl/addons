@@ -30,3 +30,7 @@ cargo audit reported 25 vulnerabilities and now reports 0.
 - `make test-emulator` runs the STS, IAM, and AWS Health client code against a local AWS Emulator. See [development](docs/development.md).
 - Unit tests now cover startup filter validation against the AWS Health catalog, the leader election preflight, account identity resolution, the `send` subcommand's event lookup, and the error path of every AWS Health call.
 - The AWS Health replay client comes from aws-smithy-http-client instead of aws-smithy-runtime, whose test-util feature pulled in hyper 0.14.
+
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0. The image is rebuilt at the same version.

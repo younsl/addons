@@ -36,7 +36,7 @@ impl From<K8sError> for JournalError {
 enum Backend {
     Memory,
     ConfigMap {
-        store: LedgerStore,
+        store: Box<LedgerStore>,
         resource_version: Option<String>,
     },
 }
@@ -58,7 +58,7 @@ impl Journal {
         Self {
             ledger: Ledger::default(),
             backend: Backend::ConfigMap {
-                store,
+                store: Box::new(store),
                 resource_version: None,
             },
         }
