@@ -15,6 +15,10 @@ The 0.1.0 image was built before these crates were updated in the lockfile, so 0
 - rustls-pemfile is removed (RUSTSEC-2025-0134). The webhook keypair is now parsed by the PEM reader in rustls-pki-types, which the crate already depends on through rustls.
 - The unmaintained warning for unsafe-libyaml (RUSTSEC-2024-0449, through serde_yaml) remains, as no maintained replacement drops it.
 
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
+
 ## 0.1.0
 
 Initial release.
