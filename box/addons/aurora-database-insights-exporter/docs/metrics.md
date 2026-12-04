@@ -66,7 +66,7 @@ Notes:
 - `collection_errors_total` is initialized to 0 per instance on first successful collection to prevent No Data in alerting.
 - `wait_event_type` contains the actual event type (`CPU`, `io`, `Lock`) resolved from the `db.wait_event.type` dimension key.
 - `last_success_timestamp_seconds` is only updated when a full collection cycle for an instance succeeds. On failure the value is left untouched so that `time() - last_success_timestamp_seconds` grows until the next success. Shares the same label set as `up` and `db_load` so PromQL joins require no relabeling.
-- `pi_api_errors_total` has `api` ∈ `{GetResourceMetrics, DescribeDimensionKeys, GetDimensionKeyDetails}` and `error_kind` ∈ `{throttle, auth, timeout, not_found, validation, other}`. Classification is pattern-based on the SDK error string; unknown messages fall back to `other`. Counter increments on every failed API call (including retry attempts), so rate-based alerts on `throttle` give a direct signal of PI API quota pressure.
+- `pi_api_errors_total` has `api` ∈ `{GetResourceMetrics, DescribeDimensionKeys, GetDimensionKeyDetails}` and `error_kind` ∈ `{throttle, auth, timeout, not_found, validation, other}`. Classification is pattern-based on the SDK error string, and unknown messages fall back to `other`. Counter increments on every failed API call (including retry attempts), so rate-based alerts on `throttle` give a direct signal of PI API quota pressure.
 
 ## Cardinality estimate
 
@@ -155,9 +155,7 @@ open http://localhost:9090/targets
 | 3 | `pi:DescribeDimensionKeys` GroupBy `db.sql` | `db_load_by_sql` |
 | 3+N | `pi:GetDimensionKeyDetails` Group `db.sql` per uncached sql_id | `sql_info` (`sql_full_text`) |
 
-- `db_load` is the ungrouped series, so it counts every wait event, not only the top 25 in `db_load_by_wait_event`. If the response carries no ungrouped series, the exporter falls back to the wait event sum.
-- One failed `GetResourceMetrics` call fails the whole instance for that attempt (`up=0` after the last retry). The `DescribeDimensionKeys` and `GetDimensionKeyDetails` calls stay optional and only empty their own metrics.
-- The full text of a `db.sql` statement never changes for its sql_id, so the exporter keeps up to 100 statements per instance (least recently used evicted, 1 KiB each) and calls `GetDimensionKeyDetails` only for new ones. Failed and empty lookups are not kept, and an instance that leaves discovery drops its entries.
+See [collection](collection.md) for how the calls are batched, how `db_load` is read from the ungrouped total, and how the SQL text cache works.
 
 ## Reference
 

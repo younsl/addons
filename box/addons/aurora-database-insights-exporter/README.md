@@ -19,6 +19,8 @@ Focused on **DB Load analysis**: which wait events cause bottlenecks, which SQL 
 - **DB Load breakdown**: Wait events, Top SQL, per-user, per-host
 - **Exported tags**: AWS tags as Prometheus labels (YACE-style `exported_tags`)
 - **Background collection**: Cached metrics, no API calls during scrape
+- **Lean PI usage**: One batched `GetResourceMetrics` per instance and a SQL text cache, 3 + N PI calls per cycle
+- **Accurate DB Load**: `db_load` from the Performance Insights instance total, not a capped wait event sum
 - **Cycle reset**: Dynamic labels reset every collection cycle to prevent cardinality explosion
 - **Leader election**: Kubernetes Lease-based, seamless by default
 - **K8s native**: Helm chart with ServiceMonitor, IRSA/EKS Pod Identity support
@@ -26,6 +28,7 @@ Focused on **DB Load analysis**: which wait events cause bottlenecks, which SQL 
 ## Documentation
 
 - [Configuration](docs/configuration.md): Config file, CLI flags, IAM permissions
+- [Collection](docs/collection.md): Collection cycle, PI calls per instance, SQL text cache, stability
 - [Metrics](docs/metrics.md): Metric list, label structure, cardinality estimate
 - [Helm](docs/helm.md): Chart installation and OCI registry usage
 - [Comparison](docs/comparison.md): Differences from mysqld_exporter
