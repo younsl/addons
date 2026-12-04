@@ -1,0 +1,11 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Organization
+metadata:
+  name: acme
+spec:
+  organization: acme
+  organizationRoles:
+    - role: security_manager
+      users:
+        - dave
+        - erin

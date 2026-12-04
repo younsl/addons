@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ghes-site-admin-operator.fullname" . }}
+  labels:
+    {{- include "ghes-site-admin-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["ghes-site-admin-operator.sh"]
+    resources: ["teams"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: ["ghes-site-admin-operator.sh"]
+    resources: ["organizations"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["ghes-site-admin-operator.sh"]
+    resources: ["teams/status", "organizations/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["ghes-site-admin-operator.sh"]
+    resources: ["teams/finalizers"]
+    verbs: ["update"]

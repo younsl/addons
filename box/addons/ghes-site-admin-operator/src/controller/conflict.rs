@@ -1,0 +1,134 @@
+//! Two resources that name the same GitHub object would fight over it. The
+//! oldest one owns it, and the others wait with a `Conflict` condition.
+
+use std::sync::Arc;
+
+use kube::ResourceExt;
+
+use crate::crd::{Organization, Team};
+
+pub fn team_key(team: &Team) -> String {
+    format!(
+        "{}/{}",
+        team.spec.organization.to_ascii_lowercase(),
+        team.team_name().to_ascii_lowercase()
+    )
+}
+
+pub fn org_key(org: &Organization) -> String {
+    org.spec.organization.to_ascii_lowercase()
+}
+
+/// The name of the resource that owns `me`'s target, when it is another one.
+pub fn owner_other_than<K: ResourceExt>(
+    me: &K,
+    all: &[Arc<K>],
+    key: impl Fn(&K) -> String,
+) -> Option<String> {
+    let mine = key(me);
+    let owner = all
+        .iter()
+        .map(AsRef::as_ref)
+        .chain(std::iter::once(me))
+        .filter(|t| key(t) == mine)
+        .min_by(|a, b| {
+            a.meta()
+                .creation_timestamp
+                .cmp(&b.meta().creation_timestamp)
+                .then_with(|| a.name_any().cmp(&b.name_any()))
+        })?;
+    let owner = owner.name_any();
+    (owner != me.name_any()).then_some(owner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crd::{DeletionPolicy, Privacy, TeamSpec};
+    use k8s_openapi::apimachinery::pkg::apis::meta::v1::Time;
+    use k8s_openapi::jiff::Timestamp;
+
+    fn team(name: &str, org: &str, team_name: Option<&str>, created: i64) -> Arc<Team> {
+        let mut t = Team::new(
+            name,
+            TeamSpec {
+                organization: org.into(),
+                name: team_name.map(str::to_string),
+                description: None,
+                privacy: Privacy::Closed,
+                notification_setting: None,
+                parent_team: None,
+                maintainers: vec![],
+                members: vec![],
+                deletion_policy: DeletionPolicy::Orphan,
+            },
+        );
+        t.metadata.creation_timestamp = Some(Time(Timestamp::from_second(created).unwrap()));
+        Arc::new(t)
+    }
+
+    fn owner_other_than_team(me: &Team, all: &[Arc<Team>]) -> Option<String> {
+        owner_other_than(me, all, team_key)
+    }
+
+    #[test]
+    fn organizations_conflict_by_login() {
+        let mk = |name: &str, org: &str, created: i64| {
+            let mut o = Organization::new(
+                name,
+                crate::crd::OrganizationSpec {
+                    organization: org.into(),
+                    owners: vec![],
+                    members: vec![],
+                    organization_roles: vec![],
+                },
+            );
+            o.metadata.creation_timestamp = Some(Time(Timestamp::from_second(created).unwrap()));
+            Arc::new(o)
+        };
+        let a = mk("a", "Acme", 1);
+        let b = mk("b", "acme", 2);
+        let c = mk("c", "other", 0);
+        let all = vec![a.clone(), b.clone(), c];
+        assert_eq!(
+            owner_other_than(b.as_ref(), &all, org_key),
+            Some("a".into())
+        );
+        assert_eq!(owner_other_than(a.as_ref(), &all, org_key), None);
+    }
+
+    #[test]
+    fn a_lone_team_owns_itself() {
+        let a = team("a", "acme", None, 10);
+        assert_eq!(owner_other_than_team(&a, std::slice::from_ref(&a)), None);
+        assert_eq!(owner_other_than_team(&a, &[]), None);
+    }
+
+    #[test]
+    fn the_oldest_claim_wins() {
+        let old = team("old", "acme", Some("Platform"), 10);
+        let new = team("new", "ACME", Some("platform"), 20);
+        let other = team("other", "acme", Some("SRE"), 1);
+        let all = vec![old.clone(), new.clone(), other];
+        assert_eq!(owner_other_than_team(&new, &all), Some("old".into()));
+        assert_eq!(owner_other_than_team(&old, &all), None);
+    }
+
+    #[test]
+    fn same_age_breaks_ties_by_name() {
+        let b = team("b", "acme", Some("x"), 10);
+        let a = team("a", "acme", Some("x"), 10);
+        let all = vec![a, b.clone()];
+        assert_eq!(owner_other_than_team(&b, &all), Some("a".into()));
+    }
+
+    #[test]
+    fn metadata_name_is_the_default_team_name() {
+        let a = team("platform", "acme", None, 10);
+        let b = team("b", "acme", Some("Platform"), 20);
+        assert_eq!(
+            owner_other_than_team(&b, &[a, b.clone()]),
+            Some("platform".into())
+        );
+    }
+}

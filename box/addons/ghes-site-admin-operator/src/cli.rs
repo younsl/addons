@@ -1,0 +1,122 @@
+use std::path::PathBuf;
+
+use clap::{Parser, ValueEnum};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum LogFormat {
+    #[default]
+    Json,
+    Text,
+}
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "ghes-site-admin-operator",
+    version,
+    about = "Manages GitHub Enterprise Server teams and organization roles from Kubernetes custom resources"
+)]
+pub struct Cli {
+    /// Log level (trace, debug, info, warn, error). `RUST_LOG` overrides it.
+    #[arg(long, env = "LOG_LEVEL", default_value = "info")]
+    pub log_level: String,
+
+    #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Json)]
+    pub log_format: LogFormat,
+
+    /// GitHub Enterprise Server base URL, such as `https://github.example.com`.
+    #[arg(long, env = "GHES_URL")]
+    pub ghes_url: String,
+
+    /// Token of an organization owner or site administrator with the
+    /// `admin:org` scope.
+    #[arg(long, env = "GHES_TOKEN", hide_env_values = true)]
+    pub ghes_token: String,
+
+    /// PEM bundle of extra CA certificates that sign the GHES certificate.
+    #[arg(long, env = "GHES_CA_FILE")]
+    pub ghes_ca_file: Option<PathBuf>,
+
+    /// Timeout of one GitHub API request, in seconds.
+    #[arg(long, env = "REQUEST_TIMEOUT_SECONDS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=600))]
+    pub request_timeout_seconds: u64,
+
+    /// How often every Team is synced again to undo changes made on GitHub,
+    /// in seconds.
+    #[arg(long, env = "RESYNC_INTERVAL_SECONDS", default_value_t = 300, value_parser = clap::value_parser!(u64).range(30..))]
+    pub resync_interval_seconds: u64,
+
+    /// How often a resource with users that have no account yet (never
+    /// signed in through SSO, or suspended) is synced again, in seconds.
+    #[arg(long, env = "WAITING_RESYNC_INTERVAL_SECONDS", default_value_t = 60, value_parser = clap::value_parser!(u64).range(10..))]
+    pub waiting_resync_interval_seconds: u64,
+
+    /// Preflight attempts before giving up on network errors, server
+    /// errors, and rate limits.
+    #[arg(long, env = "PREFLIGHT_ATTEMPTS", default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..=20))]
+    pub preflight_attempts: u32,
+
+    /// Port of the `/healthz`, `/readyz`, and `/metrics` server.
+    #[arg(long, env = "HTTP_PORT", default_value_t = 8080)]
+    pub http_port: u16,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    const REQUIRED: [&str; 5] = [
+        "ghes-site-admin-operator",
+        "--ghes-url",
+        "https://github.example.com",
+        "--ghes-token",
+        "t",
+    ];
+
+    #[test]
+    fn definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn defaults() {
+        let cli = Cli::try_parse_from(REQUIRED).unwrap();
+        assert_eq!(cli.log_level, "info");
+        assert_eq!(cli.log_format, LogFormat::Json);
+        assert_eq!(cli.request_timeout_seconds, 30);
+        assert_eq!(cli.resync_interval_seconds, 300);
+        assert_eq!(cli.waiting_resync_interval_seconds, 60);
+        assert_eq!(cli.http_port, 8080);
+        assert!(cli.ghes_ca_file.is_none());
+        assert_eq!(cli.preflight_attempts, 5);
+    }
+
+    #[test]
+    fn rejects_a_too_short_resync() {
+        let mut args = REQUIRED.to_vec();
+        args.extend(["--resync-interval-seconds", "5"]);
+        assert!(Cli::try_parse_from(args).is_err());
+    }
+
+    #[test]
+    fn requires_url_and_token() {
+        assert!(Cli::try_parse_from(["ghes-site-admin-operator"]).is_err());
+    }
+
+    #[test]
+    fn parses_overrides() {
+        let mut args = REQUIRED.to_vec();
+        args.extend([
+            "--log-format",
+            "text",
+            "--ghes-ca-file",
+            "/etc/ghes/ca.crt",
+            "--http-port",
+            "9090",
+        ]);
+        let cli = Cli::try_parse_from(args).unwrap();
+        assert_eq!(cli.log_format, LogFormat::Text);
+        assert_eq!(cli.ghes_ca_file, Some(PathBuf::from("/etc/ghes/ca.crt")));
+        assert_eq!(cli.http_port, 9090);
+    }
+}

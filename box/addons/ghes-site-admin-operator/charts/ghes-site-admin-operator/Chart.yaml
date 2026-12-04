@@ -1,0 +1,23 @@
+apiVersion: v2
+name: ghes-site-admin-operator
+description: Manages GitHub Enterprise Server teams and organization roles from Kubernetes custom resources
+type: application
+deprecated: false
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/ghes-site-admin-operator
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl
+keywords:
+  - github-enterprise-server
+  - ghes
+  - teams
+  - operator
+annotations:
+  artifacthub.io/changes: |
+    - kind: added
+      description: "Initial release with the Team and Organization custom resources"
