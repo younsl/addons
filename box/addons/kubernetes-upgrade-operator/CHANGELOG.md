@@ -18,3 +18,7 @@ Only the crates with an advisory move, so the lockfile stays close to 0.6.0.
 - rmcp 3.11.0 for the MCP server (RUSTSEC-2026-0457, 0461, 0462). `ServerInfo` is deprecated in favor of `ServerConfig`, so the MCP handler uses the new name.
 - tokio 1.54.1, anyhow 1.0.104, and event-listener 5.4.2 for their unsound warnings (RUSTSEC-2026-0386, 0190, 0221), and chacha20 0.10.2 to replace a yanked release.
 - The unmaintained warnings for chrono, pin-utils, and unsafe-libyaml remain, as none has a replacement release in the current dependency set.
+
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
