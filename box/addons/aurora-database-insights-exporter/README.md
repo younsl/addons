@@ -27,11 +27,10 @@ Focused on **DB Load analysis**: which wait events cause bottlenecks, which SQL 
 
 ## Documentation
 
+- [Installation](docs/installation.md): Prerequisites (Helm, IAM), chart installation, OCI registry usage
 - [Configuration](docs/configuration.md): Config file, CLI flags
-- [IAM](docs/iam.md): IAM policy for the aws/rds key and for a customer managed key
 - [Collection](docs/collection.md): Collection cycle, PI calls per instance, SQL text cache, stability
 - [Metrics](docs/metrics.md): Metric list, label structure, cardinality estimate
-- [Helm](docs/helm.md): Chart installation and OCI registry usage
 - [Comparison](docs/comparison.md): Differences from mysqld_exporter
 - [Development](docs/development.md): Build targets and AWS Emulator tests
 

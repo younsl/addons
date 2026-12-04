@@ -58,7 +58,7 @@ Expect `db_load` and `db_load_non_cpu` to rise after upgrading from 0.1.x on ins
 | Slow or hung calls | `instance_timeout_seconds` bounds each instance, so one instance cannot stall the cycle |
 | Transient errors | The whole instance collection is retried with exponential backoff before `up=0` |
 | Cache growth | Bounded per instance and cleared with the instance |
-| Customer managed KMS key | The `db.user` and `db` breakdowns need KMS access and share the batched call, so a missing grant fails the instance. See [IAM](iam.md#missing-kms-access) |
+| Customer managed KMS key | The `db.user` and `db` breakdowns need KMS access and share the batched call, so a missing grant fails the instance. See [missing KMS access](installation.md#missing-kms-access) |
 
 ## Verification
 

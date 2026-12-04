@@ -51,4 +51,4 @@ adie --config config.example.yaml --log-format text --log-level debug
 
 ## IAM permissions
 
-The exporter role needs `rds:DescribeDBInstances` and the Performance Insights read actions, plus KMS access when Performance Insights uses a customer managed key. See [IAM](iam.md) for the policy of each case.
+The exporter role needs `rds:DescribeDBInstances` and the Performance Insights read actions, plus KMS access when Performance Insights uses a customer managed key. See [IAM prerequisites](installation.md#iam) for the policy of each case.
