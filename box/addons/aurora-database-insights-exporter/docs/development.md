@@ -28,11 +28,13 @@ Each test creates its own Aurora cluster and narrows discovery to it with an ide
 | `discovery_follows_the_pagination_marker` | 25 instances read in pages of 20 |
 | `dimension_keys_are_accepted_for_every_group` | `DescribeDimensionKeys` for every group on Aurora MySQL and Aurora PostgreSQL |
 | `collection_cycle_settles_the_up_metric` | A collection cycle ends with `aurora_dbinsights_up` set and API errors counted |
-| `resource_metrics_errors_keep_the_service_error_code` | A failed `GetResourceMetrics` keeps the service error code |
+| `resource_metrics_errors_keep_the_service_error_code` | A failed batched `GetResourceMetrics` keeps the service error code |
+| `db_load_is_read_from_the_ungrouped_series` | The ungrouped `db.load.avg` query returns a series without dimensions, which `db_load` is read from |
+| `sql_text_cache_keeps_only_successful_lookups` | A failed `GetDimensionKeyDetails` is not cached and is retried |
 
 ### Emulator limits
 
-- Grouped `GetResourceMetrics` and `GetDimensionKeyDetails` are scaffolded in the emulator but not implemented, and `DescribeDimensionKeys` returns no keys. The emulator tests therefore cover discovery fully and the collection failure path, while the unit tests in `src/aws/collector.rs` cover the collection success path with a mocked `PiCollector`.
+- Ungrouped `GetResourceMetrics` works. A request with any `GroupBy` and `GetDimensionKeyDetails` are scaffolded in the emulator but not implemented (`NotImplemented`), and `DescribeDimensionKeys` returns no keys. The emulator tests therefore cover discovery fully, the ungrouped total, and the collection failure path, while the unit tests in `src/aws/collector.rs` and `src/aws/sql_text_cache.rs` cover the collection success path and the cache with a mocked `PiCollector`.
 - The emulator allows 40 DB instances per region, so the pagination test runs in its own region and lowers the page size with `AwsRdsDiscoverer::with_page_size`.
 
 ## Conclusion

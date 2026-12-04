@@ -2,6 +2,23 @@
 
 Notable changes to the aurora-database-insights-exporter app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.2.0 (2026-12-04)
+
+Fewer Performance Insights API calls per instance, and a `db_load` that counts every wait event.
+
+### Changed
+
+- The total, wait event, user, host, and database queries go out as one `GetResourceMetrics` call instead of four, so a collection takes 3 + N PI calls per instance instead of 6 + N. The call follows `NextToken` when the response is paginated. One failed call now fails the whole attempt (retried, then `up=0`), where a failed user, host, or database query used to leave only its own metric empty.
+- `aurora_dbinsights_db_load` comes from the ungrouped `db.load.avg` series instead of the sum of the top 25 wait events, which read low when an instance had more than 25 wait events. `db_load_non_cpu` follows it. If the response has no ungrouped series, the sum is used as before.
+
+### Added
+
+- `GetDimensionKeyDetails` results are cached per instance (100 statements, least recently used evicted, text capped at 1 KiB), so a recurring top SQL is fetched once instead of every cycle. Failed and empty lookups are not cached, and an instance that leaves discovery drops its entries.
+
+### Tests
+
+- AWS Emulator tests cover the ungrouped total and the cache retrying a failed lookup. The emulator still rejects any `GroupBy` and `GetDimensionKeyDetails` with `NotImplemented`, so the batched success path and cache hits are covered by the mocked unit tests.
+
 ## 0.1.3 (2026-11-18)
 
 Dependency update for RUSTSEC advisories, with one error reporting fix.

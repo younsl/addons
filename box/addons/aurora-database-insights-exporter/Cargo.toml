@@ -1,6 +1,6 @@
 [package]
 name = "aurora-database-insights-exporter"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100.1"
 authors = ["younsl <cysl@kakao.com>"]

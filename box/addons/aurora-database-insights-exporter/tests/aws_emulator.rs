@@ -7,10 +7,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use adie::aws::collector::{AwsPiCollector, PiCollector, run_collection_cycle};
+use adie::aws::collector::{
+    AwsPiCollector, LoadBreakdown, LoadQuery, PiCollector, load_queries, run_collection_cycle,
+};
 use adie::aws::discovery::{
     AwsRdsDiscoverer, InstanceChannel, RdsDiscoverer, RdsInstanceInfo, run_discovery_cycle,
 };
+use adie::aws::sql_text_cache::{DEFAULT_CAPACITY_PER_INSTANCE, SqlTextCache};
 use adie::config::{CollectionConfig, DiscoveryConfig, FilterConfig, RetryConfig, TagFilter};
 use adie::observability::metrics::Metrics;
 use adie::types::AuroraInstance;
@@ -418,7 +421,10 @@ async fn collection_cycle_settles_the_up_metric() {
         ..CollectionConfig::default()
     };
     let metrics = Arc::new(Metrics::new(&[]).expect("metrics"));
-    let collector = Arc::new(AwsPiCollector::new(clients.pi));
+    let collector = Arc::new(SqlTextCache::new(
+        AwsPiCollector::new(clients.pi),
+        DEFAULT_CAPACITY_PER_INSTANCE,
+    ));
     let semaphore = Arc::new(tokio::sync::Semaphore::new(1));
     let (collected, failed) = run_collection_cycle(
         &collector, &instances, REGION, &config, &metrics, &semaphore,
@@ -445,8 +451,9 @@ async fn collection_cycle_settles_the_up_metric() {
     }
 }
 
-/// A grouped `GetResourceMetrics` failure has to carry the service error code, which the
-/// `error_kind` label is derived from.
+/// A failed batched `GetResourceMetrics` has to carry the service error code, which the
+/// `error_kind` label is derived from. The emulator rejects any `GroupBy` with `NotImplemented`,
+/// so the batch fails as a whole there.
 #[tokio::test]
 #[ignore = "needs AWS Emulator, run `make test-emulator`"]
 async fn resource_metrics_errors_keep_the_service_error_code() {
@@ -456,10 +463,74 @@ async fn resource_metrics_errors_keep_the_service_error_code() {
     let instance = describe(&AwsRdsDiscoverer::new(clients.rds), "errors-writer").await;
 
     let collector = AwsPiCollector::new(clients.pi);
-    let result = collector
-        .get_resource_metrics_grouped(&instance.dbi_resource_id, "db.wait_event", Some(25), 60)
-        .await;
-    if let Err(message) = result {
-        assert!(message.contains("NotImplemented"), "{message}");
+    let queries = load_queries(&CollectionConfig::default());
+    match collector
+        .get_load_metrics(&instance.dbi_resource_id, &queries, 60)
+        .await
+    {
+        Err(message) => assert!(message.contains("NotImplemented"), "{message}"),
+        Ok(series) => assert!(LoadBreakdown::from_series(series).total.is_some()),
+    }
+}
+
+/// The ungrouped `db.load.avg` query comes back as a series without dimensions, which is where
+/// `db_load` is read from.
+#[tokio::test]
+#[ignore = "needs AWS Emulator, run `make test-emulator`"]
+async fn db_load_is_read_from_the_ungrouped_series() {
+    let clients = clients().await;
+    create_cluster(&clients.rds, "total", MYSQL).await;
+    create_instance(&clients.rds, &InstanceSpec::new("total-writer", "total")).await;
+    let instance = describe(&AwsRdsDiscoverer::new(clients.rds), "total-writer").await;
+
+    let collector = AwsPiCollector::new(clients.pi);
+    let total_only = [LoadQuery {
+        group: None,
+        limit: None,
+    }];
+    let series = collector
+        .get_load_metrics(&instance.dbi_resource_id, &total_only, 60)
+        .await
+        .expect("ungrouped GetResourceMetrics");
+    assert_eq!(series.len(), 1);
+    assert!(series[0].0.is_empty(), "{:?}", series[0].0);
+
+    let breakdown = LoadBreakdown::from_series(series);
+    let total = breakdown.total.expect("ungrouped total");
+    assert!(total.is_finite() && total.abs() < 1e6, "{total}");
+    assert!(breakdown.wait_events.is_empty());
+}
+
+/// A failed `GetDimensionKeyDetails` is never cached, so the next cycle asks again. The emulator
+/// answers it with `NotImplemented`.
+#[tokio::test]
+#[ignore = "needs AWS Emulator, run `make test-emulator`"]
+async fn sql_text_cache_keeps_only_successful_lookups() {
+    let clients = clients().await;
+    create_cluster(&clients.rds, "sqltext", MYSQL).await;
+    create_instance(
+        &clients.rds,
+        &InstanceSpec::new("sqltext-writer", "sqltext"),
+    )
+    .await;
+    let instance = describe(&AwsRdsDiscoverer::new(clients.rds), "sqltext-writer").await;
+    let resource_id = instance.dbi_resource_id.as_str();
+
+    let cache = SqlTextCache::new(
+        AwsPiCollector::new(clients.pi),
+        DEFAULT_CAPACITY_PER_INSTANCE,
+    );
+    for _ in 0..2 {
+        match cache
+            .get_dimension_key_details(resource_id, "db.sql", "0123456789ABCDEF")
+            .await
+        {
+            Err(message) => {
+                assert!(message.contains("NotImplemented"), "{message}");
+                assert_eq!(cache.len(resource_id), 0);
+            }
+            Ok(Some(_)) => assert_eq!(cache.len(resource_id), 1),
+            Ok(None) => assert_eq!(cache.len(resource_id), 0),
+        }
     }
 }

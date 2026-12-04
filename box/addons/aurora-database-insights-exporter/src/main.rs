@@ -6,6 +6,7 @@ use tracing_subscriber::EnvFilter;
 
 use adie::aws::collector::AwsPiCollector;
 use adie::aws::discovery::{AwsRdsDiscoverer, InstanceChannel};
+use adie::aws::sql_text_cache::{DEFAULT_CAPACITY_PER_INSTANCE, SqlTextCache};
 use adie::config::{Args, Config};
 use adie::k8s::leader::{LeaderChannel, LeaderElector};
 use adie::observability::metrics::Metrics;
@@ -78,7 +79,10 @@ async fn main() {
     tracing::info!("Initialized RDS and Performance Insights API clients");
 
     let discoverer = Arc::new(AwsRdsDiscoverer::new(rds_client));
-    let pi_collector = Arc::new(AwsPiCollector::new(pi_client));
+    let pi_collector = Arc::new(SqlTextCache::new(
+        AwsPiCollector::new(pi_client),
+        DEFAULT_CAPACITY_PER_INSTANCE,
+    ));
 
     // Shared state
     let (instances_tx, instances_rx) = watch::channel(Arc::new(Vec::<AuroraInstance>::new()));
@@ -134,9 +138,11 @@ async fn main() {
     let disc_metrics = metrics.clone();
     let disc_region = config.aws.region.clone();
     let disc_leader = leader_rx.clone();
+    let disc_sql_texts = pi_collector.clone();
     tokio::spawn(async move {
         discovery_loop(
             discoverer,
+            disc_sql_texts,
             disc_config,
             disc_state,
             disc_metrics,
@@ -229,6 +235,7 @@ fn init_logging(config: &config::LoggingConfig) {
 
 async fn discovery_loop(
     discoverer: Arc<AwsRdsDiscoverer>,
+    sql_texts: Arc<SqlTextCache<AwsPiCollector>>,
     config: config::DiscoveryConfig,
     state: Arc<InstanceChannel>,
     metrics: Arc<Metrics>,
@@ -283,6 +290,7 @@ async fn discovery_loop(
                 for removed_inst in &result.removed_instances {
                     let labels = types::InstanceLabels::from_instance(removed_inst, &region);
                     metrics.remove_instance(&labels);
+                    sql_texts.forget(&removed_inst.dbi_resource_id);
                     tracing::info!(
                         region = %region,
                         instance = %removed_inst.db_instance_identifier,
@@ -313,7 +321,7 @@ async fn discovery_loop(
 }
 
 async fn collection_loop_with_leader(
-    pi: Arc<AwsPiCollector>,
+    pi: Arc<SqlTextCache<AwsPiCollector>>,
     mut instances_state: watch::Receiver<Arc<Vec<AuroraInstance>>>,
     region: String,
     config: config::CollectionConfig,

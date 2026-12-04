@@ -32,7 +32,7 @@ Dynamic label metrics (marked with Reset=yes) are cleared and re-populated every
 
 | # | Metric | Type | Labels | Reset | Limit | Engine | Description |
 |---|--------|------|--------|-------|-------|--------|-------------|
-| 1 | `aurora_dbinsights_db_load` | Gauge | base + tag_* | - | - | All | Total DB Load (Average Active Sessions) |
+| 1 | `aurora_dbinsights_db_load` | Gauge | base + tag_* | - | - | All | Total DB Load (Average Active Sessions), from the ungrouped `db.load.avg` series |
 | 2 | `aurora_dbinsights_db_load_cpu` | Gauge | base + tag_* | - | - | All | CPU-attributed DB Load |
 | 3 | `aurora_dbinsights_db_load_non_cpu` | Gauge | base + tag_* | - | - | All | Non-CPU DB Load (total - cpu) |
 | 4 | `aurora_dbinsights_vcpu` | Gauge | base + tag_* | - | - | All | vCPU count from instance class |
@@ -60,7 +60,7 @@ Notes:
 - Two levels of SQL metrics are collected: `db.sql_tokenized` (parameterized pattern, e.g. `WHERE id = ?`) and `db.sql` (actual statement with bind values, e.g. `WHERE id = 12345`).
 - `sql_tokenized_info` is an info metric (value always 1) that separates tokenized SQL text from `by_sql_tokenized` to isolate cardinality. Join on `sql_tokenized_id` in Grafana.
 - `sql_info` is an info metric (value always 1) for actual SQL statements. `sql_full_text` contains the full SQL from `GetDimensionKeyDetails` API. `sql_text` is truncated at 200 characters. Join on `sql_id` in Grafana.
-- `sql_full_text` is the full SQL statement text including bind variable values, retrieved via `pi:GetDimensionKeyDetails`. Falls back to the `DescribeDimensionKeys` text on failure.
+- `sql_full_text` is the full SQL statement text including bind variable values, retrieved via `pi:GetDimensionKeyDetails` once per sql_id and then served from a per-instance cache. Falls back to the `DescribeDimensionKeys` text on failure.
 - `by_host` is capped by `top_host_limit` to prevent cardinality explosion from Kubernetes Pod IP churn.
 - `by_database` uses PI API dimension group `db` (not `db.name`). The dimension key inside the response is `db.name`.
 - `collection_errors_total` is initialized to 0 per instance on first successful collection to prevent No Data in alerting.
@@ -146,17 +146,18 @@ open http://localhost:9090/targets
 
 ## PI API call mapping
 
-6 + N PI API calls per instance per cycle (N = number of top SQL statements, up to `top_sql_limit`).
+3 + N PI API calls per instance per cycle. N is the number of top SQL statements whose full text is not cached yet, at most `top_sql_limit`.
 
 | # | API Call | Metrics Produced |
 |---|----------|-----------------|
-| 1 | `pi:GetResourceMetrics` GroupBy `db.wait_event` | `db_load`, `db_load_cpu`, `db_load_non_cpu`, `db_load_by_wait_event` |
+| 1 | `pi:GetResourceMetrics` with five `db.load.avg` queries: ungrouped, GroupBy `db.wait_event`, `db.user`, `db.host`, `db` | `db_load`, `db_load_cpu`, `db_load_non_cpu`, `db_load_by_wait_event`, `db_load_by_user`, `db_load_by_host`, `db_load_by_database` |
 | 2 | `pi:DescribeDimensionKeys` GroupBy `db.sql_tokenized` (+ `AdditionalMetrics` for PostgreSQL) | `db_load_by_sql_tokenized`, `sql_tokenized_info`, `sql_tokenized_calls_per_sec`*, `sql_tokenized_avg_latency_per_call`*, `sql_tokenized_rows_per_call`* |
 | 3 | `pi:DescribeDimensionKeys` GroupBy `db.sql` | `db_load_by_sql` |
-| 3+N | `pi:GetDimensionKeyDetails` Group `db.sql` per sql_id | `sql_info` (`sql_full_text`) |
-| 4 | `pi:GetResourceMetrics` GroupBy `db.user` | `db_load_by_user` |
-| 5 | `pi:GetResourceMetrics` GroupBy `db.host` | `db_load_by_host` |
-| 6 | `pi:GetResourceMetrics` GroupBy `db` | `db_load_by_database` |
+| 3+N | `pi:GetDimensionKeyDetails` Group `db.sql` per uncached sql_id | `sql_info` (`sql_full_text`) |
+
+- `db_load` is the ungrouped series, so it counts every wait event, not only the top 25 in `db_load_by_wait_event`. If the response carries no ungrouped series, the exporter falls back to the wait event sum.
+- One failed `GetResourceMetrics` call fails the whole instance for that attempt (`up=0` after the last retry). The `DescribeDimensionKeys` and `GetDimensionKeyDetails` calls stay optional and only empty their own metrics.
+- The full text of a `db.sql` statement never changes for its sql_id, so the exporter keeps up to 100 statements per instance (least recently used evicted, 1 KiB each) and calls `GetDimensionKeyDetails` only for new ones. Failed and empty lookups are not kept, and an instance that leaves discovery drops its entries.
 
 ## Reference
 

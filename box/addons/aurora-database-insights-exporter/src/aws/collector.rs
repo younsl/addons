@@ -22,18 +22,25 @@ const SQL_TEXT_MAX_LEN: usize = 200;
 /// Upper bound on the `sql_full_text` label. Performance Insights returns statements of
 /// arbitrary length, and every byte stays resident in the registry and is re-serialized on
 /// each scrape, once per top-SQL entry per instance.
-const SQL_FULL_TEXT_MAX_LEN: usize = 1024;
+pub(crate) const SQL_FULL_TEXT_MAX_LEN: usize = 1024;
 
-/// Grouped metric result: dimension key-value pairs and the metric value.
-type GroupedMetricResult = Vec<(HashMap<String, String>, f64)>;
+/// `db.load.avg` series keyed by dimension. An empty map is the ungrouped instance total.
+pub type GroupedMetricResult = Vec<(HashMap<String, String>, f64)>;
+
+/// One `db.load.avg` query in a batched `GetResourceMetrics` call. `group: None` asks for the
+/// instance total.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadQuery {
+    pub group: Option<&'static str>,
+    pub limit: Option<i32>,
+}
 
 /// Trait for PI API calls (enables testing with mocks).
 pub trait PiCollector: Send + Sync {
-    fn get_resource_metrics_grouped(
+    fn get_load_metrics(
         &self,
         resource_id: &str,
-        group: &str,
-        limit: Option<i32>,
+        queries: &[LoadQuery],
         period: i32,
     ) -> impl Future<Output = Result<GroupedMetricResult, String>> + Send;
 
@@ -73,56 +80,63 @@ impl AwsPiCollector {
 }
 
 impl PiCollector for AwsPiCollector {
-    async fn get_resource_metrics_grouped(
+    async fn get_load_metrics(
         &self,
         resource_id: &str,
-        group: &str,
-        limit: Option<i32>,
+        queries: &[LoadQuery],
         period: i32,
     ) -> Result<GroupedMetricResult, String> {
         let now = Utc::now();
         let start = now - chrono::Duration::seconds(i64::from(period) * 2);
 
-        let mut dim_group_builder = DimensionGroup::builder().group(group);
-        if let Some(l) = limit {
-            dim_group_builder = dim_group_builder.limit(l);
-        }
-        let dim_group = dim_group_builder.build().map_err(|e| e.to_string())?;
-
-        let query = MetricQuery::builder()
-            .metric("db.load.avg")
-            .group_by(dim_group)
-            .build()
-            .map_err(|e| e.to_string())?;
-
-        let resp = self
-            .client
-            .get_resource_metrics()
-            .service_type(aws_sdk_pi::types::ServiceType::Rds)
-            .identifier(resource_id)
-            .metric_queries(query)
-            .start_time(aws_sdk_pi::primitives::DateTime::from_secs(
-                start.timestamp(),
-            ))
-            .end_time(aws_sdk_pi::primitives::DateTime::from_secs(now.timestamp()))
-            .period_in_seconds(period)
-            .send()
-            .await
-            .map_err(|e| DisplayErrorContext(&e).to_string())?;
+        let metric_queries = queries
+            .iter()
+            .map(|q| {
+                let mut builder = MetricQuery::builder().metric("db.load.avg");
+                if let Some(group) = q.group {
+                    let dim_group = DimensionGroup::builder()
+                        .group(group)
+                        .set_limit(q.limit)
+                        .build()
+                        .map_err(|e| e.to_string())?;
+                    builder = builder.group_by(dim_group);
+                }
+                builder.build().map_err(|e| e.to_string())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
         let mut results = Vec::new();
-        for metric in resp.metric_list() {
-            if let Some(key_map) = metric.key.as_ref()
-                && let Some(dimensions) = key_map.dimensions.as_ref()
-            {
-                let dims: HashMap<String, String> = dimensions
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
+        let mut next_token: Option<String> = None;
+        loop {
+            let resp = self
+                .client
+                .get_resource_metrics()
+                .service_type(aws_sdk_pi::types::ServiceType::Rds)
+                .identifier(resource_id)
+                .set_metric_queries(Some(metric_queries.clone()))
+                .start_time(aws_sdk_pi::primitives::DateTime::from_secs(
+                    start.timestamp(),
+                ))
+                .end_time(aws_sdk_pi::primitives::DateTime::from_secs(now.timestamp()))
+                .period_in_seconds(period)
+                .set_next_token(next_token.take())
+                .send()
+                .await
+                .map_err(|e| DisplayErrorContext(&e).to_string())?;
 
+            for metric in resp.metric_list() {
+                let dims: HashMap<String, String> = metric
+                    .key
+                    .as_ref()
+                    .and_then(|key| key.dimensions.as_ref())
+                    .map_or_default(|d| d.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
                 let value = metric.data_points().last().map_or(0.0, |dp| dp.value);
-
                 results.push((dims, value));
+            }
+
+            next_token = resp.next_token().map(ToString::to_string);
+            if next_token.is_none() {
+                break;
             }
         }
 
@@ -220,6 +234,69 @@ impl PiCollector for AwsPiCollector {
     }
 }
 
+/// Wait events are capped at 25, the `DimensionGroup` limit maximum.
+const WAIT_EVENT_LIMIT: i32 = 25;
+
+/// The `db.load.avg` queries of one collection: the ungrouped total and four breakdowns.
+pub const fn load_queries(config: &CollectionConfig) -> [LoadQuery; 5] {
+    [
+        LoadQuery {
+            group: None,
+            limit: None,
+        },
+        LoadQuery {
+            group: Some("db.wait_event"),
+            limit: Some(WAIT_EVENT_LIMIT),
+        },
+        LoadQuery {
+            group: Some("db.user"),
+            limit: None,
+        },
+        LoadQuery {
+            group: Some("db.host"),
+            limit: Some(config.top_host_limit),
+        },
+        LoadQuery {
+            group: Some("db"),
+            limit: None,
+        },
+    ]
+}
+
+/// A batched `GetResourceMetrics` response sorted by the dimension each series carries.
+#[derive(Debug, Default)]
+pub struct LoadBreakdown {
+    pub total: Option<f64>,
+    pub wait_events: Vec<WaitEventMetric>,
+    pub users: Vec<UserMetric>,
+    pub hosts: Vec<HostMetric>,
+    pub databases: Vec<DatabaseMetric>,
+}
+
+impl LoadBreakdown {
+    pub fn from_series(series: GroupedMetricResult) -> Self {
+        let mut out = Self::default();
+        for (mut dims, value) in series {
+            if dims.is_empty() {
+                out.total.get_or_insert(value);
+            } else if let Some(wait_event) = dims.remove("db.wait_event.name") {
+                out.wait_events.push(WaitEventMetric {
+                    wait_event,
+                    wait_event_type: dims.remove("db.wait_event.type").unwrap_or_default(),
+                    value,
+                });
+            } else if let Some(db_user) = dims.remove("db.user.name") {
+                out.users.push(UserMetric { db_user, value });
+            } else if let Some(client_host) = dims.remove("db.host.name") {
+                out.hosts.push(HostMetric { client_host, value });
+            } else if let Some(db_name) = dims.remove("db.name") {
+                out.databases.push(DatabaseMetric { db_name, value });
+            }
+        }
+        out
+    }
+}
+
 /// Collect metrics for a single instance. Returns a `MetricSnapshot` on success.
 #[allow(clippy::too_many_lines)]
 pub async fn collect_instance_metrics<P: PiCollector>(
@@ -234,33 +311,28 @@ pub async fn collect_instance_metrics<P: PiCollector>(
     let period = config.pi_period_seconds;
     let instance_id = &instance.db_instance_identifier;
 
-    // 1. Wait events (GetResourceMetrics grouped by db.wait_event)
-    let wait_event_data = pi
-        .get_resource_metrics_grouped(resource_id, "db.wait_event", Some(25), period)
-        .await
-        .inspect_err(|e| {
-            metrics.record_pi_api_error(instance_id, API_GET_RESOURCE_METRICS, e);
-        })?;
+    // 1. Total, wait events, users, hosts, and databases in one GetResourceMetrics call
+    let load = LoadBreakdown::from_series(
+        pi.get_load_metrics(resource_id, &load_queries(config), period)
+            .await
+            .inspect_err(|e| {
+                metrics.record_pi_api_error(instance_id, API_GET_RESOURCE_METRICS, e);
+            })?,
+    );
 
-    let mut db_load_cpu = 0.0;
-    let mut db_load_total = 0.0;
-    let mut wait_events = Vec::new();
-
-    for (dims, value) in &wait_event_data {
-        let wait_event_name = dims.get("db.wait_event.name").cloned().unwrap_or_default();
-        let wait_event_type = dims.get("db.wait_event.type").cloned().unwrap_or_default();
-
-        db_load_total += value;
-        if wait_event_type.to_uppercase() == "CPU" {
-            db_load_cpu += value;
-        }
-        wait_events.push(WaitEventMetric {
-            wait_event: wait_event_name,
-            wait_event_type,
-            value: *value,
-        });
-    }
-
+    let db_load_cpu: f64 = load
+        .wait_events
+        .iter()
+        .filter(|we| we.wait_event_type.eq_ignore_ascii_case("CPU"))
+        .map(|we| we.value)
+        .sum();
+    let db_load_total = load.total.unwrap_or_else(|| {
+        tracing::debug!(
+            instance = %instance.db_instance_identifier,
+            "No ungrouped db.load.avg series in the response. Summing wait events"
+        );
+        load.wait_events.iter().map(|we| we.value).sum()
+    });
     let db_load_non_cpu = (db_load_total - db_load_cpu).max(0.0);
 
     // 2. Top SQL Tokenized (DescribeDimensionKeys grouped by db.sql_tokenized)
@@ -394,94 +466,25 @@ pub async fn collect_instance_metrics<P: PiCollector>(
         }
     };
 
-    // 4. Users (GetResourceMetrics grouped by db.user)
-    let users: Vec<UserMetric> = match pi
-        .get_resource_metrics_grouped(resource_id, "db.user", None, period)
-        .await
-    {
-        Ok(data) => data
-            .iter()
-            .map(|(dims, value)| UserMetric {
-                db_user: dims.get("db.user.name").cloned().unwrap_or_default(),
-                value: *value,
-            })
-            .collect(),
-        Err(e) => {
-            metrics.record_pi_api_error(instance_id, API_GET_RESOURCE_METRICS, &e);
-            tracing::debug!(
-                instance = %instance.db_instance_identifier,
-                error = %e,
-                "Failed to collect user metrics. Skipping"
-            );
-            vec![]
-        }
-    };
-
-    // 5. Hosts (GetResourceMetrics grouped by db.host)
-    let hosts: Vec<HostMetric> = match pi
-        .get_resource_metrics_grouped(resource_id, "db.host", Some(config.top_host_limit), period)
-        .await
-    {
-        Ok(data) => data
-            .iter()
-            .map(|(dims, value)| HostMetric {
-                client_host: dims.get("db.host.name").cloned().unwrap_or_default(),
-                value: *value,
-            })
-            .collect(),
-        Err(e) => {
-            metrics.record_pi_api_error(instance_id, API_GET_RESOURCE_METRICS, &e);
-            tracing::debug!(
-                instance = %instance.db_instance_identifier,
-                error = %e,
-                "Failed to collect host metrics. Skipping"
-            );
-            vec![]
-        }
-    };
-
-    // 6. Databases (GetResourceMetrics grouped by db)
-    let databases: Vec<DatabaseMetric> = match pi
-        .get_resource_metrics_grouped(resource_id, "db", None, period)
-        .await
-    {
-        Ok(data) => data
-            .iter()
-            .map(|(dims, value)| DatabaseMetric {
-                db_name: dims.get("db.name").cloned().unwrap_or_default(),
-                value: *value,
-            })
-            .collect(),
-        Err(e) => {
-            metrics.record_pi_api_error(instance_id, API_GET_RESOURCE_METRICS, &e);
-            tracing::debug!(
-                instance = %instance.db_instance_identifier,
-                error = %e,
-                "Failed to collect database metrics. Skipping"
-            );
-            vec![]
-        }
-    };
-
     Ok(MetricSnapshot {
         labels,
         db_load: db_load_total,
         db_load_cpu,
         db_load_non_cpu,
         vcpu: instance.vcpu,
-        wait_events,
+        wait_events: load.wait_events,
         top_sql_tokenized,
         top_sql,
-        users,
-        hosts,
-        databases,
+        users: load.users,
+        hosts: load.hosts,
+        databases: load.databases,
     })
 }
 
 /// Truncate to at most `max` bytes, backing off to the nearest UTF-8 character boundary.
 /// Returns (text, `was_truncated`). Slicing on the raw byte index panics when the cut lands
 /// inside a multi-byte character, which real SQL literals contain.
-fn truncate_at(raw: &str, max: usize) -> (String, bool) {
+pub(crate) fn truncate_at(raw: &str, max: usize) -> (String, bool) {
     if raw.len() <= max {
         return (raw.to_string(), false);
     }
@@ -696,6 +699,7 @@ mod tests {
     }
 
     struct MockPiCollector {
+        total: Option<f64>,
         wait_events: GroupedMetricResult,
         sql_keys: Vec<DimensionKeyResult>,
         sql_full_texts: HashMap<String, String>,
@@ -707,6 +711,7 @@ mod tests {
     impl MockPiCollector {
         fn new() -> Self {
             Self {
+                total: None,
                 wait_events: vec![
                     (
                         HashMap::from([
@@ -758,20 +763,24 @@ mod tests {
     }
 
     impl PiCollector for MockPiCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            group: &str,
-            _limit: Option<i32>,
+            queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
-            match group {
-                "db.wait_event" => Ok(self.wait_events.clone()),
-                "db.user" => Ok(self.users.clone()),
-                "db.host" => Ok(self.hosts.clone()),
-                "db" => Ok(self.databases.clone()),
-                _ => Ok(vec![]),
+            let mut out = Vec::new();
+            for query in queries {
+                match query.group {
+                    None => out.extend(self.total.map(|total| (HashMap::new(), total))),
+                    Some("db.wait_event") => out.extend(self.wait_events.clone()),
+                    Some("db.user") => out.extend(self.users.clone()),
+                    Some("db.host") => out.extend(self.hosts.clone()),
+                    Some("db") => out.extend(self.databases.clone()),
+                    Some(_) => {}
+                }
             }
+            Ok(out)
         }
 
         async fn describe_dimension_keys(
@@ -905,11 +914,10 @@ mod tests {
     struct FailingPiCollector;
 
     impl PiCollector for FailingPiCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            _group: &str,
-            _limit: Option<i32>,
+            _queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
             Err("ThrottlingException: Rate exceeded".to_string())
@@ -1199,28 +1207,23 @@ mod tests {
         }
     }
 
-    /// Mock that fails only on specific dimension groups (simulates partial PI API failure).
+    /// Mock whose `GetResourceMetrics` succeeds while the other PI APIs fail.
     struct PartialFailPiCollector;
 
     impl PiCollector for PartialFailPiCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            group: &str,
-            _limit: Option<i32>,
+            _queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
-            match group {
-                "db.wait_event" => Ok(vec![(
-                    HashMap::from([
-                        ("db.wait_event.name".to_string(), "CPU".to_string()),
-                        ("db.wait_event.type".to_string(), "CPU".to_string()),
-                    ]),
-                    1.0,
-                )]),
-                // user, host, db all fail
-                _ => Err("NotSupportedException".to_string()),
-            }
+            Ok(vec![(
+                HashMap::from([
+                    ("db.wait_event.name".to_string(), "CPU".to_string()),
+                    ("db.wait_event.type".to_string(), "CPU".to_string()),
+                ]),
+                1.0,
+            )])
         }
 
         async fn describe_dimension_keys(
@@ -1255,13 +1258,12 @@ mod tests {
             .await
             .unwrap();
 
-        // wait_event succeeds → db_load populated
         assert_eq!(snapshot.db_load, 1.0);
         assert_eq!(snapshot.db_load_cpu, 1.0);
         assert_eq!(snapshot.wait_events.len(), 1);
 
-        // All others gracefully empty
         assert!(snapshot.top_sql.is_empty());
+        assert!(snapshot.top_sql_tokenized.is_empty());
         assert!(snapshot.users.is_empty());
         assert!(snapshot.hosts.is_empty());
         assert!(snapshot.databases.is_empty());
@@ -1325,11 +1327,10 @@ mod tests {
     }
 
     impl PiCollector for SlowPiCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            _group: &str,
-            _limit: Option<i32>,
+            _queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
             tokio::time::sleep(self.delay).await;
@@ -1471,18 +1472,17 @@ mod tests {
     //   - aurora_dbinsights_pi_api_errors_total
     // ---------------------------------------------------------------------
 
-    /// Collector that returns a specific error message for the first `GetResourceMetrics` call
-    /// (`wait_event`), used to validate error classification routing.
+    /// Collector that returns a specific error message from every call, used to validate error
+    /// classification routing.
     struct ClassifiedErrorCollector {
         err_msg: &'static str,
     }
 
     impl PiCollector for ClassifiedErrorCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            _group: &str,
-            _limit: Option<i32>,
+            _queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
             Err(self.err_msg.to_string())
@@ -1521,8 +1521,7 @@ mod tests {
 
         run_collection_cycle(&pi, &instances, "us-east-1", &config, &metrics, &semaphore).await;
 
-        // wait_event is the first call and uses `?` — it fails first, counter increments for
-        // GetResourceMetrics/throttle. Later APIs are not reached on this path.
+        // GetResourceMetrics is the first call and uses `?`, so later APIs are not reached.
         let throttle = metrics
             .pi_api_errors_total
             .with_label_values(&["test-writer", API_GET_RESOURCE_METRICS, "throttle"])
@@ -1572,7 +1571,7 @@ mod tests {
 
         run_collection_cycle(&pi, &instances, "us-east-1", &config, &metrics, &semaphore).await;
 
-        // Each retry increments the counter — 3 attempts → 3.
+        // Each retry increments the counter: 3 attempts, 3 increments.
         let throttle = metrics
             .pi_api_errors_total
             .with_label_values(&["test-writer", API_GET_RESOURCE_METRICS, "throttle"])
@@ -1587,30 +1586,25 @@ mod tests {
         assert_eq!(coll_err, 1.0);
     }
 
-    /// Collector where `wait_event` succeeds but all other APIs fail — simulates partial failure.
+    /// Collector where `GetResourceMetrics` succeeds but every other API fails (partial failure).
     /// This is the scenario that `collection_errors_total` cannot detect but `pi_api_errors_total`
     /// can, because `apply_snapshot` is still called (up=1) despite breakdown APIs failing.
     struct PartialFailureCollector;
 
     impl PiCollector for PartialFailureCollector {
-        async fn get_resource_metrics_grouped(
+        async fn get_load_metrics(
             &self,
             _resource_id: &str,
-            group: &str,
-            _limit: Option<i32>,
+            _queries: &[LoadQuery],
             _period: i32,
         ) -> Result<GroupedMetricResult, String> {
-            match group {
-                "db.wait_event" => Ok(vec![(
-                    HashMap::from([
-                        ("db.wait_event.name".to_string(), "CPU".to_string()),
-                        ("db.wait_event.type".to_string(), "CPU".to_string()),
-                    ]),
-                    1.0,
-                )]),
-                // user / host / database all throttle.
-                _ => Err("ThrottlingException".to_string()),
-            }
+            Ok(vec![(
+                HashMap::from([
+                    ("db.wait_event.name".to_string(), "CPU".to_string()),
+                    ("db.wait_event.type".to_string(), "CPU".to_string()),
+                ]),
+                1.0,
+            )])
         }
         async fn describe_dimension_keys(
             &self,
@@ -1644,7 +1638,7 @@ mod tests {
         let (collected, failed) =
             run_collection_cycle(&pi, &instances, "us-east-1", &config, &metrics, &semaphore).await;
 
-        // Cycle is considered successful (wait_event succeeded → snapshot built).
+        // Cycle is considered successful (GetResourceMetrics succeeded, snapshot built).
         assert_eq!(collected, 1);
         assert_eq!(failed, 0);
 
@@ -1658,12 +1652,8 @@ mod tests {
             .get();
         assert_eq!(coll_err, 0.0);
 
-        // But pi_api_errors_total captures every partial failure:
-        //   - db.sql_tokenized (DescribeDimensionKeys)
-        //   - db.sql          (DescribeDimensionKeys)
-        //   - db.user         (GetResourceMetrics)
-        //   - db.host         (GetResourceMetrics)
-        //   - db              (GetResourceMetrics)
+        // But pi_api_errors_total captures both DescribeDimensionKeys failures
+        // (db.sql_tokenized and db.sql).
         let ddk = metrics
             .pi_api_errors_total
             .with_label_values(&["test-writer", API_DESCRIBE_DIMENSION_KEYS, "throttle"])
@@ -1674,7 +1664,7 @@ mod tests {
             .pi_api_errors_total
             .with_label_values(&["test-writer", API_GET_RESOURCE_METRICS, "throttle"])
             .get();
-        assert_eq!(grm, 3.0);
+        assert_eq!(grm, 0.0);
     }
 
     #[tokio::test]
@@ -1808,5 +1798,251 @@ mod tests {
             ),
             "encoded output missing expected labels:\n{output}"
         );
+    }
+
+    #[tokio::test]
+    async fn test_db_load_uses_the_ungrouped_total() {
+        let mut pi = MockPiCollector::new();
+        pi.total = Some(6.0);
+        let metrics = Metrics::new(&[]).unwrap();
+        let snapshot = collect_instance_metrics(
+            &pi,
+            &test_instance(),
+            "us-east-1",
+            &CollectionConfig::default(),
+            &metrics,
+        )
+        .await
+        .unwrap();
+
+        // Wait events sum to 2.3, but the instance total also counts events past the top 25.
+        assert_eq!(snapshot.db_load, 6.0);
+        assert_eq!(snapshot.db_load_cpu, 1.5);
+        assert!((snapshot.db_load_non_cpu - 4.5).abs() < 0.001);
+    }
+
+    #[tokio::test]
+    async fn test_db_load_falls_back_to_the_wait_event_sum() {
+        let pi = MockPiCollector::new();
+        let metrics = Metrics::new(&[]).unwrap();
+        let snapshot = collect_instance_metrics(
+            &pi,
+            &test_instance(),
+            "us-east-1",
+            &CollectionConfig::default(),
+            &metrics,
+        )
+        .await
+        .unwrap();
+
+        assert!((snapshot.db_load - 2.3).abs() < 0.001);
+    }
+
+    #[test]
+    fn test_load_queries_ask_for_the_total_and_every_breakdown() {
+        let config = CollectionConfig {
+            top_host_limit: 7,
+            ..CollectionConfig::default()
+        };
+        assert_eq!(
+            load_queries(&config),
+            [
+                LoadQuery {
+                    group: None,
+                    limit: None
+                },
+                LoadQuery {
+                    group: Some("db.wait_event"),
+                    limit: Some(25)
+                },
+                LoadQuery {
+                    group: Some("db.user"),
+                    limit: None
+                },
+                LoadQuery {
+                    group: Some("db.host"),
+                    limit: Some(7)
+                },
+                LoadQuery {
+                    group: Some("db"),
+                    limit: None
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn test_load_breakdown_sorts_series_by_dimension() {
+        let dims = |pairs: &[(&str, &str)]| -> HashMap<String, String> {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect()
+        };
+        let breakdown = LoadBreakdown::from_series(vec![
+            (HashMap::new(), 4.0),
+            (
+                dims(&[("db.wait_event.name", "CPU"), ("db.wait_event.type", "CPU")]),
+                1.0,
+            ),
+            (dims(&[("db.user.name", "app"), ("db.user.id", "7")]), 2.0),
+            (
+                dims(&[("db.host.name", "10.0.0.1"), ("db.host.id", "h1")]),
+                3.0,
+            ),
+            (dims(&[("db.name", "orders")]), 0.5),
+            (HashMap::new(), 9.0),
+            (dims(&[("db.unknown", "x")]), 1.0),
+        ]);
+
+        assert_eq!(breakdown.total, Some(4.0), "the first total wins");
+        assert_eq!(breakdown.wait_events.len(), 1);
+        assert_eq!(breakdown.wait_events[0].wait_event_type, "CPU");
+        assert_eq!(breakdown.users[0].db_user, "app");
+        assert_eq!(breakdown.hosts[0].client_host, "10.0.0.1");
+        assert_eq!(breakdown.databases[0].db_name, "orders");
+    }
+
+    struct CountingLoadCollector {
+        inner: MockPiCollector,
+        load_calls: std::sync::atomic::AtomicUsize,
+        queries: std::sync::Mutex<Vec<LoadQuery>>,
+    }
+
+    impl PiCollector for CountingLoadCollector {
+        async fn get_load_metrics(
+            &self,
+            resource_id: &str,
+            queries: &[LoadQuery],
+            period: i32,
+        ) -> Result<GroupedMetricResult, String> {
+            self.load_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.queries.lock().unwrap().extend_from_slice(queries);
+            self.inner
+                .get_load_metrics(resource_id, queries, period)
+                .await
+        }
+
+        async fn describe_dimension_keys(
+            &self,
+            resource_id: &str,
+            group: &str,
+            limit: i32,
+            period: i32,
+            engine: &str,
+        ) -> Result<Vec<DimensionKeyResult>, String> {
+            self.inner
+                .describe_dimension_keys(resource_id, group, limit, period, engine)
+                .await
+        }
+
+        async fn get_dimension_key_details(
+            &self,
+            resource_id: &str,
+            group: &str,
+            group_identifier: &str,
+        ) -> Result<Option<String>, String> {
+            self.inner
+                .get_dimension_key_details(resource_id, group, group_identifier)
+                .await
+        }
+    }
+
+    #[tokio::test]
+    async fn test_one_get_resource_metrics_call_per_instance() {
+        let pi = CountingLoadCollector {
+            inner: MockPiCollector::new(),
+            load_calls: std::sync::atomic::AtomicUsize::new(0),
+            queries: std::sync::Mutex::new(Vec::new()),
+        };
+        let config = CollectionConfig::default();
+        let metrics = Metrics::new(&[]).unwrap();
+        let snapshot =
+            collect_instance_metrics(&pi, &test_instance(), "us-east-1", &config, &metrics)
+                .await
+                .unwrap();
+
+        assert_eq!(pi.load_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(*pi.queries.lock().unwrap(), load_queries(&config));
+        assert_eq!(snapshot.wait_events.len(), 2);
+        assert_eq!(snapshot.users.len(), 1);
+        assert_eq!(snapshot.hosts.len(), 1);
+        assert_eq!(snapshot.databases.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn test_sql_text_cache_skips_repeat_lookups_across_cycles() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct CountingDetails {
+            inner: MockPiCollector,
+            details_calls: AtomicUsize,
+        }
+
+        impl PiCollector for CountingDetails {
+            async fn get_load_metrics(
+                &self,
+                resource_id: &str,
+                queries: &[LoadQuery],
+                period: i32,
+            ) -> Result<GroupedMetricResult, String> {
+                self.inner
+                    .get_load_metrics(resource_id, queries, period)
+                    .await
+            }
+
+            async fn describe_dimension_keys(
+                &self,
+                resource_id: &str,
+                group: &str,
+                limit: i32,
+                period: i32,
+                engine: &str,
+            ) -> Result<Vec<DimensionKeyResult>, String> {
+                self.inner
+                    .describe_dimension_keys(resource_id, group, limit, period, engine)
+                    .await
+            }
+
+            async fn get_dimension_key_details(
+                &self,
+                resource_id: &str,
+                group: &str,
+                group_identifier: &str,
+            ) -> Result<Option<String>, String> {
+                self.details_calls.fetch_add(1, Ordering::SeqCst);
+                self.inner
+                    .get_dimension_key_details(resource_id, group, group_identifier)
+                    .await
+            }
+        }
+
+        let pi = Arc::new(crate::aws::sql_text_cache::SqlTextCache::new(
+            CountingDetails {
+                inner: MockPiCollector::new(),
+                details_calls: AtomicUsize::new(0),
+            },
+            10,
+        ));
+        let instances = vec![test_instance()];
+        let config = CollectionConfig::default();
+        let metrics = Arc::new(Metrics::new(&[]).unwrap());
+        let semaphore = Arc::new(tokio::sync::Semaphore::new(1));
+
+        for _ in 0..3 {
+            let (collected, _) =
+                run_collection_cycle(&pi, &instances, "us-east-1", &config, &metrics, &semaphore)
+                    .await;
+            assert_eq!(collected, 1);
+        }
+
+        assert!(
+            metrics
+                .encode()
+                .contains(r#"sql_full_text="SELECT * FROM orders WHERE id = 12345""#)
+        );
+        assert_eq!(pi.len("db-TEST"), 1);
+        assert_eq!(pi.inner().details_calls.load(Ordering::SeqCst), 1);
     }
 }
