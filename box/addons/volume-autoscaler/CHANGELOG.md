@@ -19,6 +19,10 @@ Adds an opt-in Velero final snapshot before orphan PVC cleanup deletes a claim.
 
 - kube 4.2.1 (RUSTSEC-2026-0600). The addon builds kube with rustls only, so the affected `openssl-tls` path was never compiled in. `cargo audit` reports no vulnerability. The unmaintained warnings for chrono and unsafe-libyaml (through serde_yaml) remain, as neither has a replacement release.
 
+### Changed
+
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
+
 ## 0.3.0 (2026-11-24)
 
 Enforces the SSM Run Command timeout floor and adds AWS Emulator tests for the EC2 root volume growth path.
