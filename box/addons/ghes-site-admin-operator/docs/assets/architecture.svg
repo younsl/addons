@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 580">
+  <style>
+    .t{font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    .m{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .h{fill:#ededed;font-size:22px;font-weight:600;letter-spacing:-0.4px}
+    .s{fill:#a1a1a1;font-size:14px}
+    .n{fill:#ededed;font-size:14px;font-weight:500}
+    .d{fill:#8f8f8f;font-size:12px}
+    .l{fill:#666;font-size:12px}
+    .e{fill:#666;font-size:11px;letter-spacing:1.2px}
+    .a{fill:#3291ff;font-size:12px}
+    .card{fill:#0a0a0a;stroke:#2e2e2e}
+    .hi{fill:#0a0a0a;stroke:#ededed}
+    .chip{fill:#111;stroke:#262626}
+    .edge{stroke:#525252;stroke-width:1.25;fill:none}
+    .acc{stroke:#3291ff;stroke-width:1.5;fill:none}
+    .back{stroke:#525252;stroke-width:1.25;stroke-dasharray:4 3;fill:none}
+    .bound{fill:none;stroke:#2e2e2e;stroke-dasharray:4 4}
+  </style>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="#161616"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8f8f8f"/>
+    </marker>
+    <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3291ff"/>
+    </marker>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="#ededed" d="M12 1C5.9225 1 1 5.9225 1 12C1 16.8675 4.14875 20.9787 8.52125 22.4362C9.07125 22.5325 9.2775 22.2025 9.2775 21.9137C9.2775 21.6525 9.26375 20.7862 9.26375 19.865C6.5 20.3737 5.785 19.1912 5.565 18.5725C5.44125 18.2562 4.905 17.28 4.4375 17.0187C4.0525 16.8125 3.5025 16.3037 4.42375 16.29C5.29 16.2762 5.90875 17.0875 6.115 17.4175C7.105 19.0812 8.68625 18.6137 9.31875 18.325C9.415 17.61 9.70375 17.1287 10.02 16.8537C7.5725 16.5787 5.015 15.63 5.015 11.4225C5.015 10.2262 5.44125 9.23625 6.1425 8.46625C6.0325 8.19125 5.6475 7.06375 6.2525 5.55125C6.2525 5.55125 7.17375 5.2625 9.2775 6.67875C10.1575 6.43125 11.0925 6.3075 12.0275 6.3075C12.9625 6.3075 13.8975 6.43125 14.7775 6.67875C16.8813 5.24875 17.8025 5.55125 17.8025 5.55125C18.4075 7.06375 18.0225 8.19125 17.9125 8.46625C18.6138 9.23625 19.04 10.2125 19.04 11.4225C19.04 15.6437 16.4688 16.5787 14.0213 16.8537C14.42 17.1975 14.7638 17.8575 14.7638 18.8887C14.7638 20.36 14.75 21.5425 14.75 21.9137C14.75 22.2025 14.9563 22.5462 15.5063 22.4362C19.8513 20.9787 23 16.8537 23 12C23 5.9225 18.0775 1 12 1Z"/>
+    </symbol>
+  </defs>
+
+  <rect width="1200" height="580" fill="#000"/>
+  <rect width="1200" height="580" fill="url(#grid)"/>
+
+  <text x="40" y="44" class="m e">GHES-SITE-ADMIN-OPERATOR</text>
+  <text x="40" y="76" class="t h">Custom resources declare teams and roles, the operator makes GHES match them</text>
+  <text x="40" y="100" class="t s">Spec changes reconcile at once, and a periodic resync undoes changes made on GitHub</text>
+
+  <rect x="1060" y="28" width="100" height="24" rx="12" class="chip"/>
+  <text x="1110" y="44" text-anchor="middle" class="t d">Operator</text>
+
+  <rect x="40" y="128" width="700" height="412" rx="10" class="bound"/>
+  <text x="56" y="150" class="t l">Kubernetes cluster</text>
+
+  <rect x="64" y="176" width="196" height="76" rx="6" class="card"/>
+  <text x="162" y="208" text-anchor="middle" class="m n">Team</text>
+  <text x="162" y="228" text-anchor="middle" class="t d">maintainers, members</text>
+
+  <rect x="64" y="284" width="196" height="76" rx="6" class="card"/>
+  <text x="162" y="316" text-anchor="middle" class="m n">Organization</text>
+  <text x="162" y="336" text-anchor="middle" class="t d">owners, members, org roles</text>
+
+  <rect x="64" y="412" width="196" height="76" rx="6" class="card"/>
+  <text x="162" y="444" text-anchor="middle" class="m n">Secret</text>
+  <text x="162" y="464" text-anchor="middle" class="t d">token with admin:org</text>
+
+  <rect x="316" y="160" width="400" height="356" rx="8" class="hi"/>
+  <text x="336" y="184" class="m n">ghes-site-admin-operator</text>
+
+  <rect x="336" y="192" width="200" height="44" rx="5" class="chip"/>
+  <text x="352" y="210" class="t n">Team controller</text>
+  <text x="352" y="227" class="t d">finalizer deletes the team</text>
+
+  <rect x="336" y="300" width="200" height="44" rx="5" class="chip"/>
+  <text x="352" y="318" class="t n">Organization controller</text>
+  <text x="352" y="335" class="t d">no finalizer, deletes nothing</text>
+
+  <rect x="336" y="428" width="200" height="44" rx="5" class="chip"/>
+  <text x="352" y="446" class="t n">Preflight</text>
+  <text x="352" y="463" class="t d">GET /meta, GET /user at start</text>
+
+  <rect x="560" y="192" width="136" height="280" rx="5" class="chip"/>
+  <text x="628" y="318" text-anchor="middle" class="t n">GitHub client</text>
+  <text x="628" y="338" text-anchor="middle" class="t d">rustls, CA bundle</text>
+  <text x="628" y="354" text-anchor="middle" class="t d">rate limit backoff</text>
+
+  <text x="336" y="500" class="m l">/healthz  /readyz  /metrics</text>
+
+  <g class="edge" marker-end="url(#arrow)">
+    <path d="M260 206 H330"/>
+    <path d="M260 314 H330"/>
+    <path d="M260 450 H310"/>
+    <path d="M536 214 H554"/>
+    <path d="M536 322 H554"/>
+    <path d="M536 450 H554"/>
+  </g>
+  <g class="back" marker-end="url(#arrow)">
+    <path d="M336 226 H266"/>
+    <path d="M336 334 H266"/>
+  </g>
+  <text x="288" y="200" text-anchor="middle" class="t l">watch</text>
+  <text x="288" y="244" text-anchor="middle" class="t l">status</text>
+  <text x="288" y="308" text-anchor="middle" class="t l">watch</text>
+  <text x="288" y="352" text-anchor="middle" class="t l">status</text>
+  <text x="288" y="440" text-anchor="middle" class="m l">env</text>
+
+  <path d="M696 322 H798" class="acc" marker-end="url(#arrow-acc)"/>
+  <text x="750" y="312" text-anchor="middle" class="t a">HTTPS</text>
+
+  <rect x="780" y="128" width="380" height="412" rx="10" class="bound"/>
+  <use xlink:href="#github" href="#github" x="796" y="137" width="18" height="18"/>
+  <text x="822" y="151" class="t l">GitHub Enterprise Server</text>
+
+  <rect x="804" y="168" width="332" height="316" rx="8" class="card"/>
+  <text x="824" y="196" class="t n">REST API</text>
+  <text x="1116" y="196" text-anchor="end" class="m d">/api/v3</text>
+
+  <rect x="824" y="212" width="292" height="44" rx="5" class="chip"/>
+  <text x="840" y="230" class="t n">Teams</text>
+  <text x="840" y="247" class="t d">create, rename, privacy, parent</text>
+
+  <rect x="824" y="264" width="292" height="44" rx="5" class="chip"/>
+  <text x="840" y="282" class="t n">Team membership</text>
+  <text x="840" y="299" class="t d">add, re-role, remove unlisted</text>
+
+  <rect x="824" y="316" width="292" height="44" rx="5" class="chip"/>
+  <text x="840" y="334" class="t n">Org membership</text>
+  <text x="840" y="351" class="t d">owner and member roles</text>
+
+  <rect x="824" y="368" width="292" height="44" rx="5" class="chip"/>
+  <text x="840" y="386" class="t n">Org roles</text>
+  <text x="840" y="403" class="t d">security manager, custom roles</text>
+
+  <rect x="824" y="420" width="292" height="44" rx="5" class="chip"/>
+  <text x="840" y="438" class="t n">Users</text>
+  <text x="840" y="455" class="t d">no account yet: wait for first SSO sign-in</text>
+
+  <text x="804" y="512" class="t l">Resync every 300s, every 60s while users wait</text>
+</svg>

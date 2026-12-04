@@ -7,6 +7,8 @@
 
 [Kubernetes operator](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) that manages [GitHub Enterprise Server](https://docs.github.com/en/enterprise-server) teams and organization roles from custom resources. A Team resource creates a team and keeps its maintainers and members equal to the spec. An Organization resource sets owner and member roles and grants organization roles such as security manager.
 
+![ghes-site-admin-operator architecture](docs/assets/architecture.svg)
+
 ## Features
 
 - Team creation, rename, privacy, notification setting, and parent team
