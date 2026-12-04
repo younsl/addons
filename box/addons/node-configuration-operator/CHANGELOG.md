@@ -16,6 +16,7 @@ Notable changes to the node-configuration-operator (NCO) app (the container imag
 
 - `Agent DaemonSet synced` is a debug line now. The lines above replace it at the info level.
 - The controller reads the agent DaemonSet, and the PodMonitor when the chart ships one, before every apply to tell a change from none. The Role of the chart already allows it.
+- kube 5.2.0 and k8s-openapi 0.29.0 (Kubernetes API v1_33). The image is rebuilt at the same version.
 
 ### Security
 
