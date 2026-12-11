@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440">
+  <style>
+    .t{font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    .m{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .h{fill:#ededed;font-size:22px;font-weight:600;letter-spacing:-0.4px}
+    .s{fill:#a1a1a1;font-size:14px}
+    .n{fill:#ededed;font-size:15px;font-weight:500}
+    .d{fill:#8f8f8f;font-size:12px}
+    .l{fill:#666;font-size:12px}
+    .e{fill:#666;font-size:11px;letter-spacing:1.2px}
+    .ea{fill:#3291ff;font-size:11px;letter-spacing:1.2px}
+    .b{fill:#ededed;font-size:12px;font-weight:600}
+    .r{fill:#e5484d;font-size:13px;font-weight:600}
+    .rd{fill:#a1a1a1;font-size:12px}
+    .card{fill:#0a0a0a;stroke:#2e2e2e}
+    .hi{fill:#0a0a0a;stroke:#3291ff}
+    .fail{fill:#0a0a0a;stroke:#e5484d}
+    .chip{fill:#111;stroke:#262626}
+    .badge{fill:#111;stroke:#3a3a3a}
+    .edge{stroke:#525252;stroke-width:1.25;fill:none}
+    .acc{stroke:#3291ff;stroke-width:1.5;fill:none}
+    .red{stroke:#e5484d;stroke-width:1.25;stroke-dasharray:4 3;fill:none}
+  </style>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="#161616"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8f8f8f"/>
+    </marker>
+    <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3291ff"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#e5484d"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="440" fill="#000"/>
+  <rect width="1200" height="440" fill="url(#grid)"/>
+
+  <text x="40" y="44" class="m e">GHES-SITE-ADMIN-OPERATOR</text>
+  <text x="40" y="76" class="t h">Every token passes its check before any controller starts</text>
+  <text x="40" y="100" class="t s">Steps run in a fixed order, and a failed step stops the process, so a misconfigured token shows up as a crash loop</text>
+
+  <rect x="1060" y="28" width="100" height="24" rx="12" class="chip"/>
+  <text x="1110" y="44" text-anchor="middle" class="t d">Startup</text>
+
+  <rect x="40" y="140" width="196" height="110" rx="8" class="card"/>
+  <circle cx="64" cy="166" r="11" class="badge"/>
+  <text x="64" y="170" text-anchor="middle" class="m b">1</text>
+  <text x="84" y="170" class="m e">START</text>
+  <text x="56" y="210" class="t n">Serve /healthz</text>
+  <text x="56" y="232" class="t d">/readyz stays not ready</text>
+
+  <rect x="271" y="140" width="196" height="110" rx="8" class="card"/>
+  <circle cx="295" cy="166" r="11" class="badge"/>
+  <text x="295" y="170" text-anchor="middle" class="m b">2</text>
+  <text x="315" y="170" class="m e">IF GITLAB_URL</text>
+  <text x="287" y="210" class="t n">GitLab token</text>
+  <text x="287" y="232" class="t d">api scope</text>
+
+  <rect x="502" y="140" width="196" height="110" rx="8" class="card"/>
+  <circle cx="526" cy="166" r="11" class="badge"/>
+  <text x="526" y="170" text-anchor="middle" class="m b">3</text>
+  <text x="546" y="170" class="m e">ALWAYS</text>
+  <text x="518" y="210" class="t n">GHES operator token</text>
+  <text x="518" y="232" class="t d">admin:org, repo for mirrors</text>
+
+  <rect x="733" y="140" width="196" height="110" rx="8" class="card"/>
+  <circle cx="757" cy="166" r="11" class="badge"/>
+  <text x="757" y="170" text-anchor="middle" class="m b">4</text>
+  <text x="777" y="170" class="m e">IF GITLAB_URL</text>
+  <text x="749" y="210" class="t n">GHES mirror token</text>
+  <text x="749" y="232" class="t d">repo and workflow</text>
+
+  <rect x="964" y="140" width="196" height="110" rx="8" class="hi"/>
+  <circle cx="988" cy="166" r="11" class="badge"/>
+  <text x="988" y="170" text-anchor="middle" class="m b">5</text>
+  <text x="1008" y="170" class="m ea">ALL PASSED</text>
+  <text x="980" y="210" class="t n">Controllers start</text>
+  <text x="980" y="232" class="t d">/readyz turns ready</text>
+
+  <g class="edge" marker-end="url(#arrow)">
+    <path d="M236 195 H265"/>
+    <path d="M467 195 H496"/>
+    <path d="M698 195 H727"/>
+  </g>
+  <path d="M929 195 H958" class="acc" marker-end="url(#arrow-acc)"/>
+
+  <g class="red" marker-end="url(#arrow-red)">
+    <path d="M369 250 V308"/>
+    <path d="M600 250 V308"/>
+    <path d="M831 250 V308"/>
+  </g>
+
+  <rect x="271" y="314" width="658" height="56" rx="8" class="fail"/>
+  <text x="291" y="347" class="m r">exit 1</text>
+  <text x="351" y="347" class="t rd">Rejected token, missing scope, or server still unreachable after the last attempt</text>
+
+  <text x="40" y="410" class="t l">Network errors, server errors, and rate limits retry up to PREFLIGHT_ATTEMPTS (default 5) with a backoff doubling from 2s. Steps 2 and 4 skip without GitLab.</text>
+</svg>

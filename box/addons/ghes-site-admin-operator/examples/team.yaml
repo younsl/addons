@@ -1,0 +1,16 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Team
+metadata:
+  name: platform
+spec:
+  organization: acme
+  name: Platform
+  description: Platform engineering
+  privacy: Closed
+  notificationSetting: Enabled
+  maintainers:
+    - alice
+  members:
+    - bob
+    - carol
+  deletionPolicy: Orphan

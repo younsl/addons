@@ -1,0 +1,12 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: PushMirror
+metadata:
+  name: all-groups
+spec:
+  gitlab:
+    allGroups: true
+    exclude:
+      - sandbox
+      - platform/legacy
+  ghes:
+    organization: acme

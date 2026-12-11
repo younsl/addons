@@ -1,0 +1,27 @@
+apiVersion: v2
+name: ghes-site-admin-operator
+description: Manages GitHub Enterprise Server teams, organization roles, and GitLab push mirrors from Kubernetes custom resources
+type: application
+deprecated: false
+version: 0.2.1
+appVersion: "0.2.1"
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/ghes-site-admin-operator
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl
+keywords:
+  - github-enterprise-server
+  - ghes
+  - teams
+  - gitlab
+  - push-mirror
+  - operator
+annotations:
+  artifacthub.io/changes: |
+    - kind: fixed
+      description: "Organization and Team reconcile on GHES with SAML, LDAP, or CAS authentication, where the invitations API answers 404"
+    - kind: changed
+      description: "App version 0.2.1"

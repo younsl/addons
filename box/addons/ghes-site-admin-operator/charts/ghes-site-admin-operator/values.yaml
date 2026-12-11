@@ -1,0 +1,195 @@
+# -- (string) Overrides the chart name
+nameOverride: ""
+# -- (string) Overrides the full resource name
+fullnameOverride: ""
+
+crds:
+  # -- (bool) Install the Team, Organization, and PushMirror CRDs
+  install: true
+  # -- (bool) Keep the CRDs on uninstall
+  keep: true
+  # -- (object) CRD annotations
+  annotations: {}
+  # -- (object) Extra CRD labels
+  additionalLabels: {}
+
+# -- (int) Old ReplicaSets to retain
+revisionHistoryLimit: 5
+
+image:
+  # -- (string) Image registry. Empty when `repository` is a full path
+  registry: ghcr.io
+  # -- (string) Image repository
+  repository: younsl/ghes-site-admin-operator
+  # -- (string) Image pull policy
+  pullPolicy: IfNotPresent
+  # -- (string) Image tag. Defaults to `.Chart.AppVersion`
+  tag: ""
+  # -- (string) Image digest (`sha256:...`). Overrides the tag
+  digest: ""
+
+# -- (list) Pod image pull secrets
+imagePullSecrets: []
+
+serviceAccount:
+  # -- (bool) Create a ServiceAccount
+  create: true
+  # -- (object) ServiceAccount annotations
+  annotations: {}
+  # -- (string) ServiceAccount name. Defaults to the fullname
+  name: ""
+  # -- (list) ServiceAccount image pull secrets
+  imagePullSecrets: []
+
+ghes:
+  # -- (string) GHES base URL, such as `https://github.example.com`. Required
+  url: ""
+  # -- (string) Org owner or site admin token with `admin:org`. Prefer existingSecret
+  token: ""
+  # -- (string) Existing Secret holding the token. Overrides token
+  existingSecret: ""
+  # -- (string) Token key in the Secret
+  existingSecretKey: "token"
+  # -- (object) Annotations on the generated token Secret
+  secretAnnotations: {}
+  caBundle:
+    # -- (string) ConfigMap with an extra PEM CA bundle for GHES
+    configMapName: ""
+    # -- (string) PEM bundle key in the ConfigMap
+    key: "ca.crt"
+  mirror:
+    # -- (string) Existing Secret with the token GitLab pushes to GHES with (`repo` and `workflow` scopes). Required with gitlab.url
+    existingSecret: ""
+    # -- (string) Mirror token key in the Secret
+    existingSecretKey: "token"
+
+gitlab:
+  # -- (string) GitLab base URL, such as `https://gitlab.example.com`. Empty leaves PushMirror resources NotConfigured
+  url: ""
+  # -- (string) Existing Secret with a GitLab token (`api` scope, Maintainer on mirrored projects). Required with url
+  existingSecret: ""
+  # -- (string) GitLab token key in the Secret
+  existingSecretKey: "token"
+  caBundle:
+    # -- (string) ConfigMap with an extra PEM CA bundle for GitLab
+    configMapName: ""
+    # -- (string) PEM bundle key in the ConfigMap
+    key: "ca.crt"
+
+operator:
+  # -- (int) Team and Organization resync interval in seconds. At least 30. PushMirror sets spec.resyncIntervalSeconds
+  resyncIntervalSeconds: 300
+  # -- (int) Resync interval in seconds while users await their first SSO sign-in. At least 10
+  waitingResyncIntervalSeconds: 60
+  # -- (int) GitHub API request timeout in seconds
+  requestTimeoutSeconds: 30
+
+logging:
+  # -- (string) Log level. `RUST_LOG` overrides it
+  level: info
+  # -- (string) Log format: json or text
+  format: json
+
+resources:
+  limits:
+    # -- (string) Memory limit
+    memory: 64Mi
+  requests:
+    # -- (string) CPU request
+    cpu: 10m
+    # -- (string) Memory request
+    memory: 32Mi
+
+# -- (list) In-place resize policies
+resizePolicy:
+  - resourceName: cpu
+    restartPolicy: NotRequired
+  - resourceName: memory
+    restartPolicy: RestartContainer
+
+# -- (object) Container security context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- (object) Pod annotations
+podAnnotations: {}
+# -- (object) Pod labels
+podLabels: {}
+
+service:
+  # -- (int) Service port for `/metrics`
+  port: 8080
+
+serviceMonitor:
+  # -- (bool) Create a ServiceMonitor. Requires the monitoring.coreos.com/v1 CRD
+  enabled: false
+  # -- (string) Scrape interval
+  interval: 30s
+  # -- (string) Scrape timeout. Empty uses the Prometheus default
+  scrapeTimeout: ""
+  # -- (object) Extra ServiceMonitor labels
+  additionalLabels: {}
+
+# -- (string) Pod priority class name
+priorityClassName: ""
+
+# -- (string) Pod DNS policy: `ClusterFirst`, `ClusterFirstWithHostNet`, `Default`, or `None`
+dnsPolicy: ""
+
+# -- (object) Pod DNS config. Required when dnsPolicy is `None`
+dnsConfig: {}
+
+# -- (object) Node selector
+nodeSelector: {}
+# -- (list) Tolerations
+tolerations: []
+# -- (object) Affinity rules
+affinity: {}
+
+# -- (list) Extra manifests, such as Team, Organization, or ExternalSecret resources
+extraObjects: []
+  # - apiVersion: ghes-site-admin-operator.sh/v1alpha1
+  #   kind: Organization
+  #   metadata:
+  #     name: acme
+  #   spec:
+  #     organization: acme
+  #     owners: ["alice"]
+  #     members: ["bob", "carol"]
+  #
+  # - apiVersion: ghes-site-admin-operator.sh/v1alpha1
+  #   kind: Team
+  #   metadata:
+  #     name: platform
+  #   spec:
+  #     organization: acme
+  #     name: Platform
+  #     maintainers: ["alice"]
+  #     members: ["bob", "carol"]
+  #
+  # - apiVersion: external-secrets.io/v1
+  #   kind: ExternalSecret
+  #   metadata:
+  #     name: ghes-site-admin-operator-token
+  #   spec:
+  #     refreshInterval: 1h
+  #     secretStoreRef:
+  #       name: aws-secrets-manager
+  #       kind: ClusterSecretStore
+  #     target:
+  #       name: ghes-site-admin-operator-token
+  #       creationPolicy: Owner
+  #     data:
+  #       - secretKey: token
+  #         remoteRef:
+  #           key: platform/ghes
+  #           property: site_admin_token

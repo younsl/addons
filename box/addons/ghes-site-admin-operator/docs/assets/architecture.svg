@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 740">
+  <style>
+    .t{font-family:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    .m{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .h{fill:#ededed;font-size:22px;font-weight:600;letter-spacing:-0.4px}
+    .s{fill:#a1a1a1;font-size:14px}
+    .n{fill:#ededed;font-size:14px;font-weight:500}
+    .d{fill:#8f8f8f;font-size:12px}
+    .l{fill:#666;font-size:12px}
+    .e{fill:#666;font-size:11px;letter-spacing:1.2px}
+    .a{fill:#3291ff;font-size:12px}
+    .card{fill:#0a0a0a;stroke:#2e2e2e}
+    .hi{fill:#0a0a0a;stroke:#ededed}
+    .chip{fill:#111;stroke:#262626}
+    .edge{stroke:#525252;stroke-width:1.25;fill:none}
+    .acc{stroke:#3291ff;stroke-width:1.5;fill:none}
+    .back{stroke:#525252;stroke-width:1.25;stroke-dasharray:4 3;fill:none}
+    .bound{fill:none;stroke:#2e2e2e;stroke-dasharray:4 4}
+  </style>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="#161616"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8f8f8f"/>
+    </marker>
+    <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3291ff"/>
+    </marker>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="#ededed" d="M12 1C5.9225 1 1 5.9225 1 12C1 16.8675 4.14875 20.9787 8.52125 22.4362C9.07125 22.5325 9.2775 22.2025 9.2775 21.9137C9.2775 21.6525 9.26375 20.7862 9.26375 19.865C6.5 20.3737 5.785 19.1912 5.565 18.5725C5.44125 18.2562 4.905 17.28 4.4375 17.0187C4.0525 16.8125 3.5025 16.3037 4.42375 16.29C5.29 16.2762 5.90875 17.0875 6.115 17.4175C7.105 19.0812 8.68625 18.6137 9.31875 18.325C9.415 17.61 9.70375 17.1287 10.02 16.8537C7.5725 16.5787 5.015 15.63 5.015 11.4225C5.015 10.2262 5.44125 9.23625 6.1425 8.46625C6.0325 8.19125 5.6475 7.06375 6.2525 5.55125C6.2525 5.55125 7.17375 5.2625 9.2775 6.67875C10.1575 6.43125 11.0925 6.3075 12.0275 6.3075C12.9625 6.3075 13.8975 6.43125 14.7775 6.67875C16.8813 5.24875 17.8025 5.55125 17.8025 5.55125C18.4075 7.06375 18.0225 8.19125 17.9125 8.46625C18.6138 9.23625 19.04 10.2125 19.04 11.4225C19.04 15.6437 16.4688 16.5787 14.0213 16.8537C14.42 17.1975 14.7638 17.8575 14.7638 18.8887C14.7638 20.36 14.75 21.5425 14.75 21.9137C14.75 22.2025 14.9563 22.5462 15.5063 22.4362C19.8513 20.9787 23 16.8537 23 12C23 5.9225 18.0775 1 12 1Z"/>
+    </symbol>
+    <symbol id="gitlab" viewBox="0 0 24 24">
+      <path fill="#ededed" d="m23.6004 9.5927-.0337-.0862L20.3.9814a.851.851 0 0 0-.3362-.405.8748.8748 0 0 0-.9997.0539.8748.8748 0 0 0-.29.4399l-2.2055 6.748H7.5375l-2.2057-6.748a.8573.8573 0 0 0-.29-.4412.8748.8748 0 0 0-.9997-.0537.8585.8585 0 0 0-.3362.4049L.4332 9.5015l-.0325.0862a6.0657 6.0657 0 0 0 2.0119 7.0105l.0113.0087.03.0213 4.976 3.7264 2.462 1.8633 1.4995 1.1321a1.0085 1.0085 0 0 0 1.2197 0l1.4995-1.1321 2.4619-1.8633 5.006-3.7489.0125-.01a6.0682 6.0682 0 0 0 2.0094-7.003z"/>
+    </symbol>
+  </defs>
+
+  <rect width="1200" height="740" fill="#000"/>
+  <rect width="1200" height="740" fill="url(#grid)"/>
+
+  <text x="40" y="44" class="m e">GHES-SITE-ADMIN-OPERATOR</text>
+  <text x="40" y="76" class="t h">Custom resources declare teams, roles, and mirrors, the operator makes GHES match them</text>
+  <text x="40" y="100" class="t s">PushMirror moves every GitLab project into one GHES organization under the same repository name</text>
+
+  <rect x="1060" y="28" width="100" height="24" rx="12" class="chip"/>
+  <text x="1110" y="44" text-anchor="middle" class="t d">Operator</text>
+
+  <rect x="40" y="128" width="636" height="560" rx="10" class="bound"/>
+  <text x="56" y="150" class="t l">Kubernetes cluster</text>
+
+  <rect x="56" y="176" width="176" height="64" rx="6" class="card"/>
+  <text x="144" y="203" text-anchor="middle" class="m n">Team</text>
+  <text x="144" y="222" text-anchor="middle" class="t d">maintainers, members</text>
+
+  <rect x="56" y="272" width="176" height="64" rx="6" class="card"/>
+  <text x="144" y="299" text-anchor="middle" class="m n">Organization</text>
+  <text x="144" y="318" text-anchor="middle" class="t d">owners, members, roles</text>
+
+  <rect x="56" y="368" width="176" height="64" rx="6" class="card"/>
+  <text x="144" y="395" text-anchor="middle" class="m n">PushMirror</text>
+  <text x="144" y="414" text-anchor="middle" class="t d">group or allGroups</text>
+
+  <rect x="56" y="566" width="176" height="64" rx="6" class="card"/>
+  <text x="144" y="593" text-anchor="middle" class="m n">Secrets</text>
+  <text x="144" y="612" text-anchor="middle" class="t d">GHES, GitLab, mirror</text>
+
+  <rect x="288" y="152" width="372" height="512" rx="8" class="hi"/>
+  <text x="304" y="176" class="m n">ghes-site-admin-operator</text>
+
+  <rect x="304" y="188" width="200" height="40" rx="5" class="chip"/>
+  <text x="318" y="204" class="t n">Team controller</text>
+  <text x="318" y="220" class="t d">finalizer deletes the team</text>
+
+  <rect x="304" y="284" width="200" height="40" rx="5" class="chip"/>
+  <text x="318" y="300" class="t n">Organization controller</text>
+  <text x="318" y="316" class="t d">no finalizer</text>
+
+  <rect x="304" y="380" width="200" height="40" rx="5" class="chip"/>
+  <text x="318" y="396" class="t n">PushMirror controller</text>
+  <text x="318" y="412" class="t d">finalizer removes mirrors</text>
+
+  <rect x="304" y="578" width="200" height="40" rx="5" class="chip"/>
+  <text x="318" y="594" class="t n">Preflight</text>
+  <text x="318" y="610" class="t d">checks every token at start</text>
+
+  <rect x="524" y="188" width="120" height="180" rx="5" class="chip"/>
+  <text x="584" y="270" text-anchor="middle" class="t n">GitHub client</text>
+  <text x="584" y="290" text-anchor="middle" class="t d">rustls, CA bundle</text>
+
+  <rect x="524" y="388" width="120" height="172" rx="5" class="chip"/>
+  <text x="584" y="466" text-anchor="middle" class="t n">GitLab client</text>
+  <text x="584" y="486" text-anchor="middle" class="t d">rustls, CA bundle</text>
+
+  <text x="304" y="648" class="m l">/healthz  /readyz  /metrics</text>
+
+  <g class="edge" marker-end="url(#arrow)">
+    <path d="M232 202 H298"/>
+    <path d="M232 298 H298"/>
+    <path d="M232 394 H298"/>
+    <path d="M232 598 H282"/>
+    <path d="M504 208 H518"/>
+    <path d="M504 304 H518"/>
+    <path d="M504 392 H512 V350 H518"/>
+    <path d="M504 410 H518"/>
+  </g>
+  <g class="back" marker-end="url(#arrow)">
+    <path d="M304 218 H238"/>
+    <path d="M304 314 H238"/>
+    <path d="M304 410 H238"/>
+  </g>
+  <text x="260" y="196" text-anchor="middle" class="t l">watch</text>
+  <text x="260" y="234" text-anchor="middle" class="t l">status</text>
+  <text x="260" y="292" text-anchor="middle" class="t l">watch</text>
+  <text x="260" y="330" text-anchor="middle" class="t l">status</text>
+  <text x="260" y="388" text-anchor="middle" class="t l">watch</text>
+  <text x="260" y="426" text-anchor="middle" class="t l">status</text>
+  <text x="258" y="590" text-anchor="middle" class="m l">env</text>
+
+  <path d="M644 278 H738" class="edge" marker-end="url(#arrow)"/>
+  <text x="698" y="268" text-anchor="middle" class="t l">HTTPS</text>
+  <path d="M644 540 H738" class="edge" marker-end="url(#arrow)"/>
+  <text x="698" y="530" text-anchor="middle" class="t l">HTTPS</text>
+
+  <rect x="720" y="128" width="440" height="280" rx="10" class="bound"/>
+  <use xlink:href="#github" href="#github" x="736" y="137" width="18" height="18"/>
+  <text x="762" y="151" class="t l">GitHub Enterprise Server</text>
+
+  <rect x="744" y="168" width="392" height="220" rx="8" class="card"/>
+  <text x="764" y="194" class="t n">REST API</text>
+  <text x="1116" y="194" text-anchor="end" class="m d">/api/v3</text>
+
+  <rect x="764" y="206" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="222" class="t n">Teams and members</text>
+  <text x="780" y="237" class="t d">create, rename, maintainers, members</text>
+
+  <rect x="764" y="250" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="266" class="t n">Organization roles</text>
+  <text x="780" y="281" class="t d">owners, members, security manager</text>
+
+  <rect x="764" y="294" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="310" class="t n">Repositories</text>
+  <text x="780" y="325" class="t d">one per GitLab project, same name</text>
+
+  <rect x="764" y="338" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="354" class="t n">Collaborators</text>
+  <text x="780" y="369" class="t d">push access for the mirror user</text>
+
+  <rect x="720" y="452" width="440" height="236" rx="10" class="bound"/>
+  <use xlink:href="#gitlab" href="#gitlab" x="736" y="461" width="18" height="18"/>
+  <text x="762" y="475" class="t l">GitLab</text>
+
+  <rect x="744" y="492" width="392" height="172" rx="8" class="card"/>
+  <text x="764" y="518" class="t n">REST API</text>
+  <text x="1116" y="518" text-anchor="end" class="m d">/api/v4</text>
+
+  <rect x="764" y="530" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="546" class="t n">Groups and projects</text>
+  <text x="780" y="561" class="t d">one group with its subgroups, or every group</text>
+
+  <rect x="764" y="574" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="590" class="t n">Push mirrors</text>
+  <text x="780" y="605" class="t d">create, update, first sync, delete</text>
+
+  <rect x="764" y="618" width="352" height="38" rx="5" class="chip"/>
+  <text x="780" y="634" class="t n">Repositories</text>
+  <text x="780" y="649" class="t d">push every change to GHES</text>
+
+  <path d="M1100 492 V394" class="acc" marker-end="url(#arrow-acc)"/>
+  <text x="1092" y="436" text-anchor="end" class="t a">git push</text>
+
+  <text x="40" y="716" class="t l">Resync every 300s, every 60s while users wait. Deleting a PushMirror removes its mirrors and keeps the repositories.</text>
+</svg>

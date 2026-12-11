@@ -1,0 +1,19 @@
+apiVersion: v2
+name: hyperbilling-mcp
+description: Model Context Protocol server for the Megazone HyperBilling Open API
+type: application
+version: 0.1.2
+appVersion: "0.1.2"
+keywords:
+  - mcp
+  - hyperbilling
+  - billing
+  - finops
+  - kagent
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/hyperbilling-mcp
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl

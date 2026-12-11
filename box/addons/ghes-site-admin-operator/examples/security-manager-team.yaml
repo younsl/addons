@@ -1,0 +1,25 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Team
+metadata:
+  name: security
+spec:
+  organization: acme
+  name: Security
+  description: Security engineering
+  privacy: Closed
+  maintainers:
+    - alice
+  members:
+    - bob
+    - carol
+---
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Organization
+metadata:
+  name: acme
+spec:
+  organization: acme
+  organizationRoles:
+    - role: security_manager
+      teams:
+        - security

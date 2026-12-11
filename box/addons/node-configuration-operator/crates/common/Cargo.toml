@@ -1,0 +1,46 @@
+[package]
+name = "node-configuration-common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "API types and runtime plumbing shared by node-configuration-operator and node-configuration-agent"
+repository.workspace = true
+publish = false
+
+[lib]
+name = "node_configuration_common"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "signal", "net"] }
+tokio-util.workspace = true
+
+axum.workspace = true
+
+kube.workspace = true
+k8s-openapi.workspace = true
+schemars.workspace = true
+rustls.workspace = true
+
+serde.workspace = true
+serde_json.workspace = true
+
+clap.workspace = true
+regex.workspace = true
+
+anyhow.workspace = true
+
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+prometheus-client.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tower.workspace = true
+http-body-util.workspace = true
+
+[lints]
+workspace = true

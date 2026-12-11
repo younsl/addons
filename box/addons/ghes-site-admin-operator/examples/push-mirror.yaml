@@ -1,0 +1,17 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: PushMirror
+metadata:
+  name: platform
+spec:
+  gitlab:
+    group: platform
+    exclude:
+      - sandbox
+  ghes:
+    organization: acme
+    createRepositories: true
+    visibility: Private
+  enabled: true
+  onlyProtectedBranches: false
+  keepDivergentRefs: false
+  resyncIntervalSeconds: 600

@@ -1,0 +1,17 @@
+{
+  "box/addons/aurora-database-insights-exporter/Dockerfile": { "binary": "adie" },
+  "box/addons/aws-health-event-notifier/Dockerfile":         {},
+  "box/addons/trivy-collector/crates/scraper/Dockerfile":   { "project": "trivy-collector-scraper", "embed_dir": "../../static", "test_dir": "../.." },
+  "box/addons/trivy-collector/crates/server/Dockerfile":    { "project": "trivy-collector-server", "frontend_manager": "npm", "frontend_dir": "../../frontend", "embed_dir": "../../static", "test_dir": "../.." },
+  "box/addons/kagent-gateway/Dockerfile":                    {},
+  "box/addons/argocd-canary-gate/Dockerfile":                {},
+  "box/addons/filesystem-cleaner/Dockerfile":                {},
+  "box/addons/volume-autoscaler/Dockerfile":                 {},
+  "box/addons/ghes-site-admin-operator/Dockerfile":          {},
+  "box/addons/node-configuration-operator/crates/operator/Dockerfile": { "project": "node-configuration-operator" },
+  "box/addons/node-configuration-operator/crates/agent/Dockerfile":    { "project": "node-configuration-agent" },
+  "box/addons/forklift/crates/forklift/Dockerfile":          { "frontend_manager": "pnpm", "frontend_dir": "../../web", "embed_dir": "src/webui/dist" },
+  "box/addons/forklift/crates/forklift-mcp/Dockerfile":      {},
+  "box/addons/imds-bridge/Dockerfile":                       {},
+  "box/addons/hyperbilling-mcp/Dockerfile":                  { "frontend_manager": "npm", "frontend_dir": "web", "test_frontend": true }
+}

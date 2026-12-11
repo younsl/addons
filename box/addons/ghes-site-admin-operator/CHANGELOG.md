@@ -1,0 +1,47 @@
+# Changelog
+
+Notable changes to the ghes-site-admin-operator app (the container image), newest first. Entries are headed by the image version and its release date (KST).
+
+## 0.2.1 (2026-12-09)
+
+### Fixed
+
+- Organization and Team no longer fail on GHES with SAML, LDAP, or CAS authentication. Those instances have no invitations and answer 404 on the invitations API, which is now read as no pending invitations.
+- PushMirror gives each GHES repository the default branch of its GitLab project once GitLab reports a successful push. GHES used to pick the default branch from the first push, which often differed. The matched branch is recorded in `status.mirrors[].defaultBranch`, and a branch not on GHES yet is retried on the next pass.
+
+### Changed
+
+- TLS 1.3 handshakes offer the hybrid post-quantum key exchange X25519MLKEM768 first (rustls `prefer-post-quantum`). Peers without it fall back to X25519 with no extra round trip. The image is rebuilt at the same version.
+
+## 0.2.0 (2026-12-07)
+
+### Added
+
+- `PushMirror` custom resource: migrates GitLab projects into one GHES organization through GitLab push mirrors. The source is one group with every subgroup (`gitlab.group`) or every group the token can see (`gitlab.allGroups`). Each project gets a repository named after its path, push access for the mirror user, and a push mirror with a forced first push.
+- An existing repository receives pushes only when it is empty, already recorded by the resource, or `ghes.adoptExistingRepositories` is set, so an unrelated repository with the same name is never overwritten.
+- `gitlab.exclude` skips projects by path or full path, and groups with everything below them. Projects that share a path are reported instead of mirrored.
+- A rotated mirror token is detected through `status.credentialFingerprint` and replaces every mirror. Deleting the resource removes its mirrors through a finalizer and keeps the repositories.
+- `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_CA_FILE`, and `GHES_MIRROR_TOKEN` settings.
+- `PushMirror.spec.resyncIntervalSeconds` (30 to 86400, default 300 in the CRD) sets the interval between passes per resource.
+- CEL rules for Team (case-insensitive duplicate and overlapping logins, blank `name`, a team as its own `parentTeam`), Organization (a role listed twice, a role grant without users or teams), and PushMirror (an `exclude` that covers `gitlab.group`).
+- `mirror_changes_total` and `gitlab_requests_total` metrics.
+
+### Changed
+
+- Preflight runs in order before any controller starts: GitLab reachability and the `api` scope, then the GHES operator token (`admin:org`, plus `repo` with GitLab), then the GHES mirror token (`repo`, `workflow`). A known missing scope exits with code 1 instead of logging a warning.
+- Team `maintainers` are limited to 100 and `members` to 400, which keeps the case-insensitive CEL checks within the API server cost budget.
+- [kube](https://github.com/kube-rs/kube) 5.3.0.
+
+## 0.1.0 (2026-12-03)
+
+First release.
+
+### Added
+
+- `Team` custom resource: creates and renames a team, sets its description, privacy, notification setting, and parent team, and keeps its maintainers and members equal to the spec. `deletionPolicy` chooses whether deleting the resource deletes the team.
+- `Organization` custom resource: gives listed users the owner or member role. Owners dropped from the spec are demoted only when the resource promoted them.
+- `Organization.spec.organizationRoles`: grants organization roles, such as `security_manager`, to users and teams through the Organization Roles API, and revokes only the grants recorded in `status.organizationRoles`.
+- Users without an active account (never signed in through SSO, or suspended) are listed in `status.waitingUsers` and retried every `WAITING_RESYNC_INTERVAL_SECONDS` until the account appears.
+- Startup preflight: `GET /meta` and `GET /user` before the controllers start, retried on network errors, server errors, and rate limits (`PREFLIGHT_ATTEMPTS`, default 5). A rejected token or an unreachable GHES exits with code 1. A token without admin:org logs a warning.
+- Conflict detection between resources that target the same team or organization.
+- `/healthz`, `/readyz`, and `/metrics` on one port, with reconcile, membership change, and GitHub request metrics.
