@@ -62,7 +62,8 @@ npm_audit() {
 # Unmaintained and yanked notices have no patch and stay out.
 cargo_audit() {
   local report found
-  report=$(cargo audit --json "$@" 2> /dev/null) || true
+  # cargo audit writes its advisory database checkout to a commit hook's GIT_INDEX_FILE.
+  report=$(env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE cargo audit --json "$@" 2> /dev/null) || true
   if ! jq -e '.vulnerabilities' <<< "$report" > /dev/null 2>&1; then
     echo "error: cargo audit produced no report" >&2
     return 1
