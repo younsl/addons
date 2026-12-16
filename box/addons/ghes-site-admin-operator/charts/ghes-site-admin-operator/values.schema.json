@@ -154,6 +154,22 @@
         }
       }
     },
+    "actionsSync": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceUrl": {
+          "type": "string",
+          "pattern": "^https?://.+$"
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "existingSecretKey": {
+          "$ref": "#/definitions/secretKey"
+        }
+      }
+    },
     "operator": {
       "type": "object",
       "additionalProperties": false,

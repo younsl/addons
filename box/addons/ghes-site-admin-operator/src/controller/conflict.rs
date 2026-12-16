@@ -1,11 +1,12 @@
 //! Two resources that name the same GitHub object would fight over it. The
 //! oldest one owns it, and the others wait with a `Conflict` condition.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use kube::ResourceExt;
+use kube::{Resource as _, ResourceExt};
 
-use crate::crd::{Organization, PushMirror, Team};
+use crate::crd::{ActionsSync, Organization, PushMirror, Team};
 
 pub fn team_key(team: &Team) -> String {
     format!(
@@ -23,6 +24,31 @@ pub fn org_key(org: &Organization) -> String {
 /// repository name, so one `PushMirror` owns each organization.
 pub fn mirror_key(mirror: &PushMirror) -> String {
     mirror.spec.ghes.organization.to_ascii_lowercase()
+}
+
+/// Destinations an older `ActionsSync` already lists, lowercased, each with
+/// the name of the oldest one. One `ActionsSync` may list many repositories,
+/// so ownership is decided per repository.
+pub fn claimed_repositories(
+    me: &ActionsSync,
+    all: &[Arc<ActionsSync>],
+) -> BTreeMap<String, String> {
+    let age = |s: &ActionsSync| (s.meta().creation_timestamp.clone(), s.name_any());
+    let mine = age(me);
+    let mut older: Vec<&ActionsSync> = all
+        .iter()
+        .map(AsRef::as_ref)
+        .filter(|o| age(o) < mine)
+        .collect();
+    older.sort_by_key(|o| age(o));
+    let mut out = BTreeMap::new();
+    for o in older {
+        for r in &o.spec.repositories {
+            out.entry(r.destination().to_ascii_lowercase())
+                .or_insert_with(|| o.name_any());
+        }
+    }
+    out
 }
 
 /// The name of the resource that owns `me`'s target, when it is another one.
@@ -123,6 +149,40 @@ mod tests {
             Some("a".into())
         );
         assert_eq!(owner_other_than(a.as_ref(), &all, mirror_key), None);
+    }
+
+    #[test]
+    fn actions_syncs_conflict_per_repository() {
+        let mk = |name: &str, repos: serde_json::Value, created: i64| {
+            let spec: crate::crd::ActionsSyncSpec =
+                serde_json::from_value(serde_json::json!({ "repositories": repos })).unwrap();
+            let mut s = ActionsSync::new(name, spec);
+            s.metadata.creation_timestamp = Some(Time(Timestamp::from_second(created).unwrap()));
+            Arc::new(s)
+        };
+        let a = mk("a", serde_json::json!([{"name": "actions/checkout"}]), 1);
+        let b = mk(
+            "b",
+            serde_json::json!([{"name": "actions/checkout"}, {"name": "actions/cache"}]),
+            2,
+        );
+        let c = mk(
+            "c",
+            serde_json::json!([{"name": "fork/cache", "destination": "Actions/Cache"}]),
+            3,
+        );
+        let all = vec![c.clone(), b.clone(), a.clone()];
+        assert!(claimed_repositories(&a, &all).is_empty());
+        assert_eq!(
+            claimed_repositories(&b, &all),
+            BTreeMap::from([("actions/checkout".to_string(), "a".to_string())])
+        );
+        assert_eq!(
+            claimed_repositories(&c, &all)
+                .get("actions/cache")
+                .map(String::as_str),
+            Some("b")
+        );
     }
 
     #[test]

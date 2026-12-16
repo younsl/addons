@@ -44,6 +44,9 @@ spec:
     - jsonPath: .spec.ghes.organization
       name: Organization
       type: string
+    - jsonPath: .status.projects
+      name: Projects
+      type: integer
     - jsonPath: .status.mirrored
       name: Mirrored
       type: integer
@@ -148,6 +151,16 @@ spec:
                 maximum: 86400.0
                 minimum: 30.0
                 type: integer
+              syncOptions:
+                default:
+                  topics: false
+                description: Project settings carried over to the GHES repository besides its Git data.
+                properties:
+                  topics:
+                    default: false
+                    description: Give each repository the topics of its GitLab project, converted to valid GitHub topic names. The topics replace those set on GHES.
+                    type: boolean
+                type: object
             required:
             - ghes
             - gitlab
@@ -253,6 +266,11 @@ spec:
                     repository:
                       description: The repository name on GHES.
                       type: string
+                    topics:
+                      description: The topics the GHES repository was last given from GitLab.
+                      items:
+                        type: string
+                      type: array
                   required:
                   - mirrorId
                   - project
@@ -264,6 +282,11 @@ spec:
                 description: The `metadata.generation` the status was computed from.
                 format: int64
                 nullable: true
+                type: integer
+              projects:
+                default: 0
+                description: Projects found in the source after the last sync, excluded ones left out.
+                format: int32
                 type: integer
               pushFailed:
                 default: 0

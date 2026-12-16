@@ -13,7 +13,7 @@ pub enum LogFormat {
 #[command(
     name = "ghes-site-admin-operator",
     version,
-    about = "Manages GitHub Enterprise Server teams, organization roles, and GitLab push mirrors from Kubernetes custom resources"
+    about = "Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources"
 )]
 pub struct Cli {
     /// Log level (trace, debug, info, warn, error). `RUST_LOG` overrides it.
@@ -55,6 +55,19 @@ pub struct Cli {
     /// scopes.
     #[arg(long, env = "GHES_MIRROR_TOKEN", hide_env_values = true)]
     pub ghes_mirror_token: Option<String>,
+
+    /// Web root of the Git server `ActionsSync` copies from.
+    #[arg(
+        long,
+        env = "ACTIONS_SYNC_SOURCE_URL",
+        default_value = "https://github.com"
+    )]
+    pub actions_sync_source_url: String,
+
+    /// Token for the `ActionsSync` source, to read private repositories or
+    /// avoid anonymous limits. Unset reads anonymously.
+    #[arg(long, env = "ACTIONS_SYNC_SOURCE_TOKEN", hide_env_values = true)]
+    pub actions_sync_source_token: Option<String>,
 
     /// Timeout of one GitHub or GitLab API request, in seconds.
     #[arg(long, env = "REQUEST_TIMEOUT_SECONDS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=600))]
@@ -111,6 +124,8 @@ mod tests {
         assert_eq!(cli.preflight_attempts, 5);
         assert!(cli.gitlab_url.is_none());
         assert!(cli.ghes_mirror_token.is_none());
+        assert_eq!(cli.actions_sync_source_url, "https://github.com");
+        assert!(cli.actions_sync_source_token.is_none());
     }
 
     #[test]
@@ -162,10 +177,13 @@ mod tests {
             "/etc/ghes/ca.crt",
             "--http-port",
             "9090",
+            "--actions-sync-source-url",
+            "https://github.example.org",
         ]);
         let cli = Cli::try_parse_from(args).unwrap();
         assert_eq!(cli.log_format, LogFormat::Text);
         assert_eq!(cli.ghes_ca_file, Some(PathBuf::from("/etc/ghes/ca.crt")));
         assert_eq!(cli.http_port, 9090);
+        assert_eq!(cli.actions_sync_source_url, "https://github.example.org");
     }
 }

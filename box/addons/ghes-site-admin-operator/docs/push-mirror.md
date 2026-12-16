@@ -52,6 +52,18 @@ Each pass lists the source projects (`GET /groups/:id/projects?include_subgroups
 2. Gives the mirror user push access when it has none. When GHES sends an invitation instead, the operator accepts it with the mirror token.
 3. Creates the GitLab push mirror to `https://<mirror user>:<mirror token>@<GHES host>/<organization>/<repository>.git` with `enabled`, `onlyProtectedBranches`, and `keepDivergentRefs` from the spec, then forces a first push (`POST /projects/:id/remote_mirrors/:mirror_id/sync`).
 4. Once GitLab reports a successful push, sets the repository's default branch to the project's GitLab default branch (`PATCH /repos/:org/:repo`). GHES otherwise picks one from the first push, which often differs. A branch not on GHES yet (`onlyProtectedBranches` with an unprotected default branch, for example) is tried again on the next pass. The matched branch is recorded in `status.mirrors[].defaultBranch`, and later passes check GHES again only when GitLab's default branch changes.
+5. With `spec.syncOptions.topics: true`, gives the repository the project's GitLab topics (`PUT /repos/:org/:repo/topics`), which replace any topics set on GHES. Off by default, which leaves GHES topics alone.
+
+GitHub accepts fewer topic names than GitLab, so each topic is converted first:
+
+| GitLab topic | GHES topic |
+| --- | --- |
+| `Rust` | `rust` |
+| `Machine Learning` | `machine-learning` |
+| `--edge__case--` | `edge-case` |
+| `백엔드` | dropped |
+
+Letters are lowercased, every run of other characters becomes one hyphen, and a name is cut to 50 characters. A topic with no ASCII letter or digit is dropped, and only the first 20 in alphabetical order are kept. The applied topics are recorded in `status.mirrors[].topics`, and later passes call GHES again only when GitLab's topics change. A repository that never received topics keeps its own while its GitLab project has none.
 
 The operator repeats the pass every `spec.resyncIntervalSeconds` (30 to 86400). The CRD defaults it to 300, so the stored spec always shows the interval in use, and `RESYNC_INTERVAL_SECONDS` does not apply to PushMirror. A pass finds new projects, puts changed mirror settings back, and refreshes the status. It reads no Git data, so its interval does not delay any push.
 
@@ -79,9 +91,10 @@ A mirror the operator created is kept on later passes, and only its settings are
 
 | Field | Meaning |
 | --- | --- |
+| `projects` | Projects found in the source, excluded ones left out. Shown as the `Projects` column |
 | `mirrored` | Projects with a push mirror |
 | `pushFailed` | Mirrors whose last push failed |
-| `mirrors` | One entry per mirror: project, repository, mirror ID, and GitLab's `lastUpdateStatus` (`none`, `scheduled`, `started`, `finished`, `failed`), `lastSuccessfulUpdateAt`, `lastError`, and the `defaultBranch` the repository was given |
+| `mirrors` | One entry per mirror: project, repository, mirror ID, and GitLab's `lastUpdateStatus` (`none`, `scheduled`, `started`, `finished`, `failed`), `lastSuccessfulUpdateAt`, `lastError`, the `defaultBranch` the repository was given, and the `topics` it was given |
 | `failedProjects` | Projects the last pass could not mirror, with the reason |
 
 | Reason | Ready | Meaning |
@@ -93,7 +106,7 @@ A mirror the operator created is kept on later passes, and only its settings are
 | `InvalidSpec` | False | Neither or both of `group` and `allGroups` are set, which CEL rejects on new resources |
 | `NotConfigured` | False | GitLab settings are missing |
 | `Conflict` | False | Another PushMirror already mirrors into the same organization |
-| `GitLabError`, `GitHubError`, `RateLimited` | False | Retried after one minute, or after the delay the server returned |
+| `GitLabError`, `GitHubError`, `RateLimited` | False | The pass stopped. Mirrors it already created stay in `status.mirrors`. Retried after one minute, or after the delay the server returned |
 
 One PushMirror owns each GHES organization, since two groups mirrored into one organization could claim the same repository name. The oldest resource wins.
 

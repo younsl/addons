@@ -88,6 +88,15 @@ spec:
               value: /etc/gitlab-ca/{{ $.Values.gitlab.caBundle.key }}
             {{- end }}
             {{- end }}
+            - name: ACTIONS_SYNC_SOURCE_URL
+              value: {{ .Values.actionsSync.sourceUrl | quote }}
+            {{- with .Values.actionsSync.existingSecret }}
+            - name: ACTIONS_SYNC_SOURCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: {{ $.Values.actionsSync.existingSecretKey }}
+            {{- end }}
             - name: RESYNC_INTERVAL_SECONDS
               value: {{ .Values.operator.resyncIntervalSeconds | quote }}
             - name: WAITING_RESYNC_INTERVAL_SECONDS

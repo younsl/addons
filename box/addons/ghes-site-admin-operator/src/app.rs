@@ -1,5 +1,5 @@
-//! Wires the GitHub and GitLab clients, the HTTP server, and the `Team`,
-//! `Organization`, and `PushMirror` controllers.
+//! Wires the GitHub, GitLab, and Git clients, the HTTP server, and the
+//! `Team`, `Organization`, `PushMirror`, and `ActionsSync` controllers.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,12 +23,14 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use crate::cli::{Cli, LogFormat};
 use crate::controller::{self, Context};
-use crate::crd::{Organization, PushMirror, Team};
+use crate::crd::{ActionsSync, Organization, PushMirror, Team};
+use crate::github::Viewer;
+use crate::sync::actions_sync::Syncing;
 use crate::sync::push_mirror::Mirroring;
 use crate::telemetry::metrics::{self, Metrics};
 use crate::telemetry::server::{self, AppState};
 use crate::{
-    ARCH, BUILD_DATE, COMMIT, RUSTC_VERSION, VERSION, github, gitlab, install_crypto_provider,
+    ARCH, BUILD_DATE, COMMIT, RUSTC_VERSION, VERSION, git, github, gitlab, install_crypto_provider,
     preflight,
 };
 
@@ -149,8 +151,44 @@ struct Settings {
     ghes_token: String,
     ghes_ca_file: Option<PathBuf>,
     gitlab: Option<GitLabSettings>,
+    actions_source_url: String,
+    actions_source_token: Option<String>,
     timeout: Duration,
     attempts: u32,
+}
+
+impl Settings {
+    fn from_cli(cli: &Cli) -> Self {
+        let gitlab = match (&cli.gitlab_url, &cli.gitlab_token, &cli.ghes_mirror_token) {
+            (Some(url), Some(token), Some(mirror_token)) => Some(GitLabSettings {
+                url: url.clone(),
+                token: token.clone(),
+                ca_file: cli.gitlab_ca_file.clone(),
+                mirror_token: mirror_token.clone(),
+            }),
+            _ => None,
+        };
+        Self {
+            ghes_url: cli.ghes_url.clone(),
+            ghes_token: cli.ghes_token.clone(),
+            ghes_ca_file: cli.ghes_ca_file.clone(),
+            gitlab,
+            actions_source_url: cli.actions_sync_source_url.clone(),
+            actions_source_token: cli
+                .actions_sync_source_token
+                .clone()
+                .filter(|t| !t.is_empty()),
+            timeout: Duration::from_secs(cli.request_timeout_seconds),
+            attempts: cli.preflight_attempts,
+        }
+    }
+}
+
+/// The clients the controllers use once the preflight passed.
+struct Clients {
+    github: github::Client,
+    mirroring: Option<Mirroring>,
+    actions: Syncing,
 }
 
 fn passed(what: &str, warnings: Result<Vec<String>, preflight::Error>) -> Result<()> {
@@ -199,7 +237,7 @@ async fn connect_ghes(
     attempts: u32,
     mirroring: bool,
     metrics: &Metrics,
-) -> Result<github::Client> {
+) -> Result<(github::Client, Viewer)> {
     let api_url = github::api_root(&config.url);
     let github = github::Client::new(config, metrics.github_requests_total.clone())
         .context("build the GitHub client")?;
@@ -215,7 +253,7 @@ async fn connect_ghes(
         latency_ms = report.latency.as_millis(),
         "GHES preflight passed"
     );
-    Ok(github)
+    Ok((github, report.viewer))
 }
 
 /// Step 3, with `PushMirror` only: the mirror token reaches GHES with `repo`
@@ -254,10 +292,44 @@ async fn connect_pusher(
     .context("build the push mirror settings")
 }
 
+/// The Git remotes `ActionsSync` copies between. GHES takes the operator
+/// token under its own login, so the token needs `repo` and `workflow` to
+/// push, which `ActionsSync` resources check and report.
+fn actions_syncing(s: &Settings, viewer: Viewer) -> Result<Syncing> {
+    let source = git::Remote::new(git::Config {
+        url: s.actions_source_url.clone(),
+        username: "x-access-token".into(),
+        token: s.actions_source_token.clone(),
+        ca_file: None,
+    })
+    .context("build the ActionsSync source client")?;
+    let destination = git::Remote::new(git::Config {
+        url: github::web_root(&s.ghes_url),
+        username: viewer.login.clone(),
+        token: Some(s.ghes_token.clone()),
+        ca_file: s.ghes_ca_file.clone(),
+    })
+    .context("build the GHES Git client")?;
+    let syncing = Syncing::new(source, destination, viewer);
+    let missing = syncing.missing_scopes();
+    if !missing.is_empty() {
+        warn!(
+            "GHES token lacks the {} scope, ActionsSync resources report MissingScopes",
+            missing.join(", ")
+        );
+    }
+    info!(
+        source = %s.actions_source_url,
+        authenticated = s.actions_source_token.is_some(),
+        "ActionsSync source configured"
+    );
+    Ok(syncing)
+}
+
 /// Runs the preflight in order, GitLab first, then GHES, and returns the
 /// clients the controllers use. Any failure stops the process before a
 /// controller starts.
-async fn connect(s: Settings, metrics: &Metrics) -> Result<(github::Client, Option<Mirroring>)> {
+async fn connect(s: Settings, metrics: &Metrics) -> Result<Clients> {
     let gitlab = if let Some(g) = &s.gitlab {
         Some(connect_gitlab(g, s.timeout, s.attempts, metrics).await?)
     } else {
@@ -266,7 +338,7 @@ async fn connect(s: Settings, metrics: &Metrics) -> Result<(github::Client, Opti
         );
         None
     };
-    let github = connect_ghes(
+    let (github, viewer) = connect_ghes(
         github::Config {
             url: s.ghes_url.clone(),
             token: s.ghes_token.clone(),
@@ -282,7 +354,12 @@ async fn connect(s: Settings, metrics: &Metrics) -> Result<(github::Client, Opti
         (Some(gl), Some(g)) => Some(connect_pusher(&s, g, gl, metrics).await?),
         _ => None,
     };
-    Ok((github, mirroring))
+    let actions = actions_syncing(&s, viewer)?;
+    Ok(Clients {
+        github,
+        mirroring,
+        actions,
+    })
 }
 
 async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
@@ -296,28 +373,7 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
         .with_context(|| format!("bind port {}", cli.http_port))?;
     let http = tokio::spawn(server::serve(listener, state.clone(), shutdown.clone()));
 
-    let gitlab = match (cli.gitlab_url, cli.gitlab_token, cli.ghes_mirror_token) {
-        (Some(url), Some(token), Some(mirror_token)) => Some(GitLabSettings {
-            url,
-            token,
-            ca_file: cli.gitlab_ca_file,
-            mirror_token,
-        }),
-        _ => None,
-    };
-    let (github, mirroring) = connect(
-        Settings {
-            ghes_url: cli.ghes_url,
-            ghes_token: cli.ghes_token,
-            ghes_ca_file: cli.ghes_ca_file,
-            gitlab,
-            timeout: Duration::from_secs(cli.request_timeout_seconds),
-            attempts: cli.preflight_attempts,
-        },
-        &metrics,
-    )
-    .await?;
-    let mirroring = mirroring.map(Arc::new);
+    let clients = connect(Settings::from_cli(&cli), &metrics).await?;
 
     let client = kube::Client::try_default()
         .await
@@ -339,20 +395,26 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
         Api::<PushMirror>::all(client.clone()),
         predicates::generation.combine(predicates::finalizers),
     );
+    let actions_syncs = controller_for(
+        Api::<ActionsSync>::all(client.clone()),
+        predicates::generation,
+    );
     let ctx = Arc::new(Context {
         client,
-        github,
+        github: clients.github,
         teams: teams.store(),
         organizations: organizations.store(),
         push_mirrors: push_mirrors.store(),
-        mirroring,
+        actions_syncs: actions_syncs.store(),
+        mirroring: clients.mirroring.map(Arc::new),
+        actions: Arc::new(clients.actions),
         metrics,
         resync: Duration::from_secs(cli.resync_interval_seconds),
         waiting_resync: Duration::from_secs(cli.waiting_resync_interval_seconds),
     });
 
     state.set_ready(true);
-    info!("Starting Team, Organization, and PushMirror controllers");
+    info!("Starting Team, Organization, PushMirror, and ActionsSync controllers");
     futures::join!(
         drive(teams, controller::team::reconcile, ctx.clone(), &shutdown),
         drive(
@@ -364,6 +426,12 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
         drive(
             push_mirrors,
             controller::push_mirror::reconcile,
+            ctx.clone(),
+            &shutdown
+        ),
+        drive(
+            actions_syncs,
+            controller::actions_sync::reconcile,
             ctx,
             &shutdown
         ),

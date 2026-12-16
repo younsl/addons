@@ -40,6 +40,8 @@ pub struct Project {
     /// Unset while the project has no branch.
     #[serde(default)]
     pub default_branch: Option<String>,
+    #[serde(default)]
+    pub topics: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

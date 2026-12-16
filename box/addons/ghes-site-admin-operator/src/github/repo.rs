@@ -108,6 +108,41 @@ impl Client {
         .map(drop)
     }
 
+    /// Replaces every topic of the repository. GHES answers `422` for a name
+    /// that is not a valid topic.
+    pub async fn replace_topics(
+        &self,
+        org: &str,
+        name: &str,
+        topics: &[String],
+    ) -> Result<(), Error> {
+        self.send(
+            Method::PUT,
+            &format!("{}/topics", Self::repo_path(org, name)),
+            Some(&json!({ "names": topics })),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Lets workflows outside the repository use its actions: `enterprise`,
+    /// `organization`, `user`, or `none`. Applies to internal and private
+    /// repositories only.
+    pub async fn set_actions_access(
+        &self,
+        org: &str,
+        name: &str,
+        level: &str,
+    ) -> Result<(), Error> {
+        self.send(
+            Method::PUT,
+            &format!("{}/actions/permissions/access", Self::repo_path(org, name)),
+            Some(&json!({ "access_level": level })),
+        )
+        .await
+        .map(drop)
+    }
+
     /// Whether `login` can push: the `admin` or `write` permission, which
     /// also covers the maintain role.
     pub async fn can_push(&self, org: &str, name: &str, login: &str) -> Result<bool, Error> {
@@ -259,6 +294,52 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.status(), Some(422));
+    }
+
+    #[tokio::test]
+    async fn replaces_topics() {
+        let (server, client) = server().await;
+        Mock::given(method("PUT"))
+            .and(path("/api/v3/repos/acme/app/topics"))
+            .and(body_json(json!({"names": ["backend", "rust"]})))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"names": ["backend", "rust"]})),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/api/v3/repos/acme/gone/topics"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        client
+            .replace_topics("acme", "app", &["backend".into(), "rust".into()])
+            .await
+            .unwrap();
+        let err = client
+            .replace_topics("acme", "gone", &[])
+            .await
+            .unwrap_err();
+        assert!(err.is_not_found());
+    }
+
+    #[tokio::test]
+    async fn sets_the_actions_access_level() {
+        let (server, client) = server().await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/api/v3/repos/acme/checkout/actions/permissions/access",
+            ))
+            .and(body_json(json!({"access_level": "enterprise"})))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+        client
+            .set_actions_access("acme", "checkout", "enterprise")
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

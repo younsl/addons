@@ -95,3 +95,61 @@ pub async fn reconcile(org: Arc<Organization>, ctx: Arc<Context>) -> Result<Acti
     );
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::controller::testing::{Harness, RESYNC, harness, meta, reason};
+    use serde_json::{Value, json};
+
+    fn object(name: &str, created: &str, status: Value) -> Value {
+        let mut o = json!({
+            "apiVersion": "ghes-site-admin-operator.sh/v1alpha1", "kind": "Organization",
+            "metadata": meta(name, created, false, false),
+            "spec": {"organization": "acme", "owners": ["alice"]}
+        });
+        o["status"] = status;
+        o
+    }
+
+    fn applied() -> Value {
+        json!({"appliedOwners": ["alice"], "organizationRoles": [{"role": "security-manager", "users": ["bob"]}]})
+    }
+
+    async fn run(h: &Harness, o: &Value) -> Result<Action, Error> {
+        h.accept_patches("organizations", o).await;
+        reconcile(
+            Arc::new(serde_json::from_value(o.clone()).unwrap()),
+            h.ctx.clone(),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_newer_resource_forgets_the_roles_it_applied() {
+        let mut h = harness(false).await;
+        h.fail_upstream().await;
+        h.know_organization(
+            &serde_json::from_value(object("first", "2026-12-01T00:00:00Z", json!({}))).unwrap(),
+        );
+        let newer = object("second", "2026-12-02T00:00:00Z", applied());
+        assert_eq!(run(&h, &newer).await.unwrap(), Action::requeue(RESYNC));
+        let patches = h.status_patches("organizations").await;
+        assert_eq!(reason(&patches[0]), "Conflict");
+        assert_eq!(patches[0].get("appliedOwners"), None);
+        assert_eq!(patches[0].get("organizationRoles"), None);
+        assert_eq!(h.upstream_calls().await, Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn a_failed_sync_keeps_what_was_applied() {
+        let h = harness(false).await;
+        h.fail_upstream().await;
+        let o = object("acme", "2026-12-01T00:00:00Z", applied());
+        let err = run(&h, &o).await.unwrap_err();
+        assert!(matches!(err, Error::Sync(_)), "{err:?}");
+        let patches = h.status_patches("organizations").await;
+        assert_eq!(reason(&patches[0]), "GitHubError");
+        assert_eq!(patches[0]["appliedOwners"], json!(["alice"]));
+    }
+}

@@ -1,11 +1,12 @@
-//! Manages GitHub Enterprise Server teams, organization roles, and GitLab
-//! push mirrors from `Team`, `Organization`, and `PushMirror` custom
-//! resources.
+//! Manages GitHub Enterprise Server teams, organization roles, GitLab push
+//! mirrors, and actions synced from GitHub.com from `Team`, `Organization`,
+//! `PushMirror`, and `ActionsSync` custom resources.
 
 mod app;
 mod cli;
 mod controller;
 pub mod crd;
+mod git;
 mod github;
 mod gitlab;
 mod membership;

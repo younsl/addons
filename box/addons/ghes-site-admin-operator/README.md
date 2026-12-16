@@ -5,7 +5,7 @@
 [![Helm Chart](https://img.shields.io/badge/ghcr.io-charts%2Fghes--site--admin--operator-black?style=flat-square&logo=helm&logoColor=white)](https://github.com/younsl/addons/pkgs/container/charts%2Fghes-site-admin-operator)
 [![GitHub license](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=black)](https://github.com/younsl/addons/blob/main/LICENSE)
 
-[Kubernetes operator](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) that manages [GitHub Enterprise Server](https://docs.github.com/en/enterprise-server) teams, organization roles, and GitLab push mirrors from custom resources. A Team resource creates a team and keeps its maintainers and members equal to the spec. An Organization resource sets owner and member roles and grants organization roles such as security manager. A PushMirror resource migrates a GitLab group with its subgroups, or every group, into a GHES organization with one repository of the same name per project.
+[Kubernetes operator](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) that manages [GitHub Enterprise Server](https://docs.github.com/en/enterprise-server) teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from custom resources. A Team resource creates a team and keeps its maintainers and members equal to the spec. An Organization resource sets owner and member roles and grants organization roles such as security manager. A PushMirror resource migrates a GitLab group with its subgroups, or every group, into a GHES organization with one repository of the same name per project. An ActionsSync resource copies action repositories from GitHub.com into GHES with every branch and tag, the way the actions-sync tool does.
 
 ![ghes-site-admin-operator architecture](docs/assets/architecture.svg)
 
@@ -18,6 +18,7 @@
 - Organization owner and member roles, with demotion limited to owners the resource promoted itself
 - Organization role grants (security manager or a custom role) to users and teams
 - GitLab migration through [push mirrors](https://docs.gitlab.com/user/project/repository/mirror/push/): a GHES repository and a push mirror for every project of one group and its subgroups, or of every group, with the repository named after the project path
+- Action repositories copied from GitHub.com with every branch and tag, creating the organization and repository when missing, over Git protocol v2 with the pack streamed straight into GHES
 - Users that have no account yet are skipped, not failed, and added on the first pass after their first SSO sign-in
 - Startup preflight in order, GitLab reachability and token scopes first, then GHES, before any controller starts
 - Periodic resync that undoes changes made on GitHub
@@ -56,6 +57,7 @@ More examples are in [examples/](examples).
 - [Team](docs/team.md): team settings, membership, and deletion
 - [Organization](docs/organization.md): owners, members, and organization roles such as security manager
 - [PushMirror](docs/push-mirror.md): GitLab group to GHES organization migration through push mirrors
+- [ActionsSync](docs/actions-sync.md): action repositories copied from GitHub.com into GHES
 - [Configuration](docs/configuration.md): flags and environment variables
 - [Metrics](docs/metrics.md): Prometheus metrics and labels
 - [Development](docs/development.md): make targets

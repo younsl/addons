@@ -1,0 +1,16 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: ActionsSync
+metadata:
+  name: github-actions
+spec:
+  repositories:
+    - name: actions/setup-node
+    - name: actions/setup-python
+    - name: docker/login-action
+      destination: actions-mirror/login-action
+    - name: docker/build-push-action
+      destination: actions-mirror/build-push-action
+  createOrganizations: true
+  createRepositories: true
+  visibility: Public
+  resyncIntervalSeconds: 3600

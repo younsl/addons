@@ -1,11 +1,14 @@
-//! Reconciles `Team`, `Organization`, and `PushMirror` resources against
-//! GitHub Enterprise Server and GitLab.
+//! Reconciles `Team`, `Organization`, `PushMirror`, and `ActionsSync`
+//! resources against GitHub Enterprise Server and GitLab.
 
+pub mod actions_sync;
 mod conflict;
 pub mod organization;
 pub mod push_mirror;
 mod status;
 pub mod team;
+#[cfg(test)]
+mod testing;
 
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -21,9 +24,9 @@ use serde::de::DeserializeOwned;
 use serde_json::json;
 use tracing::warn;
 
-use crate::crd::{Organization, PushMirror, Team};
+use crate::crd::{ActionsSync, Organization, PushMirror, Team};
 use crate::github;
-use crate::sync::{self, push_mirror::Mirroring};
+use crate::sync::{self, actions_sync::Syncing, push_mirror::Mirroring};
 use crate::telemetry::metrics::Metrics;
 
 const MANAGER: &str = "ghes-site-admin-operator";
@@ -35,8 +38,10 @@ pub struct Context {
     pub teams: Store<Team>,
     pub organizations: Store<Organization>,
     pub push_mirrors: Store<PushMirror>,
+    pub actions_syncs: Store<ActionsSync>,
     /// `None` when GitLab is not configured.
     pub mirroring: Option<Arc<Mirroring>>,
+    pub actions: Arc<Syncing>,
     pub metrics: Arc<Metrics>,
     pub resync: Duration,
     pub waiting_resync: Duration,
@@ -146,5 +151,47 @@ mod tests {
         assert_eq!(other.retry_after(), None);
         let unnamed = Error::Finalizer(Box::new(finalizer::Error::UnnamedObject));
         assert_eq!(unnamed.retry_after(), None);
+        let cleanup = Error::Finalizer(Box::new(finalizer::Error::CleanupFailed(Error::Sync(
+            rate_limited(),
+        ))));
+        assert_eq!(cleanup.retry_after(), Some(Duration::from_secs(9)));
+    }
+
+    #[tokio::test]
+    async fn waiting_users_come_back_sooner_but_never_later() {
+        let h = testing::harness(false).await;
+        assert_eq!(h.ctx.requeue(false), Action::requeue(testing::RESYNC));
+        assert_eq!(
+            h.ctx.requeue(true),
+            Action::requeue(testing::WAITING_RESYNC)
+        );
+
+        let mut slow = testing::harness(false).await;
+        let ctx = Arc::get_mut(&mut slow.ctx).unwrap();
+        ctx.waiting_resync = Duration::from_hours(1);
+        assert_eq!(slow.ctx.requeue(true), Action::requeue(testing::RESYNC));
+    }
+
+    #[tokio::test]
+    async fn error_policy_waits_for_the_rate_limit_or_one_minute() {
+        let h = testing::harness(false).await;
+        let team: Arc<Team> = Arc::new(
+            serde_json::from_value(json!({
+                "apiVersion": "ghes-site-admin-operator.sh/v1alpha1", "kind": "Team",
+                "metadata": {"name": "platform"},
+                "spec": {"organization": "acme"}
+            }))
+            .unwrap(),
+        );
+        let limited = Error::Sync(rate_limited());
+        assert_eq!(
+            error_policy(team.clone(), &limited, h.ctx.clone()),
+            Action::requeue(Duration::from_secs(9))
+        );
+        let other = Error::Sync(sync::Error::ParentNotFound("eng".into()));
+        assert_eq!(
+            error_policy(team, &other, h.ctx),
+            Action::requeue(ERROR_REQUEUE)
+        );
     }
 }

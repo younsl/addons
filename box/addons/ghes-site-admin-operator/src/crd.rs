@@ -1,5 +1,7 @@
-//! Custom resources: `Team`, `Organization`, and `PushMirror`.
+//! Custom resources: `Team`, `Organization`, `PushMirror`, and
+//! `ActionsSync`.
 
+mod actions_sync;
 pub mod chart;
 mod organization;
 mod push_mirror;
@@ -8,6 +10,10 @@ mod team;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use actions_sync::{
+    ActionRepository, ActionVisibility, ActionsSync, ActionsSyncSpec, ActionsSyncStatus,
+    RepositoryIssue, SyncedRepository,
+};
 pub use organization::{
     Organization, OrganizationSpec, OrganizationStatus, RoleGrant, RoleGrantStatus,
 };

@@ -4,7 +4,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 crds:
-  # -- (bool) Install the Team, Organization, and PushMirror CRDs
+  # -- (bool) Install the Team, Organization, PushMirror, and ActionsSync CRDs
   install: true
   # -- (bool) Keep the CRDs on uninstall
   keep: true
@@ -76,8 +76,16 @@ gitlab:
     # -- (string) PEM bundle key in the ConfigMap
     key: "ca.crt"
 
+actionsSync:
+  # -- (string) Web root of the Git server ActionsSync copies from
+  sourceUrl: https://github.com
+  # -- (string) Existing Secret with a source token, to read private repositories or avoid anonymous limits. Empty reads anonymously
+  existingSecret: ""
+  # -- (string) Source token key in the Secret
+  existingSecretKey: "token"
+
 operator:
-  # -- (int) Team and Organization resync interval in seconds. At least 30. PushMirror sets spec.resyncIntervalSeconds
+  # -- (int) Team and Organization resync interval in seconds. At least 30. PushMirror and ActionsSync set spec.resyncIntervalSeconds
   resyncIntervalSeconds: 300
   # -- (int) Resync interval in seconds while users await their first SSO sign-in. At least 10
   waitingResyncIntervalSeconds: 60
@@ -155,7 +163,7 @@ tolerations: []
 # -- (object) Affinity rules
 affinity: {}
 
-# -- (list) Extra manifests, such as Team, Organization, or ExternalSecret resources
+# -- (list) Extra manifests, such as Team, Organization, ActionsSync, or ExternalSecret resources
 extraObjects: []
   # - apiVersion: ghes-site-admin-operator.sh/v1alpha1
   #   kind: Organization
@@ -175,6 +183,15 @@ extraObjects: []
   #     name: Platform
   #     maintainers: ["alice"]
   #     members: ["bob", "carol"]
+  #
+  # - apiVersion: ghes-site-admin-operator.sh/v1alpha1
+  #   kind: ActionsSync
+  #   metadata:
+  #     name: github-actions
+  #   spec:
+  #     repositories:
+  #       - name: actions/checkout
+  #       - name: actions/setup-node
   #
   # - apiVersion: external-secrets.io/v1
   #   kind: ExternalSecret

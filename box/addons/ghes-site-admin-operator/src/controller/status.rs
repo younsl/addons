@@ -1,12 +1,12 @@
-//! Builds `TeamStatus`, `OrganizationStatus`, and `PushMirrorStatus` from a
-//! sync result.
+//! Builds `TeamStatus`, `OrganizationStatus`, `PushMirrorStatus`, and
+//! `ActionsSyncStatus` from a sync result.
 
 use std::fmt::Write as _;
 
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{Condition, Time};
 use k8s_openapi::jiff::Timestamp;
 
-use crate::crd::{OrganizationStatus, PushMirrorStatus, TeamStatus, UserIssue};
+use crate::crd::{ActionsSyncStatus, OrganizationStatus, PushMirrorStatus, TeamStatus, UserIssue};
 use crate::sync;
 
 pub const READY: &str = "Ready";
@@ -236,6 +236,7 @@ pub fn mirror_synced(
     PushMirrorStatus {
         observed_generation: generation,
         group_id: outcome.group_id,
+        projects: count(outcome.projects),
         mirrored: count(outcome.mirrors.len()),
         push_failed: count(push_failed.len()),
         credential_fingerprint: Some(fingerprint),
@@ -261,6 +262,67 @@ pub fn mirror_failed(
     now: Timestamp,
 ) -> PushMirrorStatus {
     PushMirrorStatus {
+        observed_generation: generation,
+        conditions: vec![ready(
+            &prev.conditions,
+            false,
+            reason,
+            message,
+            generation,
+            now,
+        )],
+        ..prev.clone()
+    }
+}
+
+pub fn actions_synced(
+    prev: &ActionsSyncStatus,
+    outcome: &sync::actions_sync::Outcome,
+    generation: Option<i64>,
+    now: Timestamp,
+) -> ActionsSyncStatus {
+    let (ok, reason, message) = if outcome.failed.is_empty() {
+        (
+            true,
+            "Synced",
+            "every repository matches its source".to_string(),
+        )
+    } else {
+        (
+            false,
+            "RepositoriesNotSynced",
+            format!(
+                "could not sync {}: see status.failedRepositories",
+                listing(outcome.failed.iter().map(|f| f.repository.as_str()))
+            ),
+        )
+    };
+    ActionsSyncStatus {
+        observed_generation: generation,
+        synced: count(outcome.synced),
+        failed: count(outcome.failed.len()),
+        repositories: outcome.repositories.clone(),
+        failed_repositories: outcome.failed.clone(),
+        last_sync_time: Some(Time(now)),
+        conditions: vec![ready(
+            &prev.conditions,
+            ok,
+            reason,
+            message,
+            generation,
+            now,
+        )],
+    }
+}
+
+pub fn actions_failed(
+    prev: &ActionsSyncStatus,
+    reason: &str,
+    message: String,
+    generation: Option<i64>,
+    now: Timestamp,
+) -> ActionsSyncStatus {
+    ActionsSyncStatus {
         observed_generation: generation,
         conditions: vec![ready(
             &prev.conditions,
@@ -435,6 +497,7 @@ mod tests {
                     ..Default::default()
                 })
                 .collect(),
+            projects: statuses.len() + failed.len(),
             failed,
             ..Default::default()
         }
@@ -451,7 +514,7 @@ mod tests {
             Some(2),
             at(5),
         );
-        assert_eq!(s.mirrored, 2);
+        assert_eq!((s.projects, s.mirrored), (2, 2));
         assert_eq!(s.push_failed, 0);
         assert_eq!(s.group_id, Some(9));
         assert_eq!(s.credential_fingerprint.as_deref(), Some("fp"));
@@ -495,5 +558,40 @@ mod tests {
         assert_eq!(f.mirrors, s.mirrors);
         assert_eq!(f.observed_generation, Some(3));
         assert_eq!(f.conditions[0].reason, "GitLabError");
+    }
+
+    #[test]
+    fn actions_status_reasons() {
+        let synced = crate::crd::SyncedRepository {
+            source: "actions/checkout".into(),
+            repository: "actions/checkout".into(),
+            refs: 3,
+            ..Default::default()
+        };
+        let outcome = sync::actions_sync::Outcome {
+            repositories: vec![synced],
+            synced: 1,
+            ..Default::default()
+        };
+        let s = actions_synced(&ActionsSyncStatus::default(), &outcome, Some(2), at(5));
+        assert_eq!((s.synced, s.failed), (1, 0));
+        assert_eq!(s.conditions[0].reason, "Synced");
+        assert_eq!(s.conditions[0].status, "True");
+
+        let mut outcome = outcome;
+        outcome.failed = vec![crate::crd::RepositoryIssue {
+            repository: "actions/cache".into(),
+            reason: "r".into(),
+        }];
+        let s = actions_synced(&s, &outcome, Some(2), at(6));
+        assert_eq!(s.failed, 1);
+        assert_eq!(s.conditions[0].reason, "RepositoriesNotSynced");
+        assert!(s.conditions[0].message.contains("actions/cache"));
+        assert_eq!(s.conditions[0].last_transition_time, Time(at(6)));
+
+        let f = actions_failed(&s, "MissingScopes", "m".into(), Some(3), at(7));
+        assert_eq!(f.repositories, s.repositories);
+        assert_eq!(f.observed_generation, Some(3));
+        assert_eq!(f.conditions[0].last_transition_time, Time(at(6)));
     }
 }

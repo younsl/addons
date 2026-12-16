@@ -1,6 +1,6 @@
 # How it works
 
-Team, Organization, and PushMirror resources are cluster scoped.
+Team, Organization, PushMirror, and ActionsSync resources are cluster scoped.
 
 ## Reconcile triggers
 
@@ -8,7 +8,7 @@ Team, Organization, and PushMirror resources are cluster scoped.
 | --- | --- |
 | Spec change | At once, on a new `metadata.generation`. Status and label edits do not trigger a pass |
 | Deletion of a Team or PushMirror | At once, through the finalizer |
-| Periodic resync | Team and Organization every `operator.resyncIntervalSeconds` (default 300), PushMirror every `spec.resyncIntervalSeconds` (default 300). Undoes changes made on GitHub and GitLab |
+| Periodic resync | Team and Organization every `operator.resyncIntervalSeconds` (default 300), PushMirror every `spec.resyncIntervalSeconds` (default 300), ActionsSync every `spec.resyncIntervalSeconds` (default 3600). Undoes changes made on GitHub and GitLab |
 | Waiting users | Every `operator.waitingResyncIntervalSeconds` (default 60) while `status.waitingUsers` is not empty |
 | Error | After the delay GitHub returned on a rate limit, else after one minute |
 
@@ -20,6 +20,7 @@ The CRDs reject these specs in the API server through the schema and CEL, so `ku
 | --- | --- |
 | Team | A login in both `maintainers` and `members`, or twice in one list. A blank `name`. A `parentTeam` that is the team itself. A `Secret` team with a `parentTeam`. A changed `organization`. More than 100 maintainers or 400 members |
 | Organization | A role listed twice, ignoring case, spaces, and hyphens. A role grant with no user and no team. A changed `organization` |
+| ActionsSync | No repository, or more than 100. Two entries with the same destination. A `name` or `destination` that is not `owner/name`. `resyncIntervalSeconds` outside 60 to 86400 |
 | PushMirror | Neither or both of `gitlab.group` and `gitlab.allGroups`. An `exclude` entry that covers `gitlab.group` itself. `resyncIntervalSeconds` outside 30 to 86400. A changed source or `ghes.organization` |
 
 Rules that need other objects, such as a `parentTeam` that does not exist, surface as a status condition instead.
@@ -32,11 +33,11 @@ A resource with waiting users is reconciled every `operator.waitingResyncInterva
 
 ## Conflicts
 
-Two Team resources for the same organization and team name, two Organization resources for the same organization, or two PushMirror resources for the same GHES organization, would fight over the same object. The oldest one owns it. The others report `Ready=False` with the reason `Conflict` and make no change on GitHub.
+Two Team resources for the same organization and team name, two Organization resources for the same organization, or two PushMirror resources for the same GHES organization, would fight over the same object. The oldest one owns it. The others report `Ready=False` with the reason `Conflict` and make no change on GitHub. Two ActionsSync resources conflict per repository instead, see [ActionsSync](actions-sync.md#conflicts).
 
 ## Status reasons
 
-Team and Organization reasons are below. PushMirror has its own, listed in [PushMirror](push-mirror.md#status).
+Team and Organization reasons are below. PushMirror and ActionsSync have their own, listed in [PushMirror](push-mirror.md#status) and [ActionsSync](actions-sync.md#status).
 
 | Reason | Ready | Meaning |
 | --- | --- | --- |

@@ -31,6 +31,7 @@ const MAX_EXCLUDES: usize = 1000;
     printcolumn = r#"{"name":"Group","type":"string","jsonPath":".spec.gitlab.group"}"#,
     printcolumn = r#"{"name":"All Groups","type":"boolean","jsonPath":".spec.gitlab.allGroups"}"#,
     printcolumn = r#"{"name":"Organization","type":"string","jsonPath":".spec.ghes.organization"}"#,
+    printcolumn = r#"{"name":"Projects","type":"integer","jsonPath":".status.projects"}"#,
     printcolumn = r#"{"name":"Mirrored","type":"integer","jsonPath":".status.mirrored"}"#,
     printcolumn = r#"{"name":"Push Failed","type":"integer","jsonPath":".status.pushFailed"}"#,
     printcolumn = r#"{"name":"Ready","type":"string","jsonPath":".status.conditions[?(@.type==\"Ready\")].status"}"#,
@@ -52,6 +53,8 @@ pub struct PushMirrorSpec {
     /// Skip refs that diverged on GHES instead of overwriting them.
     #[serde(default)]
     pub keep_divergent_refs: bool,
+    #[serde(default)]
+    pub sync_options: SyncOptions,
     /// Seconds between two passes over the source projects. GitLab pushes
     /// commits on its own schedule either way.
     #[serde(default = "resync_interval_seconds")]
@@ -123,6 +126,16 @@ pub struct GhesTarget {
     pub visibility: Visibility,
 }
 
+/// Project settings carried over to the GHES repository besides its Git data.
+#[derive(KubeSchema, Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncOptions {
+    /// Give each repository the topics of its GitLab project, converted to
+    /// valid GitHub topic names. The topics replace those set on GHES.
+    #[serde(default)]
+    pub topics: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
 pub enum Visibility {
     #[default]
@@ -160,6 +173,9 @@ pub struct ProjectMirror {
     /// GitLab's default branch, once the GHES repository uses it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_branch: Option<String>,
+    /// The topics the GHES repository was last given from GitLab.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub topics: Vec<String>,
 }
 
 /// A project the operator could not mirror, with the reason.
@@ -180,6 +196,10 @@ pub struct PushMirrorStatus {
     /// The GitLab group ID. Unset with `allGroups`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_id: Option<i64>,
+    /// Projects found in the source after the last sync, excluded ones left
+    /// out.
+    #[serde(default)]
+    pub projects: i32,
     /// Projects with a push mirror after the last sync.
     #[serde(default)]
     pub mirrored: i32,
@@ -228,6 +248,7 @@ mod tests {
         assert!(s.ghes.create_repositories);
         assert!(!s.ghes.adopt_existing_repositories);
         assert_eq!(s.ghes.visibility, Visibility::Private);
+        assert!(!s.sync_options.topics);
     }
 
     #[test]

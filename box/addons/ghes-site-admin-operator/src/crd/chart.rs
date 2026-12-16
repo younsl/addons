@@ -7,7 +7,7 @@ use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomRe
 use kube::CustomResourceExt as _;
 use serde_json::Value;
 
-use super::{Organization, PushMirror, Team};
+use super::{ActionsSync, Organization, PushMirror, Team};
 
 /// The chart directory holding the CRD templates, relative to the crate root.
 pub const CHART_CRD_DIR: &str = "charts/ghes-site-admin-operator/templates/crds";
@@ -64,13 +64,18 @@ fn collapse_descriptions(node: &mut Value) {
 
 /// Each chart template as `(file name, content)`.
 pub fn render() -> Vec<(String, String)> {
-    [Team::crd(), Organization::crd(), PushMirror::crd()]
-        .into_iter()
-        .map(|crd| {
-            let name = crd.metadata.name.clone().unwrap_or_default();
-            (format!("{name}.yaml"), render_crd(&crd))
-        })
-        .collect()
+    [
+        Team::crd(),
+        Organization::crd(),
+        PushMirror::crd(),
+        ActionsSync::crd(),
+    ]
+    .into_iter()
+    .map(|crd| {
+        let name = crd.metadata.name.clone().unwrap_or_default();
+        (format!("{name}.yaml"), render_crd(&crd))
+    })
+    .collect()
 }
 
 /// The chart template: the generated `spec` verbatim, with Helm owning the
@@ -111,7 +116,8 @@ mod tests {
             [
                 "teams.ghes-site-admin-operator.sh.yaml",
                 "organizations.ghes-site-admin-operator.sh.yaml",
-                "pushmirrors.ghes-site-admin-operator.sh.yaml"
+                "pushmirrors.ghes-site-admin-operator.sh.yaml",
+                "actionssyncs.ghes-site-admin-operator.sh.yaml"
             ]
         );
     }

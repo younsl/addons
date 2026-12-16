@@ -2,6 +2,20 @@
 
 Notable changes to the ghes-site-admin-operator app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.3.0 (2026-12-16)
+
+### Added
+
+- `ActionsSync` custom resource: copies action repositories from GitHub.com into GHES with every branch and tag, the way the actions-sync tool does. A missing organization (site administrator token) and repository are created, refs that differ are force-updated in one push, and the source's default branch is set. An existing repository receives pushes only when it is empty, already recorded, or `adoptExistingRepositories` is set. `visibility: Internal` also opens the actions to the whole enterprise.
+- Git transfer over protocol v2 (`ls-refs`, `fetch`) on the source and `receive-pack` on GHES, with the pack streamed from one to the other without a Git binary, a working tree, or buffering in memory. Each pass sends the destination's refs as already present, so only new objects travel, and an unchanged repository costs four requests.
+- `ACTIONS_SYNC_SOURCE_URL` (default `https://github.com`) and `ACTIONS_SYNC_SOURCE_TOKEN` settings, and the `actions_sync_changes_total` metric.
+- `PushMirror.spec.syncOptions.topics` (default `false`) gives each GHES repository the topics of its GitLab project, converted to valid GitHub topic names. The applied topics are recorded in `status.mirrors[].topics`, and GHES is called again only when GitLab's topics change.
+- `PushMirror.status.projects` counts the source projects after exclusions, shown as the `Projects` column left of `Mirrored`.
+
+### Fixed
+
+- A PushMirror pass that stops on a server error or rate limit now records the mirrors it created before stopping. They used to be dropped from `status.mirrors`, so the next pass took their repositories, which already had the pushed content, for unrelated ones and reported them until `ghes.adoptExistingRepositories` was set.
+
 ## 0.2.1 (2026-12-09)
 
 ### Fixed

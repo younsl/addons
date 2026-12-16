@@ -18,6 +18,7 @@ Each step logs a `... preflight passed` line with the server version, the token'
 - A rejected token, a server still unreachable after the last attempt, or a token whose scopes lack a required one stops the process with exit code 1. A misconfigured URL, CA bundle, or token shows up as a crash loop with the failing step in the log.
 - A token that reports no scopes, such as a fine-grained token, cannot be checked. The preflight logs a warning and the first sync shows whether the permissions suffice.
 - A GitLab token that is not an administrator only logs a warning: with `allGroups` it mirrors the projects it can see.
+- A GHES token whose known scopes lack `repo` or `workflow` only logs a warning, since ActionsSync is the only resource that pushes with it. Every ActionsSync resource then reports `MissingScopes`.
 
 The preflight cannot be turned off.
 

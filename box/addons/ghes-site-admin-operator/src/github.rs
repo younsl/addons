@@ -585,6 +585,31 @@ impl Client {
         }
     }
 
+    /// Whether the organization exists. A user account of that name is not
+    /// one.
+    pub async fn org_exists(&self, org: &str) -> Result<bool, Error> {
+        match self
+            .send(Method::GET, &format!("/orgs/{}", seg(org)), None)
+            .await
+        {
+            Ok(_) => Ok(true),
+            Err(e) if e.is_not_found() => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Creates an organization with `admin` as its owner (`POST
+    /// /admin/organizations`, site administrators only).
+    pub async fn create_org(&self, org: &str, admin: &str) -> Result<(), Error> {
+        self.send(
+            Method::POST,
+            "/admin/organizations",
+            Some(&serde_json::json!({ "login": org, "admin": admin })),
+        )
+        .await
+        .map(drop)
+    }
+
     /// The login's organization membership, `None` when it has none.
     pub async fn get_org_membership(
         &self,
@@ -1397,5 +1422,43 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn checks_and_creates_organizations() {
+        let (server, client) = server().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/orgs/acme"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"login": "acme"})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/orgs/new"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/orgs/broken"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/v3/admin/organizations"))
+            .and(body_json(
+                serde_json::json!({"login": "new", "admin": "site-admin"}),
+            ))
+            .respond_with(
+                ResponseTemplate::new(201).set_body_json(serde_json::json!({"login": "new"})),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        assert!(client.org_exists("acme").await.unwrap());
+        assert!(!client.org_exists("new").await.unwrap());
+        assert!(client.org_exists("broken").await.is_err());
+        client.create_org("new", "site-admin").await.unwrap();
     }
 }

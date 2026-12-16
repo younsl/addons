@@ -56,6 +56,7 @@ pub struct Metrics {
     pub github_requests_total: Family<RequestLabels, Counter>,
     pub mirror_changes_total: Family<ActionLabels, Counter>,
     pub gitlab_requests_total: Family<RequestLabels, Counter>,
+    pub actions_sync_changes_total: Family<ActionLabels, Counter>,
 }
 
 impl Metrics {
@@ -67,6 +68,7 @@ impl Metrics {
             github_requests_total: Family::default(),
             mirror_changes_total: Family::default(),
             gitlab_requests_total: Family::default(),
+            actions_sync_changes_total: Family::default(),
         };
         registry.register(
             "reconcile",
@@ -98,6 +100,11 @@ impl Metrics {
             "GitLab REST API requests by method and HTTP status code",
             m.gitlab_requests_total.clone(),
         );
+        registry.register(
+            "actions_sync_changes",
+            "Organizations and repositories ActionsSync created and refs it pushed",
+            m.actions_sync_changes_total.clone(),
+        );
         m
     }
 
@@ -127,8 +134,16 @@ impl Metrics {
     }
 
     pub fn mirror_changed(&self, action: &str, count: usize) {
+        Self::add(&self.mirror_changes_total, action, count);
+    }
+
+    pub fn actions_sync_changed(&self, action: &str, count: usize) {
+        Self::add(&self.actions_sync_changes_total, action, count);
+    }
+
+    fn add(family: &Family<ActionLabels, Counter>, action: &str, count: usize) {
         if count > 0 {
-            self.mirror_changes_total
+            family
                 .get_or_create(&ActionLabels {
                     action: action.to_string(),
                 })
@@ -170,6 +185,7 @@ mod tests {
         m.membership_changed("team", "remove", 0);
         m.mirror_changed("create", 3);
         m.mirror_changed("delete", 0);
+        m.actions_sync_changed("update_ref", 4);
         m.github_requests_total
             .get_or_create(&RequestLabels {
                 method: "GET".into(),
@@ -194,6 +210,12 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains(r#"action="delete""#), "{text}");
+        assert!(
+            text.contains(
+                r#"ghes_site_admin_operator_actions_sync_changes_total{action="update_ref"} 4"#
+            ),
+            "{text}"
+        );
         assert!(
             text.contains(
                 r#"ghes_site_admin_operator_github_requests_total{method="GET",code="200"} 1"#

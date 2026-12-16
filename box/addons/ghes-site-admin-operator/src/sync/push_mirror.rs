@@ -5,12 +5,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use tracing::warn;
+
 use super::Error;
 use crate::crd::{ProjectIssue, ProjectMirror, PushMirrorSpec, PushMirrorStatus};
 use crate::github;
 use crate::gitlab::{self, MirrorOptions, Project, RemoteMirror};
 
 const FAILED: &str = "failed";
+const MAX_TOPICS: usize = 20;
+const MAX_TOPIC_LEN: usize = 50;
 
 /// The GitLab client and the GHES credentials GitLab pushes with.
 pub struct Mirroring {
@@ -42,6 +46,29 @@ pub fn normalize(url: &str) -> String {
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     format!("{host}/{path}")
+}
+
+/// GitLab topics as GitHub topic names: lowercase ASCII letters, digits,
+/// and single hyphens, at most 50 characters, at most 20 topics, sorted.
+/// A topic with nothing left, such as one written only in Hangul, is dropped.
+pub fn github_topics(topics: &[String]) -> Vec<String> {
+    let mut out = BTreeSet::new();
+    for topic in topics {
+        let mut name = String::with_capacity(topic.len());
+        for c in topic.chars() {
+            if c.is_ascii_alphanumeric() {
+                name.push(c.to_ascii_lowercase());
+            } else if !name.is_empty() && !name.ends_with('-') {
+                name.push('-');
+            }
+        }
+        name.truncate(MAX_TOPIC_LEN);
+        let name = name.trim_end_matches('-');
+        if !name.is_empty() {
+            out.insert(name.to_string());
+        }
+    }
+    out.into_iter().take(MAX_TOPICS).collect()
 }
 
 impl Mirroring {
@@ -114,6 +141,7 @@ impl Mirroring {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub group_id: Option<i64>,
+    pub projects: usize,
     pub mirrors: Vec<ProjectMirror>,
     pub failed: Vec<ProjectIssue>,
     pub repositories_created: usize,
@@ -159,6 +187,7 @@ fn entry(project: &Project, mirror: &RemoteMirror) -> ProjectMirror {
         last_successful_update_at: mirror.last_successful_update_at.clone(),
         last_error: mirror.last_error.clone().filter(|e| !e.is_empty()),
         default_branch: None,
+        topics: Vec::new(),
     }
 }
 
@@ -245,7 +274,32 @@ impl Pass<'_> {
     ) -> Result<ProjectMirror, Skip> {
         let mut e = self.mirror(project, prev, trusted).await?;
         e.default_branch = self.default_branch(project, prev, &e).await?;
+        e.topics = self.topics(project, prev).await;
         Ok(e)
+    }
+
+    /// Gives the GHES repository the GitLab topics when they differ from the
+    /// ones it was last given, so an unchanged project costs no request. A
+    /// repository that never got topics keeps its own while GitLab has none.
+    /// A failure is retried on the next pass and never fails the project,
+    /// whose mirror may have been created in this pass.
+    async fn topics(&self, project: &Project, prev: Option<&ProjectMirror>) -> Vec<String> {
+        if !self.spec.sync_options.topics {
+            return Vec::new();
+        }
+        let want = github_topics(&project.topics);
+        let applied = prev.map_or_else(Vec::new, |p| p.topics.clone());
+        if want == applied {
+            return applied;
+        }
+        let org = self.spec.ghes.organization.as_str();
+        match self.gh.replace_topics(org, &project.path, &want).await {
+            Ok(()) => want,
+            Err(e) => {
+                warn!(project = %project.path_with_namespace, topics = ?want, "Could not set the repository topics, retrying on the next pass: {e}");
+                applied
+            }
+        }
     }
 
     /// Gives the GHES repository GitLab's default branch, which GHES would
@@ -383,6 +437,32 @@ fn colliding(projects: &[Project]) -> BTreeSet<String> {
         .collect()
 }
 
+/// A pass that stopped early. `mirrors` holds every mirror known so far: the
+/// ones the pass made or checked, and the recorded ones it did not reach. A
+/// mirror made before the stop is kept, so the next pass does not mistake its
+/// repository for an unrelated one.
+#[derive(Debug)]
+pub struct Stopped {
+    pub error: Error,
+    pub mirrors: Vec<ProjectMirror>,
+}
+
+fn stopped(
+    error: Error,
+    out: Vec<ProjectMirror>,
+    prev: &PushMirrorStatus,
+    handled: &BTreeSet<i64>,
+) -> Stopped {
+    let mut mirrors = out;
+    mirrors.extend(
+        prev.mirrors
+            .iter()
+            .filter(|p| !handled.contains(&p.project_id))
+            .cloned(),
+    );
+    Stopped { error, mirrors }
+}
+
 /// Mirrors every project of the source (one group with its subgroups, or
 /// every group) that is not excluded. Two projects with the same path would share a repository, so
 /// both are reported instead. A project GitHub or GitLab rejects is reported in the outcome and does not
@@ -393,8 +473,11 @@ pub async fn apply(
     gh: &github::Client,
     spec: &PushMirrorSpec,
     prev: &PushMirrorStatus,
-) -> Result<Outcome, Error> {
-    let (group_id, projects) = source(m, spec).await?;
+) -> Result<Outcome, Stopped> {
+    let mut handled = BTreeSet::new();
+    let (group_id, projects) = source(m, spec)
+        .await
+        .map_err(|e| stopped(e, Vec::new(), prev, &handled))?;
     let mut projects: Vec<Project> = projects
         .into_iter()
         .filter(|p| !excluded(&spec.gitlab.exclude, p))
@@ -416,6 +499,7 @@ pub async fn apply(
         },
         out: Outcome {
             group_id,
+            projects: projects.len(),
             ..Outcome::default()
         },
     };
@@ -434,7 +518,11 @@ pub async fn apply(
         }
         wanted.insert(project.id);
         let prev_entry = recorded.get(&project.id).copied();
-        match pass.project(project, prev_entry, trusted).await {
+        let result = pass.project(project, prev_entry, trusted).await;
+        if !matches!(result, Err(Skip::Stop(_))) {
+            handled.insert(project.id);
+        }
+        match result {
             Ok(e) => pass.out.mirrors.push(e),
             Err(Skip::Issue(reason)) => {
                 pass.out.failed.push(ProjectIssue {
@@ -445,7 +533,7 @@ pub async fn apply(
                     pass.out.mirrors.push(p.clone());
                 }
             }
-            Err(Skip::Stop(e)) => return Err(e),
+            Err(Skip::Stop(e)) => return Err(stopped(e, pass.out.mirrors, prev, &handled)),
         }
     }
 
@@ -459,8 +547,12 @@ pub async fn apply(
             .delete_remote_mirror(p.project_id, p.mirror_id)
             .await
         {
-            Ok(()) => pass.out.removed += 1,
+            Ok(()) => {
+                handled.insert(p.project_id);
+                pass.out.removed += 1;
+            }
             Err(e) if e.is_project_scoped() => {
+                handled.insert(p.project_id);
                 pass.out.failed.push(ProjectIssue {
                     project: p.project.clone(),
                     reason: format!(
@@ -469,7 +561,7 @@ pub async fn apply(
                 });
                 pass.out.mirrors.push(p.clone());
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(stopped(e.into(), pass.out.mirrors, prev, &handled)),
         }
     }
     Ok(pass.out)
@@ -722,6 +814,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(out.group_id, Some(9));
+        assert_eq!(out.projects, 2);
         assert_eq!(out.repositories_created, 1);
         assert_eq!(out.created, 2);
         assert!(out.failed.is_empty(), "{:?}", out.failed);
@@ -873,6 +966,290 @@ mod tests {
         assert_eq!(out.mirrors[0].default_branch.as_deref(), Some("develop"));
     }
 
+    #[test]
+    fn converts_gitlab_topics_to_github_names() {
+        let t = |v: &[&str]| github_topics(&v.iter().map(|s| (*s).to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            t(&[
+                "Rust",
+                "Machine Learning",
+                "c++",
+                "--edge__case--",
+                "rust",
+                "백엔드",
+                ""
+            ]),
+            ["c", "edge-case", "machine-learning", "rust"]
+        );
+        assert_eq!(t(&[&"a".repeat(60)]), ["a".repeat(50)]);
+        assert_eq!(t(&[&format!("{}-b", "a".repeat(49))]), ["a".repeat(49)]);
+        let many: Vec<String> = (0..30).map(|i| format!("t{i:02}")).collect();
+        assert_eq!(github_topics(&many).len(), 20);
+    }
+
+    fn with_topics(mut p: Value, topics: &[&str]) -> Value {
+        p["topics"] = json!(topics);
+        p
+    }
+
+    async fn set_topics(e: &Env, name: &str, names: Value, status: u16, times: u64) {
+        Mock::given(method("PUT"))
+            .and(path(format!("{GH}/repos/acme/{name}/topics")))
+            .and(body_json(json!({ "names": names })))
+            .respond_with(ResponseTemplate::new(status).set_body_json(json!({})))
+            .expect(times)
+            .mount(&e.server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn gives_ghes_the_gitlab_topics_when_they_change() {
+        let e = env().await;
+        group(
+            &e,
+            json!([
+                with_topics(project(1, "app", "platform"), &["Backend", "Rust"]),
+                with_topics(project(2, "lib", "platform"), &["shared"]),
+                project(3, "old", "platform"),
+                project(4, "own", "platform"),
+                with_topics(project(5, "gone", "platform"), &["x"])
+            ]),
+        )
+        .await;
+        for (id, repo) in [(1, "app"), (2, "lib"), (3, "old"), (4, "own"), (5, "gone")] {
+            mirrors(&e, id, json!([mirror(&e, 10 + id, repo, "finished")])).await;
+        }
+        set_topics(&e, "app", json!(["backend", "rust"]), 200, 1).await;
+        set_topics(&e, "lib", json!(["shared"]), 200, 0).await;
+        set_topics(&e, "old", json!([]), 200, 1).await;
+        set_topics(&e, "own", json!([]), 200, 0).await;
+        set_topics(&e, "gone", json!(["x"]), 404, 1).await;
+
+        let mut lib = recorded(2, "lib", 12);
+        lib.topics = vec!["shared".into()];
+        let mut old = recorded(3, "old", 13);
+        old.topics = vec!["legacy".into()];
+        let prev = status(
+            &e,
+            vec![
+                recorded(1, "app", 11),
+                lib,
+                old,
+                recorded(4, "own", 14),
+                recorded(5, "gone", 15),
+            ],
+        );
+        let out = apply(
+            &e.m,
+            &e.gh,
+            &spec(json!({"syncOptions": {"topics": true}})),
+            &prev,
+        )
+        .await
+        .unwrap();
+        assert!(out.failed.is_empty(), "{:?}", out.failed);
+        let topics: BTreeMap<&str, Vec<&str>> = out
+            .mirrors
+            .iter()
+            .map(|m| {
+                (
+                    m.repository.as_str(),
+                    m.topics.iter().map(String::as_str).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            topics,
+            BTreeMap::from([
+                ("app", vec!["backend", "rust"]),
+                ("gone", vec![]),
+                ("lib", vec!["shared"]),
+                ("old", vec![]),
+                ("own", vec![]),
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn leaves_topics_alone_when_topic_sync_is_off() {
+        let e = env().await;
+        group(
+            &e,
+            json!([with_topics(project(1, "app", "platform"), &["rust"])]),
+        )
+        .await;
+        mirrors(&e, 1, json!([mirror(&e, 11, "app", "finished")])).await;
+        set_topics(&e, "app", json!(["rust"]), 200, 0).await;
+
+        let prev = status(&e, vec![recorded(1, "app", 11)]);
+        let out = apply(&e.m, &e.gh, &spec(json!({})), &prev).await.unwrap();
+        assert_eq!(out.mirrors[0].topics, Vec::<String>::new());
+    }
+
+    fn ids(mirrors: &[ProjectMirror]) -> Vec<(i64, i64)> {
+        mirrors
+            .iter()
+            .map(|m| (m.project_id, m.mirror_id))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_stopped_pass_keeps_the_mirrors_it_made_and_the_ones_it_did_not_reach() {
+        let e = env().await;
+        group(
+            &e,
+            json!([project(1, "app", "platform"), project(2, "lib", "platform")]),
+        )
+        .await;
+        mirrors(&e, 1, json!([])).await;
+        repo(&e, "app", false).await;
+        Mock::given(method("POST"))
+            .and(path(format!("{GH}/orgs/acme/repos")))
+            .respond_with(
+                ResponseTemplate::new(201).set_body_json(json!({"full_name": "acme/app"})),
+            )
+            .mount(&e.server)
+            .await;
+        permission(&e, "app", "admin").await;
+        create(&e, 1, "app", 11).await;
+        Mock::given(method("GET"))
+            .and(path(format!("{GL}/projects/2/remote_mirrors")))
+            .respond_with(ResponseTemplate::new(502))
+            .mount(&e.server)
+            .await;
+
+        let prev = status(&e, vec![recorded(2, "lib", 12), recorded(4, "gone", 14)]);
+        let err = apply(&e.m, &e.gh, &spec(json!({})), &prev)
+            .await
+            .unwrap_err();
+        assert_eq!(err.error.reason(), "GitLabError");
+        assert_eq!(ids(&err.mirrors), [(1, 11), (2, 12), (4, 14)]);
+    }
+
+    #[tokio::test]
+    async fn a_missing_group_keeps_every_recorded_mirror() {
+        let e = env().await;
+        Mock::given(method("GET"))
+            .and(path(format!("{GL}/groups/platform")))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&e.server)
+            .await;
+        let prev = status(&e, vec![recorded(1, "app", 11)]);
+        let err = apply(&e.m, &e.gh, &spec(json!({})), &prev)
+            .await
+            .unwrap_err();
+        assert_eq!(ids(&err.mirrors), [(1, 11)]);
+    }
+
+    #[tokio::test]
+    async fn a_ghes_rejection_skips_only_that_project() {
+        let e = env().await;
+        group(
+            &e,
+            json!([project(1, "app", "platform"), project(2, "lib", "platform")]),
+        )
+        .await;
+        mirrors(&e, 1, json!([])).await;
+        mirrors(&e, 2, json!([mirror(&e, 12, "lib", "finished")])).await;
+        repo(&e, "app", false).await;
+        Mock::given(method("POST"))
+            .and(path(format!("{GH}/orgs/acme/repos")))
+            .respond_with(
+                ResponseTemplate::new(422)
+                    .set_body_json(json!({"message": "name already exists on this account"})),
+            )
+            .mount(&e.server)
+            .await;
+
+        let prev = status(&e, vec![recorded(2, "lib", 12)]);
+        let out = apply(&e.m, &e.gh, &spec(json!({})), &prev).await.unwrap();
+        assert_eq!(out.failed.len(), 1);
+        assert_eq!(out.failed[0].project, "platform/app");
+        assert!(out.failed[0].reason.contains("422"), "{:?}", out.failed);
+        assert_eq!(ids(&out.mirrors), [(2, 12)]);
+    }
+
+    #[tokio::test]
+    async fn a_ghes_server_error_stops_the_pass() {
+        let e = env().await;
+        group(&e, json!([project(1, "app", "platform")])).await;
+        mirrors(&e, 1, json!([])).await;
+        Mock::given(method("GET"))
+            .and(path(format!("{GH}/repos/acme/app")))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&e.server)
+            .await;
+        let err = apply(&e.m, &e.gh, &spec(json!({})), &PushMirrorStatus::default())
+            .await
+            .unwrap_err();
+        assert_eq!(err.error.reason(), "GitHubError");
+        assert_eq!(err.mirrors, Vec::<ProjectMirror>::new());
+    }
+
+    #[tokio::test]
+    async fn a_server_error_removing_a_stale_mirror_stops_and_keeps_it() {
+        let e = env().await;
+        group(&e, json!([])).await;
+        Mock::given(method("DELETE"))
+            .and(path(format!("{GL}/projects/3/remote_mirrors/13")))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&e.server)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path(format!("{GL}/projects/4/remote_mirrors/14")))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&e.server)
+            .await;
+        let prev = status(
+            &e,
+            vec![
+                recorded(3, "old", 13),
+                recorded(4, "gone", 14),
+                recorded(5, "later", 15),
+            ],
+        );
+        let err = apply(&e.m, &e.gh, &spec(json!({})), &prev)
+            .await
+            .unwrap_err();
+        assert_eq!(err.error.reason(), "GitLabError");
+        assert_eq!(ids(&err.mirrors), [(4, 14), (5, 15)]);
+    }
+
+    #[tokio::test]
+    async fn a_topic_failure_never_loses_a_new_mirror() {
+        let e = env().await;
+        group(
+            &e,
+            json!([with_topics(project(1, "app", "platform"), &["rust"])]),
+        )
+        .await;
+        mirrors(&e, 1, json!([])).await;
+        repo(&e, "app", false).await;
+        Mock::given(method("POST"))
+            .and(path(format!("{GH}/orgs/acme/repos")))
+            .respond_with(
+                ResponseTemplate::new(201).set_body_json(json!({"full_name": "acme/app"})),
+            )
+            .mount(&e.server)
+            .await;
+        permission(&e, "app", "admin").await;
+        create(&e, 1, "app", 11).await;
+        set_topics(&e, "app", json!(["rust"]), 503, 1).await;
+
+        let out = apply(
+            &e.m,
+            &e.gh,
+            &spec(json!({"syncOptions": {"topics": true}})),
+            &PushMirrorStatus::default(),
+        )
+        .await
+        .unwrap();
+        assert!(out.failed.is_empty(), "{:?}", out.failed);
+        assert_eq!(ids(&out.mirrors), [(1, 11)]);
+        assert_eq!(out.mirrors[0].topics, Vec::<String>::new());
+    }
+
     #[tokio::test]
     async fn rechecks_access_when_the_last_push_failed() {
         let e = env().await;
@@ -938,6 +1315,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(out.removed, 1);
+        assert_eq!(out.projects, 2);
         assert_eq!(out.mirrors, Vec::<ProjectMirror>::new());
         let failed: Vec<&str> = out.failed.iter().map(|f| f.project.as_str()).collect();
         assert_eq!(failed, ["platform/a/app", "platform/b/App"]);
@@ -991,7 +1369,7 @@ mod tests {
         let err = apply(&e.m, &e.gh, &spec(json!({})), &PushMirrorStatus::default())
             .await
             .unwrap_err();
-        assert_eq!(err.reason(), "GitLabError");
+        assert_eq!(err.error.reason(), "GitLabError");
     }
 
     #[tokio::test]
@@ -1005,7 +1383,7 @@ mod tests {
         let err = apply(&e.m, &e.gh, &spec(json!({})), &PushMirrorStatus::default())
             .await
             .unwrap_err();
-        assert_eq!(err.reason(), "GroupNotFound");
+        assert_eq!(err.error.reason(), "GroupNotFound");
     }
 
     #[test]
@@ -1070,7 +1448,7 @@ mod tests {
         let err = apply(&e.m, &e.gh, &s, &PushMirrorStatus::default())
             .await
             .unwrap_err();
-        assert_eq!(err.reason(), "InvalidSpec");
+        assert_eq!(err.error.reason(), "InvalidSpec");
     }
 
     #[tokio::test]

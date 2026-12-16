@@ -1,6 +1,7 @@
 //! Makes GitHub and GitLab match the custom resources: teams, organization
-//! roles, and push mirrors.
+//! roles, push mirrors, and synced actions.
 
+pub mod actions_sync;
 pub mod organization;
 pub mod push_mirror;
 mod roles;

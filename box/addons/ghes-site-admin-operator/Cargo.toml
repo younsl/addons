@@ -1,11 +1,11 @@
 [package]
 name = "ghes-site-admin-operator"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100.1"
 authors = ["younsl <cysl@kakao.com>"]
 license = "Apache-2.0"
-description = "Manages GitHub Enterprise Server teams, organization roles, and GitLab push mirrors from Kubernetes custom resources"
+description = "Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources"
 readme = "README.md"
 repository = "https://github.com/younsl/addons"
 default-run = "ghes-site-admin-operator"
@@ -31,7 +31,8 @@ futures = { version = "0.3", default-features = false, features = ["std"] }
 
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots-no-provider"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots-no-provider", "stream"] }
+bytes = "1"
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum"] }
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 

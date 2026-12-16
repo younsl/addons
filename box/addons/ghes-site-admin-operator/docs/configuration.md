@@ -11,6 +11,8 @@ Every flag has an environment variable, which the chart sets.
 | `--gitlab-token` | `GITLAB_TOKEN` | required with `--gitlab-url` |
 | `--gitlab-ca-file` | `GITLAB_CA_FILE` | none |
 | `--ghes-mirror-token` | `GHES_MIRROR_TOKEN` | required with `--gitlab-url` |
+| `--actions-sync-source-url` | `ACTIONS_SYNC_SOURCE_URL` | `https://github.com` |
+| `--actions-sync-source-token` | `ACTIONS_SYNC_SOURCE_TOKEN` | none, the source is read anonymously |
 | `--resync-interval-seconds` | `RESYNC_INTERVAL_SECONDS` | `300` |
 | `--waiting-resync-interval-seconds` | `WAITING_RESYNC_INTERVAL_SECONDS` | `60` |
 | `--request-timeout-seconds` | `REQUEST_TIMEOUT_SECONDS` | `30` |
@@ -25,4 +27,4 @@ Chart values are listed in the [chart README](../charts/ghes-site-admin-operator
 
 ## Conclusion
 
-GHES_URL and GHES_TOKEN are the only required settings for Team and Organization. PushMirror also needs the GitLab URL, the GitLab token, and the mirror token. Every other flag has a working default.
+GHES_URL and GHES_TOKEN are the only required settings for Team and Organization. PushMirror also needs the GitLab URL, the GitLab token, and the mirror token. ActionsSync needs no extra setting, only the `repo` and `workflow` scopes on the GHES token. Every other flag has a working default.
