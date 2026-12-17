@@ -8,7 +8,8 @@ Everything this repository ships. Each component is one directory, grouped by wh
 box/
 ├── addons/       container images, most with a Helm chart in charts/
 │   └── charts/   standalone Helm charts with no image of their own
-└── cli/          command-line tools for a workstation
+├── cli/          command-line tools for a workstation
+└── skills/       Claude Code skills, shipped as a plugin marketplace
 ```
 
 ### addons
@@ -23,9 +24,13 @@ Standalone [Helm](https://helm.sh/) charts that only package Kubernetes resource
 
 Command-line and [TUI](https://ratatui.rs/) tools that run on a workstation, not in a cluster. Each ships as a native binary.
 
+### skills
+
+[Claude Code](https://docs.claude.com/en/docs/claude-code) skills in the [Agent Skills](https://agentskills.io) format, shipped as the houston plugin through a plugin marketplace. Nothing is built or released.
+
 ## Conventions
 
 - Rust images are cross-compiled with [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) for `linux/amd64` and `linux/arm64`.
 - A release runs when a version value changes on `main`: the Dockerfile `org.opencontainers.image.version` label, `version` in `Chart.yaml`, or `version` in `Cargo.toml`.
 - Charts have no `helm repo` index. List versions with [crane](https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md): `crane ls ghcr.io/younsl/charts/{chart}`.
-- A new component goes where its output belongs: an image in `addons/`, a chart only in `addons/charts/`, a local tool in `cli/`.
+- A new component goes where its output belongs: an image in `addons/`, a chart only in `addons/charts/`, a local tool in `cli/`, a Claude Code skill in `skills/`.
