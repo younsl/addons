@@ -6,7 +6,7 @@ This file records only what the repository cannot tell you by itself: convention
 
 ## Overview
 
-Monorepo of Kubernetes addons, operators, CLI tools, and runtime container images. Components with an image live in `box/addons/`, standalone Helm charts in `box/addons/charts/`, CLIs in `box/cli/`. Every component is built in Rust, except `jenkins-inbound-agent`, which extends an upstream image and keeps one directory per Jenkins controller version. `trivy-collector` and `forklift` embed a web frontend that the image build compiles first.
+Monorepo of Kubernetes addons, operators, CLI tools, and runtime container images. Components with an image live in `box/addons/`, standalone Helm charts in `box/addons/charts/`, CLIs in `box/cli/`. Every component is built in Rust, except `jenkins-inbound-agent`, which extends an upstream image and keeps one directory per Jenkins controller version. `trivy-collector` and `hyperbilling-mcp` embed a web frontend that the image build compiles first.
 
 Each component does one thing well. Prefer a new small component over extending an existing one past its purpose.
 
@@ -47,7 +47,7 @@ Applies to READMEs, docs, this file, commit messages, and chart annotations.
 
 ## Rust
 
-There is no repository-wide workspace. A component is one standalone crate, or one [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html) when it ships several crates, released together (`node-configuration-operator`) or as separate images with their own versions (`forklift`). Such a workspace keeps its crates under `crates/` and the package fields, dependency versions, lints, and profile below in its root `Cargo.toml`. Match these when adding or touching a crate.
+There is no repository-wide workspace. A component is one standalone crate, or one [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html) when it ships several crates released together (`node-configuration-operator`, `trivy-collector`). Such a workspace keeps its crates under `crates/` and the package fields, dependency versions, lints, and profile below in its root `Cargo.toml`. Match these when adding or touching a crate.
 
 ### Crate
 
@@ -100,7 +100,7 @@ CodeQL scans test code too and reports it as a real alert.
 
 ## Web UI
 
-Embedded frontends (`trivy-collector`, `forklift`) never use browser-native `alert()`, `confirm()`, `prompt()`, or `title` tooltips. Native dialogs and tooltips cannot be styled, look different in every browser, and break the app's look and feel. `alert()`, `confirm()`, and `prompt()` also block the page until dismissed. Use the app's own modal and tooltip components.
+Embedded frontends (`trivy-collector`, `hyperbilling-mcp`) never use browser-native `alert()`, `confirm()`, `prompt()`, or `title` tooltips. Native dialogs and tooltips cannot be styled, look different in every browser, and break the app's look and feel. `alert()`, `confirm()`, and `prompt()` also block the page until dismissed. Use the app's own modal and tooltip components.
 
 ## Releases
 

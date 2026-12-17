@@ -33,7 +33,7 @@ Everything removed is regenerable, but not for free.
 - The next build of each Rust crate is a cold rebuild with no incremental cache.
 - Cargo re-downloads crate sources and git checkouts from the network.
 - Go re-downloads modules on the next `go build`.
-- After `--node`, the trivy-collector (npm) and forklift (pnpm) frontends need their packages reinstalled before they build again.
+- After `--node`, the trivy-collector and hyperbilling-mcp (npm) frontends need their packages reinstalled before they build again.
 
 ### Notes
 
@@ -59,7 +59,7 @@ Fails when an addon dependency lockfile holds a known vulnerability. It runs `ca
 
 ```bash
 ./scripts/audit-lockfiles.sh                                  # every addon
-./scripts/audit-lockfiles.sh box/addons/forklift/Cargo.toml   # one component
+./scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml   # one component
 ```
 
 For Rust, a vulnerability always fails, and so does an unsound advisory that a patched release fixes. Unmaintained and yanked notices do not fail, because no update resolves them.

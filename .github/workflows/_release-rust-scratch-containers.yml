@@ -16,8 +16,6 @@ on:
       - 'box/addons/ghes-site-admin-operator/Dockerfile'
       - 'box/addons/node-configuration-operator/crates/operator/Dockerfile'
       - 'box/addons/node-configuration-operator/crates/agent/Dockerfile'
-      - 'box/addons/forklift/crates/forklift/Dockerfile'
-      - 'box/addons/forklift/crates/forklift-mcp/Dockerfile'
       - 'box/addons/imds-bridge/Dockerfile'
       - 'box/addons/hyperbilling-mcp/Dockerfile'
   workflow_dispatch:
@@ -38,8 +36,6 @@ on:
           - ghes-site-admin-operator
           - node-configuration-operator
           - node-configuration-agent
-          - forklift
-          - forklift-mcp
           - imds-bridge
           - hyperbilling-mcp
       force:
@@ -323,9 +319,6 @@ jobs:
         env:
           VERGEN_GIT_SHA: ${{ github.sha }}
           BUILD_TIMESTAMP: ${{ github.event.head_commit.timestamp }}
-          # Read by the forklift crates at compile time, ignored by the others
-          FORKLIFT_VERSION: ${{ matrix.version }}
-          FORKLIFT_COMMIT: ${{ github.sha }}
         run: |
           echo "================================="
           echo "Building ${PROJECT_NAME} (binary: ${BINARY_NAME})"
