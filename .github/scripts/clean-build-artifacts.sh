@@ -4,14 +4,14 @@
 #
 # Dry run by default. Pass --yes to actually delete.
 #
-#   ./scripts/clean-build-artifacts.sh              # report only
-#   ./scripts/clean-build-artifacts.sh --yes        # delete rust targets + go caches
-#   ./scripts/clean-build-artifacts.sh --yes --node # also delete node_modules and dist
-#   ./scripts/clean-build-artifacts.sh --yes --local-only  # skip global go/cargo caches
+#   ./.github/scripts/clean-build-artifacts.sh              # report only
+#   ./.github/scripts/clean-build-artifacts.sh --yes        # delete rust targets + go caches
+#   ./.github/scripts/clean-build-artifacts.sh --yes --node # also delete node_modules and dist
+#   ./.github/scripts/clean-build-artifacts.sh --yes --local-only  # skip global go/cargo caches
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 APPLY=0
 WITH_NODE=0

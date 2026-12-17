@@ -1,6 +1,6 @@
 # scripts
 
-Repository maintenance scripts. Not part of any released artifact.
+Repository maintenance scripts, not part of any released artifact. The ci-* scripts next to them hold release decisions for the workflows and document themselves in their headers.
 
 ## clean-build-artifacts.sh
 
@@ -9,10 +9,10 @@ Reclaims disk space by removing Go and Rust build output. Rust `target/` directo
 Dry run is the default. Nothing is deleted without `--yes`.
 
 ```bash
-./scripts/clean-build-artifacts.sh                     # report sizes and total, delete nothing
-./scripts/clean-build-artifacts.sh --yes               # delete
-./scripts/clean-build-artifacts.sh --yes --node        # also delete node_modules and dist
-./scripts/clean-build-artifacts.sh --yes --local-only  # repository only, keep global caches
+./.github/scripts/clean-build-artifacts.sh                     # report sizes and total, delete nothing
+./.github/scripts/clean-build-artifacts.sh --yes               # delete
+./.github/scripts/clean-build-artifacts.sh --yes --node        # also delete node_modules and dist
+./.github/scripts/clean-build-artifacts.sh --yes --local-only  # repository only, keep global caches
 ```
 
 ### What each flag removes
@@ -58,8 +58,8 @@ The script `cd`s into each crate instead of passing `--manifest-path`, because r
 Fails when an addon dependency lockfile holds a known vulnerability. It runs `cargo audit` on every `Cargo.lock`, `npm audit` on every `package-lock.json`, and `pnpm audit` on every `pnpm-lock.yaml` under `box/addons`. Given file arguments, it audits only the lockfiles that own those files.
 
 ```bash
-./scripts/audit-lockfiles.sh                                  # every addon
-./scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml   # one component
+./.github/scripts/audit-lockfiles.sh                                  # every addon
+./.github/scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml   # one component
 ```
 
 For Rust, a vulnerability always fails, and so does an unsound advisory that a patched release fixes. Unmaintained and yanked notices do not fail, because no update resolves them.

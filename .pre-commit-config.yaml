@@ -24,24 +24,24 @@ repos:
     hooks:
       - id: cargo-fmt
         name: cargo fmt
-        entry: scripts/cargo-changed.sh fmt
+        entry: .github/scripts/cargo-changed.sh fmt
         language: script
         files: '\.rs$|Cargo\.(toml|lock)$'
       - id: cargo-clippy
         name: cargo clippy
-        entry: scripts/cargo-changed.sh clippy
+        entry: .github/scripts/cargo-changed.sh clippy
         language: script
         files: '\.rs$|Cargo\.(toml|lock)$'
       - id: cargo-test
         name: cargo test
-        entry: scripts/cargo-changed.sh test
+        entry: .github/scripts/cargo-changed.sh test
         language: script
         files: '\.rs$|Cargo\.(toml|lock)$'
         stages: [pre-push]
         require_serial: true
       - id: audit-lockfiles
         name: audit lockfiles
-        entry: scripts/audit-lockfiles.sh
+        entry: .github/scripts/audit-lockfiles.sh
         language: script
         files: '^box/addons/.*(Cargo\.(toml|lock)|\.cargo/audit\.toml|package(-lock)?\.json|pnpm-(lock|workspace)\.yaml|\.npm-audit-ignore)$'
         require_serial: true

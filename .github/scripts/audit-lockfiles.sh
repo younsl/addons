@@ -4,12 +4,12 @@
 # With no arguments every lockfile under box/addons is audited. With file
 # arguments (pre-commit) only the lockfiles that own those files are.
 #
-#   ./scripts/audit-lockfiles.sh
-#   ./scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml
+#   ./.github/scripts/audit-lockfiles.sh
+#   ./.github/scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml
 
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 LOCKFILES=(Cargo.lock package-lock.json pnpm-lock.yaml)
 
