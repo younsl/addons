@@ -6,9 +6,9 @@ argument-hint: "[context for 진행배경]"
 license: Apache-2.0
 compatibility: Requires git plus glab (GitLab) or gh (GitHub), authenticated
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   category: action
-  related: done-check writing-style release-retrigger
+  related: done-check writing-style diagram release-retrigger
 allowed-tools: Bash(git *) Bash(glab *) Bash(gh *) Read Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -52,6 +52,7 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 - Each section 1 to 3 bullets; why over what; no file-by-file or permission-by-permission listing
 - Improvement or hardening MRs use `## 개선사항` (`## Improvements` on public PRs) in place of the changes section, each bullet `- topic: description`, and the commit body bullets use the same form
 - Refactor MRs put the change bullets and the main versus branch result table in two separate `<details>` blocks under the changes section
+- Terraform MRs and PRs, every one that touches `*.tf` or Terragrunt units except formatting-only changes, embed one infrastructure diagram drawn with the `diagram` skill at the top of the changes section, so a reviewer sees what the plan touches and where it sits before reading HCL
 - UI MRs embed one screenshot per scenario (trigger, in progress, done, failure) from the entry point users actually use, every entry point of a shared component, and the denied view of permission-gated UI
 - Public OSS PRs link claims about repo code to commit-SHA permalinks with line anchors. When the contribution guide asks for an issue first, the issue exists before the PR
 - If the user states context in the request ("~하는 작업이야", "기타사항에 ~ 언급"), it goes verbatim in meaning into 진행배경 or 기타사항
@@ -61,11 +62,12 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 ## MR Update Rules
 
 - Fetch the current remote description first and merge; preserve user-added screenshots and paragraphs
-- After any push to a branch with an open MR, sync the description if the change alters what it claims; skip for pure formatting commits
+- After any push to a branch with an open MR, sync the description if the change alters what it claims, including redrawing the Terraform diagram when the set of changed resources moves; skip for pure formatting commits
 
 ## Validation
 
 - `git status --short` shows no leftover task files; unrelated files untouched, other sessions' staged files still staged
 - `git log -1 --format=%B` matches convention, no trailers besides `Signed-off-by`
 - `git rev-parse @{u}` equals `HEAD` after push
+- A Terraform MR or PR body embeds the diagram PNG and links its SVG source
 - Final report: branch, commit subject, full MR/PR URL

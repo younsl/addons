@@ -21,6 +21,20 @@
       "prompt": "옵저버빌리티 비용 절감 결과 리더십 보고용 발표 자료 5장 만들어줘",
       "expected_output": "Writes one self-contained file under the owning repo's docs slides directory and adds it to the index, never a hosted artifact; pure black slides with one image and one caption line each and slide numbers as current and total; every slide claim backed by a measured number; general terms instead of product names for a leadership audience; no CDN references, assets by relative path.",
       "files": []
+    },
+    {
+      "id": 4,
+      "name": "eks-cluster-namespace-boundaries",
+      "prompt": "EKS 클러스터에서 ingress gateway 를 거쳐 payment-api, order-api 로 가는 트래픽 아키텍처 다이어그램 그려줘",
+      "expected_output": "Hand-written SVG flowing left to right in traffic order; the EKS cluster is a labeled cluster boundary and the gateway and each API sit inside labeled namespace boundaries, with nothing namespaced floating directly in the cluster box; arrows never cross other boxes; category badge in the top right.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "terraform-pr-work-area",
+      "prompt": "이 PR 에 넣을 인프라 구성도 그려줘. 테라폼으로 RDS 보안 그룹에 Lambda SG 인바운드를 추가하고 구 CIDR 룰을 삭제하는 변경이야.",
+      "expected_output": "Hand-written SVG flowing left to right from the Lambda to the RDS cluster; the new inbound rule and changed security group carry the accent border inside a dashed accent boundary labeled with the Terragrunt unit path from the diff; the removed CIDR rule is drawn dashed gray with a `removed` eyebrow; untouched context uses default cards; one footer legend line; title is a single message sentence; PNG at 2x with the SVG committed under `docs/**/assets/` and the PNG embedded by commit SHA URL.",
+      "files": []
     }
   ]
 }

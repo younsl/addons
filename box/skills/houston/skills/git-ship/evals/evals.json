@@ -28,6 +28,13 @@
       "prompt": "별도 브랜치에 커밋 푸시후 PR 생성. 업스트림 차트에 extraObjects 지원 추가하는 작업이야.",
       "expected_output": "github.com public repo: new `<type>/<kebab>` branch pushed with `-u`; commit carries DCO `Signed-off-by` and no other trailers; `gh pr create`; body follows the repo PR template if present, else English `## Background`, `## Changes`, `## Notes`, with the user's stated reason in Background; no Korean headings; reports full PR URL.",
       "files": []
+    },
+    {
+      "id": 5,
+      "name": "terraform-pr-diagram",
+      "prompt": "별도 브랜치에 커밋 푸시후 PR 생성. prd 람다를 VPC 모드로 전환하고 전용 SG 를 추가하는 테라폼 작업이야.",
+      "expected_output": "Commits only the Terraform task paths on a new `<type>/<kebab>` branch pushed with `-u`; the PR body puts one infrastructure diagram drawn per the diagram skill at the top of the changes section, embedding the PNG and linking the SVG source; the diagram marks the changed Lambda and security group with the Terraform work area labeled by unit path; sections and bullet limits otherwise unchanged; reports the full PR URL.",
+      "files": []
     }
   ]
 }
