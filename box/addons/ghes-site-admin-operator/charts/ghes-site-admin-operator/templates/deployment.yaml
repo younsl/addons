@@ -4,10 +4,14 @@
 {{- if and .Values.gitlab.url (not (and .Values.gitlab.existingSecret .Values.ghes.mirror.existingSecret)) }}
 {{- fail "gitlab.url needs gitlab.existingSecret and ghes.mirror.existingSecret" }}
 {{- end }}
+{{- if and .Values.httpRoute.enabled (not .Values.console.enabled) }}
+{{- fail "httpRoute.enabled needs console.enabled" }}
+{{- end }}
 {{- if and (eq .Values.dnsPolicy "None") (not .Values.dnsConfig) }}
 {{- fail "dnsConfig is required when dnsPolicy is None" }}
 {{- end }}
 {{- $gitlabCA := and .Values.gitlab.url .Values.gitlab.caBundle.configMapName }}
+{{- $consoleTLS := and .Values.console.enabled .Values.console.tls.secretName }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -105,10 +109,29 @@ spec:
               value: {{ .Values.operator.requestTimeoutSeconds | quote }}
             - name: HTTP_PORT
               value: "8080"
+            - name: CONSOLE_ENABLED
+              value: {{ .Values.console.enabled | quote }}
+            {{- if .Values.console.enabled }}
+            - name: CONSOLE_PORT
+              value: {{ .Values.console.port | quote }}
+            - name: CONSOLE_MANUAL_SYNC
+              value: {{ .Values.console.manualSync | quote }}
+            {{- end }}
+            {{- if $consoleTLS }}
+            - name: CONSOLE_TLS_CERT_FILE
+              value: /etc/console-tls/tls.crt
+            - name: CONSOLE_TLS_KEY_FILE
+              value: /etc/console-tls/tls.key
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.console.enabled }}
+            - name: console
+              containerPort: {{ .Values.console.port }}
+              protocol: TCP
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
@@ -129,7 +152,7 @@ spec:
           {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          {{- if or .Values.ghes.caBundle.configMapName $gitlabCA }}
+          {{- if or .Values.ghes.caBundle.configMapName $gitlabCA $consoleTLS }}
           volumeMounts:
             {{- if .Values.ghes.caBundle.configMapName }}
             - name: ghes-ca
@@ -141,8 +164,13 @@ spec:
               mountPath: /etc/gitlab-ca
               readOnly: true
             {{- end }}
+            {{- if $consoleTLS }}
+            - name: console-tls
+              mountPath: /etc/console-tls
+              readOnly: true
+            {{- end }}
           {{- end }}
-      {{- if or .Values.ghes.caBundle.configMapName $gitlabCA }}
+      {{- if or .Values.ghes.caBundle.configMapName $gitlabCA $consoleTLS }}
       volumes:
         {{- if .Values.ghes.caBundle.configMapName }}
         - name: ghes-ca
@@ -153,6 +181,11 @@ spec:
         - name: gitlab-ca
           configMap:
             name: {{ .Values.gitlab.caBundle.configMapName }}
+        {{- end }}
+        {{- if $consoleTLS }}
+        - name: console-tls
+          secret:
+            secretName: {{ .Values.console.tls.secretName }}
         {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}

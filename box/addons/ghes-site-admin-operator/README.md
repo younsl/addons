@@ -58,6 +58,7 @@ More examples are in [examples/](examples).
 - [Organization](docs/organization.md): owners, members, and organization roles such as security manager
 - [PushMirror](docs/push-mirror.md): GitLab group to GHES organization migration through push mirrors
 - [ActionsSync](docs/actions-sync.md): action repositories copied from GitHub.com into GHES
+- [Console](docs/console.md): web console of sync status, team hierarchy, and manual sync
 - [Configuration](docs/configuration.md): flags and environment variables
 - [Metrics](docs/metrics.md): Prometheus metrics and labels
 - [Development](docs/development.md): make targets

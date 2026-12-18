@@ -8,10 +8,16 @@
       "type": "object"
     },
     "nameOverride": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "fullnameOverride": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "crds": {
       "type": "object",
@@ -40,7 +46,10 @@
       "additionalProperties": false,
       "properties": {
         "registry": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "repository": {
           "type": "string",
@@ -48,13 +57,23 @@
         },
         "pullPolicy": {
           "type": "string",
-          "enum": ["Always", "IfNotPresent", "Never"]
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
         },
         "tag": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "digest": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^(sha256:[a-f0-9]{64})?$"
         }
       }
@@ -73,7 +92,10 @@
           "$ref": "#/definitions/nullableStringMap"
         },
         "name": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "imagePullSecrets": {
           "$ref": "#/definitions/nullableObjectList"
@@ -195,11 +217,20 @@
       "properties": {
         "level": {
           "type": "string",
-          "enum": ["trace", "debug", "info", "warn", "error"]
+          "enum": [
+            "trace",
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ]
         },
         "format": {
           "type": "string",
-          "enum": ["json", "text"]
+          "enum": [
+            "json",
+            "text"
+          ]
         }
       }
     },
@@ -229,6 +260,93 @@
         }
       }
     },
+    "console": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "not": {
+            "const": 8080
+          }
+        },
+        "manualSync": {
+          "type": "boolean"
+        },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secretName": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "httpRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "annotations": {
+          "$ref": "#/definitions/nullableStringMap"
+        },
+        "labels": {
+          "$ref": "#/definitions/nullableStringMap"
+        },
+        "parentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "hostnames": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "matches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "parentRefs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
     "serviceMonitor": {
       "type": "object",
       "additionalProperties": false,
@@ -240,7 +358,10 @@
           "type": "string"
         },
         "scrapeTimeout": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "additionalLabels": {
           "$ref": "#/definitions/nullableStringMap"
@@ -248,14 +369,30 @@
       }
     },
     "priorityClassName": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "dnsPolicy": {
-      "type": ["string", "null"],
-      "enum": ["", "ClusterFirst", "ClusterFirstWithHostNet", "Default", "None", null]
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "",
+        "ClusterFirst",
+        "ClusterFirstWithHostNet",
+        "Default",
+        "None",
+        null
+      ]
     },
     "dnsConfig": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
       "properties": {
         "nameservers": {
@@ -282,7 +419,10 @@
       "$ref": "#/definitions/nullableObjectList"
     },
     "affinity": {
-      "type": ["object", "null"]
+      "type": [
+        "object",
+        "null"
+      ]
     },
     "extraObjects": {
       "type": "array",
@@ -293,13 +433,19 @@
   },
   "definitions": {
     "nullableStringMap": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": {
         "type": "string"
       }
     },
     "nullableObjectList": {
-      "type": ["array", "null"],
+      "type": [
+        "array",
+        "null"
+      ],
       "items": {
         "type": "object"
       }

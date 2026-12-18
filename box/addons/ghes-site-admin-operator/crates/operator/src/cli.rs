@@ -91,6 +91,30 @@ pub struct Cli {
     /// Port of the `/healthz`, `/readyz`, and `/metrics` server.
     #[arg(long, env = "HTTP_PORT", default_value_t = 8080)]
     pub http_port: u16,
+
+    /// Serves the web console of sync status and manual sync.
+    #[arg(long, env = "CONSOLE_ENABLED", default_value_t = true, action = clap::ArgAction::Set)]
+    pub console_enabled: bool,
+
+    /// Port of the web console, apart from the probes and metrics so it can
+    /// be exposed alone.
+    #[arg(long, env = "CONSOLE_PORT", default_value_t = 8081)]
+    pub console_port: u16,
+
+    /// PEM certificate chain the console serves TLS with. With the key set,
+    /// the console speaks TLS 1.3 only and prefers the X25519MLKEM768
+    /// post-quantum key exchange. The file is read again when it changes.
+    #[arg(long, env = "CONSOLE_TLS_CERT_FILE", requires = "console_tls_key_file")]
+    pub console_tls_cert_file: Option<PathBuf>,
+
+    /// PEM private key of the console certificate.
+    #[arg(long, env = "CONSOLE_TLS_KEY_FILE", requires = "console_tls_cert_file")]
+    pub console_tls_key_file: Option<PathBuf>,
+
+    /// Lets the console queue a sync of a resource ahead of its resync
+    /// interval. Off leaves the console read-only.
+    #[arg(long, env = "CONSOLE_MANUAL_SYNC", default_value_t = true, action = clap::ArgAction::Set)]
+    pub console_manual_sync: bool,
 }
 
 #[cfg(test)]
@@ -126,6 +150,35 @@ mod tests {
         assert!(cli.ghes_mirror_token.is_none());
         assert_eq!(cli.actions_sync_source_url, "https://github.com");
         assert!(cli.actions_sync_source_token.is_none());
+        assert!(cli.console_enabled);
+        assert_eq!(cli.console_port, 8081);
+        assert!(cli.console_manual_sync);
+    }
+
+    #[test]
+    fn console_can_be_read_only_or_off() {
+        let mut args = REQUIRED.to_vec();
+        args.extend(["--console-manual-sync", "false", "--console-port", "9091"]);
+        let cli = Cli::try_parse_from(args).unwrap();
+        assert!(cli.console_enabled);
+        assert!(!cli.console_manual_sync);
+        assert_eq!(cli.console_port, 9091);
+        let mut args = REQUIRED.to_vec();
+        args.extend(["--console-enabled", "false"]);
+        assert!(!Cli::try_parse_from(args).unwrap().console_enabled);
+    }
+
+    #[test]
+    fn console_tls_needs_both_files() {
+        let mut args = REQUIRED.to_vec();
+        args.extend(["--console-tls-cert-file", "/etc/console-tls/tls.crt"]);
+        assert!(Cli::try_parse_from(args.clone()).is_err());
+        args.extend(["--console-tls-key-file", "/etc/console-tls/tls.key"]);
+        let cli = Cli::try_parse_from(args).unwrap();
+        assert_eq!(
+            cli.console_tls_key_file,
+            Some(PathBuf::from("/etc/console-tls/tls.key"))
+        );
     }
 
     #[test]

@@ -29,6 +29,8 @@ use crate::github;
 use crate::sync::{self, actions_sync::Syncing, push_mirror::Mirroring};
 use crate::telemetry::metrics::Metrics;
 
+pub use status::READY;
+
 const MANAGER: &str = "ghes-site-admin-operator";
 const ERROR_REQUEUE: Duration = Duration::from_mins(1);
 

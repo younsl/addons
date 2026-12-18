@@ -13,7 +13,7 @@ on:
       - 'box/addons/argocd-canary-gate/Dockerfile'
       - 'box/addons/filesystem-cleaner/Dockerfile'
       - 'box/addons/volume-autoscaler/Dockerfile'
-      - 'box/addons/ghes-site-admin-operator/Dockerfile'
+      - 'box/addons/ghes-site-admin-operator/crates/operator/Dockerfile'
       - 'box/addons/node-configuration-operator/crates/operator/Dockerfile'
       - 'box/addons/node-configuration-operator/crates/agent/Dockerfile'
       - 'box/addons/imds-bridge/Dockerfile'

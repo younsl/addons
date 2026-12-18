@@ -1,31 +1,23 @@
-[package]
-name = "ghes-site-admin-operator"
-version = "0.3.0"
+[workspace]
+resolver = "3"
+members = [
+    "crates/operator",
+    "crates/ui",
+]
+
+[workspace.package]
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.100.1"
 authors = ["younsl <cysl@kakao.com>"]
 license = "Apache-2.0"
-description = "Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources"
 readme = "README.md"
 repository = "https://github.com/younsl/addons"
-default-run = "ghes-site-admin-operator"
 
-[lib]
-name = "ghes_site_admin_operator"
-path = "src/lib.rs"
+[workspace.dependencies]
+ghes-site-admin-operator-ui = { path = "crates/ui" }
 
-[[bin]]
-name = "ghes-site-admin-operator"
-path = "src/main.rs"
-doc = false
-
-[[bin]]
-name = "crdgen"
-path = "src/bin/crdgen.rs"
-doc = false
-
-[dependencies]
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync"] }
+tokio = "1.54.1"
 tokio-util = "0.7"
 futures = { version = "0.3", default-features = false, features = ["std"] }
 
@@ -34,9 +26,10 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots-no-provider", "stream"] }
 bytes = "1"
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum"] }
+tokio-rustls = { version = "0.26", default-features = false }
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 
-kube = { version = "5.3", default-features = false, features = ["client", "runtime", "unstable-runtime", "derive", "rustls-tls", "aws-lc-rs"] }
+kube = { version = "5.3", default-features = false }
 k8s-openapi = { version = "0.29", features = ["v1_33", "schemars"] }
 schemars = "1.2"
 
@@ -45,6 +38,8 @@ serde_json = "1.0"
 serde_yaml = "0.9"
 
 clap = { version = "4.5", features = ["derive", "env"] }
+regex = "1"
+utoipa = { version = "5.5", default-features = false, features = ["macros"] }
 
 anyhow = "1.0"
 thiserror = "2.0"
@@ -54,22 +49,20 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
 prometheus-client = "0.23"
 
-[dev-dependencies]
-kube = { version = "5.3", default-features = false, features = ["cel"] }
-tokio = { version = "1.54.1", features = ["test-util"] }
 wiremock = "0.6"
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 tempfile = "3"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 
-[lints.rust]
+[workspace.lints.rust]
 unsafe_code = "forbid"
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
-# Internal library shared by the operator, crdgen, and integration tests, not a published API
+# Internal crates shared by the operator, crdgen, and integration tests, not a published API
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"

@@ -1,4 +1,6 @@
 /target/
 **/*.rs.bk
 ghes-site-admin-operator-linux-*
+/crates/ui/web/node_modules/
+/crates/ui/web/dist/
 lcov.info

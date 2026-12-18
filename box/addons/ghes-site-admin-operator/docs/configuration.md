@@ -18,6 +18,11 @@ Every flag has an environment variable, which the chart sets.
 | `--request-timeout-seconds` | `REQUEST_TIMEOUT_SECONDS` | `30` |
 | `--preflight-attempts` | `PREFLIGHT_ATTEMPTS` | `5` |
 | `--http-port` | `HTTP_PORT` | `8080` |
+| `--console-enabled` | `CONSOLE_ENABLED` | `true` |
+| `--console-port` | `CONSOLE_PORT` | `8081` |
+| `--console-manual-sync` | `CONSOLE_MANUAL_SYNC` | `true`, `false` leaves the console read-only |
+| `--console-tls-cert-file` | `CONSOLE_TLS_CERT_FILE` | none, the console serves plain HTTP |
+| `--console-tls-key-file` | `CONSOLE_TLS_KEY_FILE` | required with `--console-tls-cert-file` |
 | `--log-level` | `LOG_LEVEL` | `info` |
 | `--log-format` | `LOG_FORMAT` | `json` |
 

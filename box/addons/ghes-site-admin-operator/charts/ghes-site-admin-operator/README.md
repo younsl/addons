@@ -1,6 +1,6 @@
 # ghes-site-admin-operator
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0](https://img.shields.io/badge/AppVersion-0.3.0-informational?style=flat-square)
+![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
 
 Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources
 
@@ -39,7 +39,7 @@ helm install ghes-site-admin-operator oci://ghcr.io/younsl/charts/ghes-site-admi
 Install a specific version:
 
 ```console
-helm install ghes-site-admin-operator oci://ghcr.io/younsl/charts/ghes-site-admin-operator --namespace github-system --create-namespace --version 0.3.0
+helm install ghes-site-admin-operator oci://ghcr.io/younsl/charts/ghes-site-admin-operator --namespace github-system --create-namespace --version 0.4.0
 ```
 
 ### Install from local chart
@@ -47,7 +47,7 @@ helm install ghes-site-admin-operator oci://ghcr.io/younsl/charts/ghes-site-admi
 Download ghes-site-admin-operator chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/ghes-site-admin-operator --untar --version 0.3.0
+helm pull oci://ghcr.io/younsl/charts/ghes-site-admin-operator --untar --version 0.4.0
 helm install ghes-site-admin-operator ./ghes-site-admin-operator --namespace github-system --create-namespace
 ```
 
@@ -119,7 +119,18 @@ The following table lists the configurable parameters and their default values.
 | securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsGroup":65532,"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}` | Container security context |
 | podAnnotations | object | `{}` | Pod annotations |
 | podLabels | object | `{}` | Pod labels |
-| service.port | int | `8080` | Service port for `/metrics` |
+| service.port | int | `8080` | Service port for `/healthz`, `/readyz`, and `/metrics` |
+| console.enabled | bool | `true` | Serve the web console of sync status and manual sync on its own port |
+| console.port | int | `8081` | Container and Service port of the console, apart from probes and metrics so it can be exposed alone |
+| console.manualSync | bool | `true` | Let the console queue a sync ahead of the resync interval. False leaves it read-only |
+| console.tls.secretName | string | `""` | TLS Secret for console TLS 1.3 preferring X25519MLKEM768. Empty serves plain HTTP |
+| httpRoute.enabled | bool | `false` | Create an HTTPRoute to the console. Skipped when the cluster lacks the Gateway API |
+| httpRoute.annotations | object | `{}` | HTTPRoute annotations |
+| httpRoute.labels | object | `{}` | Extra HTTPRoute labels |
+| httpRoute.parentRefs | list | `[]` | Gateways the route attaches to. Required when enabled |
+| httpRoute.hostnames | list | `[]` | Hostnames the route matches |
+| httpRoute.matches | list | `[{"path":{"type":"PathPrefix","value":"/"}}]` | Request matches sent to the console port, which serves the pages and `/api` |
+| httpRoute.filters | list | `[]` | Filters applied to matched requests |
 | serviceMonitor.enabled | bool | `false` | Create a ServiceMonitor. Requires the monitoring.coreos.com/v1 CRD |
 | serviceMonitor.interval | string | `"30s"` | Scrape interval |
 | serviceMonitor.scrapeTimeout | string | `""` | Scrape timeout. Empty uses the Prometheus default |

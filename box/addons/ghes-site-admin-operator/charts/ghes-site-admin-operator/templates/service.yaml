@@ -12,5 +12,11 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- if .Values.console.enabled }}
+    - port: {{ .Values.console.port }}
+      targetPort: console
+      protocol: TCP
+      name: console
+    {{- end }}
   selector:
     {{- include "ghes-site-admin-operator.selectorLabels" . | nindent 4 }}

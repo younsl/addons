@@ -4,6 +4,7 @@
 
 mod app;
 mod cli;
+mod console;
 mod controller;
 pub mod crd;
 mod git;

@@ -134,8 +134,44 @@ podAnnotations: {}
 podLabels: {}
 
 service:
-  # -- (int) Service port for `/metrics`
+  # -- (int) Service port for `/healthz`, `/readyz`, and `/metrics`
   port: 8080
+
+console:
+  # -- (bool) Serve the web console of sync status and manual sync on its own port
+  enabled: true
+  # -- (int) Container and Service port of the console, apart from probes and metrics so it can be exposed alone
+  port: 8081
+  # -- (bool) Let the console queue a sync ahead of the resync interval. False leaves it read-only
+  manualSync: true
+  tls:
+    # -- (string) TLS Secret for console TLS 1.3 preferring X25519MLKEM768. Empty serves plain HTTP
+    secretName: ""
+
+httpRoute:
+  # -- (bool) Create an HTTPRoute to the console. Skipped when the cluster lacks the Gateway API
+  enabled: false
+  # -- (object) HTTPRoute annotations
+  annotations: {}
+  # -- (object) Extra HTTPRoute labels
+  labels: {}
+  # -- (list) Gateways the route attaches to. Required when enabled
+  parentRefs: []
+    # - group: gateway.networking.k8s.io
+    #   kind: Gateway
+    #   name: internal
+    #   namespace: gateway-system
+    #   sectionName: https
+  # -- (list) Hostnames the route matches
+  hostnames: []
+    # - ghes-admin.example.com
+  # -- (list) Request matches sent to the console port, which serves the pages and `/api`
+  matches:
+    - path:
+        type: PathPrefix
+        value: /
+  # -- (list) Filters applied to matched requests
+  filters: []
 
 serviceMonitor:
   # -- (bool) Create a ServiceMonitor. Requires the monitoring.coreos.com/v1 CRD

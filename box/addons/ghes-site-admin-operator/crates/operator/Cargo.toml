@@ -1,0 +1,72 @@
+[package]
+name = "ghes-site-admin-operator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources"
+readme.workspace = true
+repository.workspace = true
+default-run = "ghes-site-admin-operator"
+
+[lib]
+name = "ghes_site_admin_operator"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ghes-site-admin-operator"
+path = "src/main.rs"
+doc = false
+
+[[bin]]
+name = "crdgen"
+path = "src/bin/crdgen.rs"
+doc = false
+
+[dependencies]
+ghes-site-admin-operator-ui.workspace = true
+
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync"] }
+tokio-util.workspace = true
+futures.workspace = true
+
+axum = { workspace = true, features = ["json", "query"] }
+
+reqwest.workspace = true
+bytes.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+aws-lc-rs.workspace = true
+
+kube = { workspace = true, features = ["client", "runtime", "unstable-runtime", "derive", "rustls-tls", "aws-lc-rs"] }
+k8s-openapi.workspace = true
+schemars.workspace = true
+
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+clap.workspace = true
+regex.workspace = true
+utoipa.workspace = true
+
+anyhow.workspace = true
+thiserror.workspace = true
+
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+prometheus-client.workspace = true
+
+[dev-dependencies]
+kube = { workspace = true, features = ["cel"] }
+tokio = { workspace = true, features = ["test-util"] }
+wiremock.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+tempfile.workspace = true
+rcgen.workspace = true
+
+[lints]
+workspace = true

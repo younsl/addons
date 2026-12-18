@@ -2,6 +2,21 @@
 
 Notable changes to the ghes-site-admin-operator app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.4.0 (2026-12-18)
+
+### Added
+
+- Web console on its own port (`CONSOLE_PORT`, default 8081), apart from probes and metrics on 8080. It shows the sync status of every Team, Organization, PushMirror, and ActionsSync resource with drill-down from an overview to each resource's members, roles, mirrors, or repositories, and queues a sync of one resource or a whole kind ahead of the resync interval. The React bundle is embedded in the binary, so the image stays a single container. See [docs/console.md](docs/console.md).
+- The Teams list in the console is a tree of each organization's teams built from `parentTeam`, with subteam counts and failures on each parent row and the full path on each team's page.
+- Server-side search in the console: plain text matches a substring, `/pattern/` is a case-insensitive regular expression.
+- `CONSOLE_MANUAL_SYNC=false` leaves the console read-only, and `CONSOLE_ENABLED=false` turns it off.
+- Optional console TLS from `CONSOLE_TLS_CERT_FILE` and `CONSOLE_TLS_KEY_FILE`: TLS 1.3 only, X25519MLKEM768 post-quantum key exchange preferred with X25519 as the fallback, and a renewed certificate applied without a restart.
+- OpenAPI document of the console API at `/api/openapi.json`.
+
+### Changed
+
+- The source is a Cargo workspace with `crates/operator` and `crates/ui`. The Dockerfile moved to `crates/operator/Dockerfile`.
+
 ## 0.3.0 (2026-12-16)
 
 ### Added

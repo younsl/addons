@@ -1,5 +1,6 @@
-//! Wires the GitHub, GitLab, and Git clients, the HTTP server, and the
-//! `Team`, `Organization`, `PushMirror`, and `ActionsSync` controllers.
+//! Wires the GitHub, GitLab, and Git clients, the HTTP and console servers,
+//! and the `Team`, `Organization`, `PushMirror`, and `ActionsSync`
+//! controllers.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -8,20 +9,23 @@ use std::time::Duration;
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use futures::StreamExt as _;
-use kube::runtime::controller::Action;
+use k8s_openapi::jiff::Timestamp;
+use kube::runtime::controller::{self as runtime_controller, Action};
 use kube::runtime::{
     Controller, Predicate, PredicateConfig, WatchStreamExt as _, predicates, reflector, watcher,
 };
-use kube::{Api, Resource};
+use kube::{Api, Resource, ResourceExt as _};
 use prometheus_client::registry::Registry;
 use serde::de::DeserializeOwned;
 use tokio::net::TcpListener;
 use tokio::signal;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use crate::cli::{Cli, LogFormat};
+use crate::console::{self, Activity, Console, Kind, trigger};
 use crate::controller::{self, Context};
 use crate::crd::{ActionsSync, Organization, PushMirror, Team};
 use crate::github::Viewer;
@@ -111,11 +115,14 @@ where
     Controller::for_stream(changes, store)
 }
 
-/// Runs one controller until shutdown.
+/// Runs one controller until shutdown, recording when each pass starts and
+/// finishes for the console.
 async fn drive<K, R, Fut>(
     controller: Controller<K>,
-    reconcile: R,
+    mut reconcile: R,
     ctx: Arc<Context>,
+    activity: Arc<Activity>,
+    kind: Kind,
     shutdown: &CancellationToken,
 ) where
     K: Resource<DynamicType = ()>
@@ -128,15 +135,78 @@ async fn drive<K, R, Fut>(
     R: FnMut(Arc<K>, Arc<Context>) -> Fut,
     Fut: std::future::Future<Output = Result<Action, controller::Error>> + Send + 'static,
 {
+    let starts = activity.clone();
     controller
         .graceful_shutdown_on(shutdown.clone().cancelled_owned())
-        .run(reconcile, controller::error_policy, ctx)
-        .for_each(|res| async move {
-            if let Ok((obj, _)) = res {
-                debug!(kind = %K::kind(&()), name = %obj.name, "Reconciled");
+        .run(
+            move |obj: Arc<K>, ctx| {
+                starts.started(kind, &obj.name_any(), Timestamp::now());
+                reconcile(obj, ctx)
+            },
+            controller::error_policy,
+            ctx,
+        )
+        .for_each(|res| {
+            let activity = activity.clone();
+            async move {
+                match res {
+                    Ok((obj, _)) => {
+                        activity.finished(kind, &obj.name, Timestamp::now(), None);
+                        debug!(kind = %K::kind(&()), name = %obj.name, "Reconciled");
+                    }
+                    Err(runtime_controller::Error::ReconcilerFailed(e, obj)) => {
+                        activity.finished(kind, &obj.name, Timestamp::now(), Some(e.to_string()));
+                    }
+                    Err(_) => {}
+                }
             }
         })
         .await;
+}
+
+async fn drive_all(
+    teams: Controller<Team>,
+    organizations: Controller<Organization>,
+    push_mirrors: Controller<PushMirror>,
+    actions_syncs: Controller<ActionsSync>,
+    ctx: Arc<Context>,
+    activity: &Arc<Activity>,
+    shutdown: &CancellationToken,
+) {
+    futures::join!(
+        drive(
+            teams,
+            controller::team::reconcile,
+            ctx.clone(),
+            activity.clone(),
+            Kind::Team,
+            shutdown
+        ),
+        drive(
+            organizations,
+            controller::organization::reconcile,
+            ctx.clone(),
+            activity.clone(),
+            Kind::Organization,
+            shutdown
+        ),
+        drive(
+            push_mirrors,
+            controller::push_mirror::reconcile,
+            ctx.clone(),
+            activity.clone(),
+            Kind::PushMirror,
+            shutdown
+        ),
+        drive(
+            actions_syncs,
+            controller::actions_sync::reconcile,
+            ctx,
+            activity.clone(),
+            Kind::ActionsSync,
+            shutdown
+        ),
+    );
 }
 
 struct GitLabSettings {
@@ -362,6 +432,43 @@ async fn connect(s: Settings, metrics: &Metrics) -> Result<Clients> {
     })
 }
 
+/// The console serves from before the preflight, so it shows the operator
+/// starting, and answers 503 until the controllers run.
+async fn start_console(
+    cli: &Cli,
+    console: &Arc<Console>,
+    shutdown: &CancellationToken,
+) -> Result<Option<JoinHandle<std::io::Result<()>>>> {
+    if !cli.console_enabled {
+        info!("Console is turned off");
+        return Ok(None);
+    }
+    let tls = match (&cli.console_tls_cert_file, &cli.console_tls_key_file) {
+        (Some(cert), Some(key)) => Some(console::tls::config(console::tls::Paths {
+            cert: cert.clone(),
+            key: key.clone(),
+        })?),
+        _ => None,
+    };
+    let listener = TcpListener::bind(("0.0.0.0", cli.console_port))
+        .await
+        .with_context(|| format!("bind console port {}", cli.console_port))?;
+    Ok(Some(tokio::spawn(console::serve(
+        listener,
+        tls,
+        console.clone(),
+        shutdown.clone(),
+    ))))
+}
+
+async fn stopped(what: &str, task: JoinHandle<std::io::Result<()>>) {
+    match task.await {
+        Ok(Err(e)) => warn!("{what} stopped with an error, {e}"),
+        Err(e) => warn!("{what} task failed, {e}"),
+        Ok(Ok(())) => {}
+    }
+}
+
 async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
     let mut registry = Registry::with_prefix(metrics::PREFIX);
     metrics::register_build_info(&mut registry);
@@ -373,6 +480,13 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
         .with_context(|| format!("bind port {}", cli.http_port))?;
     let http = tokio::spawn(server::serve(listener, state.clone(), shutdown.clone()));
 
+    let console = Console::new(console::Settings {
+        ghes_url: cli.ghes_url.clone(),
+        gitlab_url: cli.gitlab_url.clone(),
+        manual_sync: cli.console_manual_sync,
+    });
+    let console_server = start_console(&cli, &console, &shutdown).await?;
+
     let clients = connect(Settings::from_cli(&cli), &metrics).await?;
 
     let client = kube::Client::try_default()
@@ -383,22 +497,34 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
         Err(e) => warn!("Connected to Kubernetes API server but the version lookup failed, {e}"),
     }
 
+    let (triggers, requests) = trigger::channels();
     let teams = controller_for(
         Api::<Team>::all(client.clone()),
         predicates::generation.combine(predicates::finalizers),
-    );
+    )
+    .reconcile_on(trigger::stream(requests.teams));
     let organizations = controller_for(
         Api::<Organization>::all(client.clone()),
         predicates::generation,
-    );
+    )
+    .reconcile_on(trigger::stream(requests.organizations));
     let push_mirrors = controller_for(
         Api::<PushMirror>::all(client.clone()),
         predicates::generation.combine(predicates::finalizers),
-    );
+    )
+    .reconcile_on(trigger::stream(requests.push_mirrors));
     let actions_syncs = controller_for(
         Api::<ActionsSync>::all(client.clone()),
         predicates::generation,
-    );
+    )
+    .reconcile_on(trigger::stream(requests.actions_syncs));
+    console.go_live(console::Live {
+        teams: teams.store(),
+        organizations: organizations.store(),
+        push_mirrors: push_mirrors.store(),
+        actions_syncs: actions_syncs.store(),
+        triggers,
+    });
     let ctx = Arc::new(Context {
         client,
         github: clients.github,
@@ -415,35 +541,23 @@ async fn run(cli: Cli, shutdown: CancellationToken) -> Result<()> {
 
     state.set_ready(true);
     info!("Starting Team, Organization, PushMirror, and ActionsSync controllers");
-    futures::join!(
-        drive(teams, controller::team::reconcile, ctx.clone(), &shutdown),
-        drive(
-            organizations,
-            controller::organization::reconcile,
-            ctx.clone(),
-            &shutdown
-        ),
-        drive(
-            push_mirrors,
-            controller::push_mirror::reconcile,
-            ctx.clone(),
-            &shutdown
-        ),
-        drive(
-            actions_syncs,
-            controller::actions_sync::reconcile,
-            ctx,
-            &shutdown
-        ),
-    );
+    drive_all(
+        teams,
+        organizations,
+        push_mirrors,
+        actions_syncs,
+        ctx,
+        &console.activity,
+        &shutdown,
+    )
+    .await;
     info!("Controllers stopped");
 
     state.set_ready(false);
     shutdown.cancel();
-    match http.await {
-        Ok(Err(e)) => warn!("HTTP server stopped with an error, {e}"),
-        Err(e) => warn!("HTTP server task failed, {e}"),
-        Ok(Ok(())) => {}
+    stopped("HTTP server", http).await;
+    if let Some(server) = console_server {
+        stopped("Console server", server).await;
     }
     Ok(())
 }

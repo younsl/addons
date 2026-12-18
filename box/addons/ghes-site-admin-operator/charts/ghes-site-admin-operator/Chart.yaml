@@ -3,8 +3,8 @@ name: ghes-site-admin-operator
 description: Manages GitHub Enterprise Server teams, organization roles, GitLab push mirrors, and actions synced from GitHub.com from Kubernetes custom resources
 type: application
 deprecated: false
-version: 0.3.0
-appVersion: "0.3.0"
+version: 0.4.0
+appVersion: "0.4.0"
 home: https://github.com/younsl/addons
 sources:
   - https://github.com/younsl/addons/tree/main/box/addons/ghes-site-admin-operator
@@ -23,10 +23,10 @@ keywords:
 annotations:
   artifacthub.io/changes: |
     - kind: added
-      description: "ActionsSync CRD with its RBAC, and actionsSync.sourceUrl and actionsSync.existingSecret values for the source Git server"
+      description: "console values for the web console port, read-only mode, and a TLS Secret served with post-quantum key exchange"
     - kind: added
-      description: "PushMirror spec.syncOptions.topics (default false) and status.projects, shown as the Projects column"
-    - kind: fixed
-      description: "A PushMirror pass that stops on a server error keeps the mirrors it created in status"
+      description: "Optional httpRoute to the console, rendered only when the cluster serves the Gateway API"
     - kind: changed
-      description: "App version 0.3.0"
+      description: "ServiceMonitor checks for the ServiceMonitor kind, not only its API group"
+    - kind: changed
+      description: "App version 0.4.0"

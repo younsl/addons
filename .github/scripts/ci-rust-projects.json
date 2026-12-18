@@ -7,7 +7,7 @@
   "box/addons/argocd-canary-gate/Dockerfile":                {},
   "box/addons/filesystem-cleaner/Dockerfile":                {},
   "box/addons/volume-autoscaler/Dockerfile":                 {},
-  "box/addons/ghes-site-admin-operator/Dockerfile":          {},
+  "box/addons/ghes-site-admin-operator/crates/operator/Dockerfile": { "project": "ghes-site-admin-operator", "frontend_manager": "npm", "frontend_dir": "../ui/web", "test_frontend": true, "test_dir": "../.." },
   "box/addons/node-configuration-operator/crates/operator/Dockerfile": { "project": "node-configuration-operator" },
   "box/addons/node-configuration-operator/crates/agent/Dockerfile":    { "project": "node-configuration-agent" },
   "box/addons/imds-bridge/Dockerfile":                       {},
