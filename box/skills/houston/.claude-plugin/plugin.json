@@ -6,8 +6,8 @@
   "author": {
     "name": "younsl"
   },
-  "homepage": "https://github.com/younsl/skills/tree/main/houston",
-  "repository": "https://github.com/younsl/skills",
+  "homepage": "https://github.com/younsl/addons/tree/main/box/skills/houston",
+  "repository": "https://github.com/younsl/addons",
   "license": "Apache-2.0",
   "keywords": [
     "sre",

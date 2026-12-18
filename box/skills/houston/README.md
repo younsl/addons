@@ -32,8 +32,10 @@ Names considered on the way there:
 
 ## Install
 
+From the root of a [younsl/addons](https://github.com/younsl/addons) clone:
+
 ```console
-/plugin marketplace add younsl/skills
+/plugin marketplace add ./box/skills
 /plugin install houston@younsl
 ```
 
@@ -45,4 +47,4 @@ Names considered on the way there:
 - `agents/flight-controller.md`: the delegate subagent oncall-mode spawns inside a runbook step.
 - `hooks/guard.sh`: a [PreToolUse](https://code.claude.com/docs/en/hooks#pretooluse) guard that is active whenever the plugin is installed, with or without oncall-mode.
 
-Production writes, applies, deletes, and messages to people always pause for the operator. Terraform is enforced, not just advised: a raw `apply` is denied, and `skills/terraform-generator/scripts/tf-safe-apply` applies only a saved plan that has no delete or replace beyond the addresses the request named, then requires a clean plan. See the [repository README](https://github.com/younsl/skills) for development and checks.
+Production writes, applies, deletes, and messages to people always pause for the operator. Terraform is enforced, not just advised: a raw `apply` is denied, and `skills/terraform-generator/scripts/tf-safe-apply` applies only a saved plan that has no delete or replace beyond the addresses the request named, then requires a clean plan. See the [skills README](../README.md#development) for development and checks.
