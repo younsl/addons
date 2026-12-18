@@ -6,7 +6,7 @@ argument-hint: "[path or version]"
 license: Apache-2.0
 compatibility: Uses whichever toolchains the change touches (cargo, cargo-llvm-cov, go, helm, helm-docs, kubeconform, terraform, terragrunt, actionlint, glab, hadolint, docker, trivy); missing tools are reported as not run
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   category: validator
   related: git-ship release-retrigger rust-bump-rerelease writing-style helm-chart k8s-manifest terraform-generator
 allowed-tools: Bash(cargo *) Bash(go *) Bash(gofmt *) Bash(make *) Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(terraform *) Bash(terragrunt *) Bash(actionlint *) Bash(glab ci lint*) Bash(hadolint *) Bash(docker build *) Bash(trivy *) Bash(grep *) Bash(git *) Read Grep Glob
@@ -23,6 +23,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 - Gate runs on the files changed in the task (`git diff --name-only` against the merge base plus untracked)
 - Repo targets (`Makefile`, `justfile`, CI config) replace the table checks they cover; table checks they do not cover still run
 - Every check is reported as passed, failed (with the decisive error line), or not run (with reason); never claim a check that did not run
+- Progress and the report are one compact checklist, one line per check in gate order: `[x]` passed, `[!]` failed, `[-]` not run, `[ ]` pending. A line holds the check name plus at most one short clause (fix applied, error line, reason). No tables or prose paragraphs around it, so the state reads at a glance
 - Auto-fixers (`cargo fmt`, `gofmt -w`, `go fix`) are applied, not just reported, except in vendored or third-party code
 - Report ends with a verdict line: done, or a numbered list of remaining items with owner (Claude or user)
 
@@ -50,6 +51,19 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 - Target version not already published (git tag, or the registry artifact for repos that release on push without tags) unless this is an intended re-release
 - Toolchain-only bump plus re-release runs `cargo clippy -- -D warnings` on the target toolchain and the repo's release gates before commit and dispatch (rust-bump-rerelease Validation)
 
+## Report Shape
+
+```
+- [x] cargo fmt --check (applied cargo fmt)
+- [x] cargo clippy -D warnings
+- [!] cargo test: tests::parse_config panicked at src/config.rs:42
+- [-] docker build arm64: non-native arch, built by CI
+- [x] trivy fs HIGH,CRITICAL: 0 findings
+
+Not done:
+1. Fix tests::parse_config (Claude)
+```
+
 ## Remaining Work Sources
 
 - Uncommitted or unpushed changes, open MR with stale description, failing pipeline on the branch
@@ -57,3 +71,4 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 ## Validation
 
 - Verdict matches the check results
+- Every gate check appears as exactly one checklist line, and no line is left `[ ]` in the final report
