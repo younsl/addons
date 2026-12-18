@@ -90,8 +90,9 @@ The following table lists the configurable parameters and their default values.
 | strategy | object | `{"rollingUpdate":{"maxSurge":"25%","maxUnavailable":"25%"},"type":"RollingUpdate"}` | Deployment update strategy |
 | strategy.rollingUpdate.maxSurge | string|int | `"25%"` | Max extra Pods during an update |
 | strategy.rollingUpdate.maxUnavailable | string|int | `"25%"` | Max unavailable Pods during an update |
-| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget. Needs `replicaCount` above 1 |
-| podDisruptionBudget.minAvailable | int/string | `1` | Minimum available Pods |
+| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget |
+| podDisruptionBudget.minAvailable | int/string | `nil` | Minimum available Pods. Exclusive with `maxUnavailable` |
+| podDisruptionBudget.maxUnavailable | int/string | `1` | Maximum unavailable Pods. Exclusive with `minAvailable` |
 | podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` or `AlwaysAllow`. Empty leaves it unset |
 | slack.parentMode | string | `"lookup"` | `lookup` threads under the notification Alertmanager posted (needs the history and read scopes). `post` publishes the alert itself |
 | slack.lookupWindow | string | `"15m"` | How far back `lookup` searches channel history |

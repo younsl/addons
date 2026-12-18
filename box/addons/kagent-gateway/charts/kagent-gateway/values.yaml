@@ -44,10 +44,12 @@ strategy:
     maxUnavailable: 25%
 
 podDisruptionBudget:
-  # -- (bool) Create a PodDisruptionBudget. Needs `replicaCount` above 1
-  enabled: false
-  # -- (int/string) Minimum available Pods
-  minAvailable: 1
+  # -- (bool) Create a PodDisruptionBudget
+  enabled: true
+  # -- (int/string) Minimum available Pods. Exclusive with `maxUnavailable`
+  minAvailable: null
+  # -- (int/string) Maximum unavailable Pods. Exclusive with `minAvailable`
+  maxUnavailable: 1
   # -- (string) `IfHealthyBudget` or `AlwaysAllow`. Empty leaves it unset
   unhealthyPodEvictionPolicy: IfHealthyBudget
 
