@@ -27,6 +27,13 @@ strategy:
     maxSurge: 1
     # -- (string|int) Max unavailable Pods during an update
     maxUnavailable: 0
+podDisruptionBudget:
+  # -- (bool) Create a PodDisruptionBudget. Needs `replicaCount` above 1
+  enabled: false
+  # -- (int/string) Minimum available Pods
+  minAvailable: 1
+  # -- (string) `IfHealthyBudget` or `AlwaysAllow`. Empty leaves it unset
+  unhealthyPodEvictionPolicy: IfHealthyBudget
 hyperbilling:
   # -- (string) HyperBilling Open API base URL
   url: "https://open.hyperapi.megazone.com"

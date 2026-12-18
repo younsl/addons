@@ -86,6 +86,9 @@ The following table lists the configurable parameters and their default values.
 | strategy | object | `{"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"}` | Deployment update strategy |
 | strategy.rollingUpdate.maxSurge | string|int | `1` | Max extra Pods during an update |
 | strategy.rollingUpdate.maxUnavailable | string|int | `0` | Max unavailable Pods during an update |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget. Needs `replicaCount` above 1 |
+| podDisruptionBudget.minAvailable | int/string | `1` | Minimum available Pods |
+| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` or `AlwaysAllow`. Empty leaves it unset |
 | hyperbilling.url | string | `"https://open.hyperapi.megazone.com"` | HyperBilling Open API base URL |
 | hyperbilling.requestTimeoutSeconds | int | `60` | Timeout of one HyperBilling API request in seconds |
 | hyperbilling.clientId | string | `""` | Fallback `X-Client-Id` (the HyperBilling login email that issued the key), used when a caller sends no credential headers. Empty serves only callers that send their own |
