@@ -57,6 +57,9 @@
     "strategy": {
       "type": "object"
     },
+    "podDisruptionBudget": {
+      "$ref": "#/definitions/podDisruptionBudget"
+    },
     "slack": {
       "type": "object",
       "additionalProperties": false,
@@ -710,6 +713,22 @@
     }
   },
   "definitions": {
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minAvailable": {
+          "type": ["integer", "string"]
+        },
+        "unhealthyPodEvictionPolicy": {
+          "type": "string",
+          "enum": ["", "IfHealthyBudget", "AlwaysAllow"]
+        }
+      }
+    },
     "stringMap": {
       "type": "object",
       "additionalProperties": {

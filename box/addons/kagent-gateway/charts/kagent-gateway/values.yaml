@@ -43,6 +43,14 @@ strategy:
     # -- (string|int) Max unavailable Pods during an update
     maxUnavailable: 25%
 
+podDisruptionBudget:
+  # -- (bool) Create a PodDisruptionBudget. Needs `replicaCount` above 1
+  enabled: false
+  # -- (int/string) Minimum available Pods
+  minAvailable: 1
+  # -- (string) `IfHealthyBudget` or `AlwaysAllow`. Empty leaves it unset
+  unhealthyPodEvictionPolicy: IfHealthyBudget
+
 slack:
   # -- (string) `lookup` threads under the notification Alertmanager posted (needs the history and read scopes). `post` publishes the alert itself
   parentMode: "lookup"
