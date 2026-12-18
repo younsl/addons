@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -145,13 +147,66 @@ export function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
 }
 
-export function Tooltip({ text, children }: { text: ReactNode; children: ReactNode }) {
+const TIP_GAP = 8;
+const TIP_MARGIN = 8;
+
+export function Tooltip({ text, children, wide }: { text: ReactNode; children: ReactNode; wide?: boolean }) {
+  const id = useId();
+  const anchor = useRef<HTMLSpanElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  const place = useCallback(() => {
+    const a = anchor.current?.getBoundingClientRect();
+    const b = bubble.current?.getBoundingClientRect();
+    if (!a || !b) return;
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    const above = a.top - TIP_GAP - b.height;
+    const top = above >= TIP_MARGIN || a.bottom + TIP_GAP + b.height > vh - TIP_MARGIN ? Math.max(TIP_MARGIN, above) : a.bottom + TIP_GAP;
+    const left = Math.min(Math.max(TIP_MARGIN, a.left + a.width / 2 - b.width / 2), vw - b.width - TIP_MARGIN);
+    setPos({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, place]);
+
   return (
-    <span className="tip">
+    <span
+      ref={anchor}
+      className="tip"
+      aria-describedby={open ? id : undefined}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
       {children}
-      <span className="tip-bubble" role="tooltip">
-        {text}
-      </span>
+      {open &&
+        createPortal(
+          <span
+            ref={bubble}
+            id={id}
+            className={`tip-bubble${wide ? " tip-wide" : ""}${pos ? " tip-shown" : ""}`}
+            role="tooltip"
+            style={pos ?? undefined}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }

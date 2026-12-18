@@ -703,15 +703,15 @@ h1:hover .copy,
 }
 
 .tip {
-  position: relative;
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tip-bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%) translateY(4px);
+  position: fixed;
+  top: 0;
+  left: 0;
   background: var(--inverse-bg);
   color: var(--inverse-fg);
   font-size: 12px;
@@ -720,23 +720,24 @@ h1:hover .copy,
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   width: max-content;
-  max-width: 320px;
+  max-width: min(320px, calc(100vw - 16px));
   white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 0.12s, transform 0.12s;
-  z-index: 30;
+  transition: opacity 0.12s;
+  z-index: 70;
 }
 
-.tip:hover .tip-bubble,
-.tip:focus-within .tip-bubble {
+.tip-bubble.tip-shown {
+  visibility: visible;
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
 }
 
-.header .tip-bubble {
-  bottom: auto;
-  top: calc(100% + 8px);
+.tip-wide {
+  max-width: min(480px, calc(100vw - 16px));
+  font-family: var(--mono);
 }
 
 /* Toolbar, search, segmented */
@@ -970,16 +971,6 @@ kbd {
 .detail {
   font-size: 13px;
   min-width: 0;
-}
-
-.detail .tip {
-  max-width: 100%;
-}
-
-.detail .tip-bubble {
-  max-width: 480px;
-  font-family: var(--mono);
-  word-break: break-word;
 }
 
 .table-foot {

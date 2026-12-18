@@ -146,7 +146,7 @@ function Rows({ detail, kind, q, setQuery, searchError }: { detail: Detail; kind
               {columns.role && <span className="muted">{r.role}</span>}
               <span className={`detail${r.tone === "danger" ? " tone-danger" : ""}`}>
                 {r.detail && r.detail.length > 48 ? (
-                  <Tooltip text={r.detail}>
+                  <Tooltip text={r.detail} wide>
                     <span className="ellipsis" tabIndex={0}>
                       {r.detail}
                     </span>
