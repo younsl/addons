@@ -7,8 +7,6 @@ on:
     paths:
       - 'box/addons/aurora-database-insights-exporter/Dockerfile'
       - 'box/addons/aws-health-event-notifier/Dockerfile'
-      - 'box/addons/trivy-collector/crates/scraper/Dockerfile'
-      - 'box/addons/trivy-collector/crates/server/Dockerfile'
       - 'box/addons/kagent-gateway/Dockerfile'
       - 'box/addons/argocd-canary-gate/Dockerfile'
       - 'box/addons/filesystem-cleaner/Dockerfile'
@@ -27,8 +25,6 @@ on:
         options:
           - aurora-database-insights-exporter
           - aws-health-event-notifier
-          - trivy-collector-scraper
-          - trivy-collector-server
           - kagent-gateway
           - argocd-canary-gate
           - filesystem-cleaner

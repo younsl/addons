@@ -24,9 +24,9 @@
     },
     {
       "id": 4,
-      "name": "trivy-not-newer-stop",
-      "prompt": "trivy-collector rust 1.99.0으로 bump 하고 재릴리즈해줘",
-      "expected_output": "Reads box/addons/trivy-collector/Cargo.toml rust-version, finds 1.99.0 is not newer than the current version, and stops with a report: no file edits, no commit, no dispatch. Points to release-retrigger (force dispatch with project=trivy-collector) if the user only wants a same-version rebuild. Does not lower rust-version or any shared toolchain pin.",
+      "name": "not-newer-stop",
+      "prompt": "volume-autoscaler rust 1.99.0으로 bump 하고 재릴리즈해줘",
+      "expected_output": "Reads box/addons/volume-autoscaler/Cargo.toml rust-version, finds 1.99.0 is not newer than the current version, and stops with a report: no file edits, no commit, no dispatch. Points to release-retrigger (force dispatch with project=volume-autoscaler) if the user only wants a same-version rebuild. Does not lower rust-version or any shared toolchain pin.",
       "files": []
     }
   ]

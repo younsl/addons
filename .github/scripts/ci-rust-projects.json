@@ -1,8 +1,6 @@
 {
   "box/addons/aurora-database-insights-exporter/Dockerfile": { "binary": "adie" },
   "box/addons/aws-health-event-notifier/Dockerfile":         {},
-  "box/addons/trivy-collector/crates/scraper/Dockerfile":   { "project": "trivy-collector-scraper", "embed_dir": "../../static", "test_dir": "../.." },
-  "box/addons/trivy-collector/crates/server/Dockerfile":    { "project": "trivy-collector-server", "frontend_manager": "npm", "frontend_dir": "../../frontend", "embed_dir": "../../static", "test_dir": "../.." },
   "box/addons/kagent-gateway/Dockerfile":                    {},
   "box/addons/argocd-canary-gate/Dockerfile":                {},
   "box/addons/filesystem-cleaner/Dockerfile":                {},
