@@ -1,0 +1,36 @@
+{{- if .Capabilities.APIVersions.Has "networking.istio.io/v1beta1/ProxyConfig" }}
+{{- range $name, $pc := .Values.proxyConfigs }}
+{{- if include "istio-waypoints.proxyConfigEnabled" $pc }}
+{{- if not $pc.namespace }}
+{{- fail (printf "proxyConfigs.%s: namespace is required" $name) }}
+{{- end }}
+{{- $spec := include "istio-waypoints.proxyConfigSpec" $pc }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: ProxyConfig
+metadata:
+  name: {{ $name }}
+  namespace: {{ $pc.namespace }}
+  labels:
+    {{- include "istio-waypoints.labels" $ | nindent 4 }}
+    {{- range $key, $value := $pc.labels }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- if or $.Values.commonAnnotations $pc.annotations }}
+  annotations:
+    {{- range $key, $value := $.Values.commonAnnotations }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+    {{- range $key, $value := $pc.annotations }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- end }}
+{{- if $spec }}
+spec:
+  {{- $spec | nindent 2 }}
+{{- else }}
+spec: {}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

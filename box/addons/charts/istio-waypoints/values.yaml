@@ -225,11 +225,42 @@ waypoints: {}
   #     horizontalPodAutoscaler:
   #       spec:
   #         minReplicas: 3
+  #   infrastructure:
+  #     annotations:
+  #       proxy.istio.io/config: |
+  #         drainDuration: 30s
   ## A dedicated waypoint for a single high-traffic service in the same namespace
   # backend-orders:
   #   namespace: backend
   #   name: orders-waypoint
   #   waypointFor: all
+
+# -- (object) Istio ProxyConfig resources keyed by name, each requiring `namespace`. Waypoints match only on
+# `gateway.networking.k8s.io/gateway-name` and the oldest wins. Matched waypoints get `checksum/proxyconfig`.
+# @default -- `{}`
+proxyConfigs: {}
+  ## Only the waypoint named `waypoint` in backend, not other proxies in the namespace
+  # backend-waypoint:
+  #   namespace: backend
+  #   selector:
+  #     matchLabels:
+  #       gateway.networking.k8s.io/gateway-name: waypoint
+  #   concurrency: 2
+  #   environmentVariables:
+  #     EXIT_ON_ZERO_ACTIVE_CONNECTIONS: "true"
+  #   ## drainDuration is not a ProxyConfig field, set it in waypoints.backend.infrastructure.annotations
+  ## Only the dedicated orders-waypoint in the same namespace
+  # backend-orders-waypoint:
+  #   enabled: true
+  #   namespace: backend
+  #   labels: {}
+  #   annotations: {}
+  #   selector:
+  #     matchLabels:
+  #       gateway.networking.k8s.io/gateway-name: orders-waypoint
+  #   concurrency: 4
+  #   image:
+  #     imageType: distroless
 
 # -- (list) Extra Kubernetes objects rendered as-is through `tpl`.
 # @default -- `[]`

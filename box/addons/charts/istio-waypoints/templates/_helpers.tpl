@@ -127,3 +127,62 @@ Annotations shared by every resource rendered for one waypoint.
 {{ $key }}: {{ $value | quote }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Spec of one proxyConfigs entry.
+*/}}
+{{- define "istio-waypoints.proxyConfigSpec" -}}
+{{- $spec := dict -}}
+{{- with .selector -}}
+{{- with .matchLabels -}}
+{{- $_ := set $spec "selector" (dict "matchLabels" .) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (kindIs "invalid" .concurrency) -}}
+{{- $_ := set $spec "concurrency" .concurrency -}}
+{{- end -}}
+{{- with .environmentVariables -}}
+{{- $_ := set $spec "environmentVariables" . -}}
+{{- end -}}
+{{- with .image -}}
+{{- $_ := set $spec "image" . -}}
+{{- end -}}
+{{- if $spec -}}
+{{- $spec | toYaml -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether a proxyConfigs entry renders.
+*/}}
+{{- define "istio-waypoints.proxyConfigEnabled" -}}
+{{- if and . (or (not (hasKey . "enabled")) .enabled) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+Checksum of the proxyConfigs entries Istio applies to one waypoint: same namespace, and a selector
+that is empty or matches only its gateway-name label. Empty output when none apply.
+*/}}
+{{- define "istio-waypoints.proxyConfigChecksum" -}}
+{{- $gatewayLabels := dict "gateway.networking.k8s.io/gateway-name" .cfg.name -}}
+{{- $specs := list -}}
+{{- if .root.Capabilities.APIVersions.Has "networking.istio.io/v1beta1/ProxyConfig" -}}
+{{- range $name, $pc := .root.Values.proxyConfigs -}}
+{{- if and (include "istio-waypoints.proxyConfigEnabled" $pc) (eq $pc.namespace $.cfg.namespace) -}}
+{{- $matchLabels := dig "selector" "matchLabels" dict ($pc | default dict) -}}
+{{- $applies := true -}}
+{{- range $k, $v := $matchLabels -}}
+{{- if ne (get $gatewayLabels $k) $v -}}
+{{- $applies = false -}}
+{{- end -}}
+{{- end -}}
+{{- if $applies -}}
+{{- $specs = append $specs (printf "%s:%s" $name (include "istio-waypoints.proxyConfigSpec" $pc)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $specs -}}
+{{- join "\n" $specs | sha256sum -}}
+{{- end -}}
+{{- end -}}

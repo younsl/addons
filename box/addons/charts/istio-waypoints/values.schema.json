@@ -37,6 +37,16 @@
         "$ref": "#/definitions/waypoint"
       }
     },
+    "proxyConfigs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+        "maxLength": 63
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/proxyConfig"
+      }
+    },
     "extraObjects": {
       "type": "array",
       "items": {
@@ -328,6 +338,79 @@
                   "type": "object"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "proxyConfig": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63
+        },
+        "labels": {
+          "$ref": "#/definitions/stringMap"
+        },
+        "annotations": {
+          "$ref": "#/definitions/stringMap"
+        },
+        "selector": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "matchLabels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 63
+              }
+            }
+          }
+        },
+        "concurrency": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "environmentVariables": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "image": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "imageType": {
+              "type": "string",
+              "enum": [
+                "default",
+                "debug",
+                "distroless"
+              ]
             }
           }
         }

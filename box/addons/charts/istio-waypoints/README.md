@@ -1,6 +1,6 @@
 # istio-waypoints
 
-![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.2.0](https://img.shields.io/badge/AppVersion-0.2.0-informational?style=flat-square)
+![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0](https://img.shields.io/badge/AppVersion-0.3.0-informational?style=flat-square)
 
 A Helm chart for managing Istio ambient waypoint proxies. Declares one Gateway per waypoint with its parametersRef ConfigMap, Telemetry and AuthorizationPolicy, so many waypoints across namespaces are managed from a single values file.
 
@@ -43,7 +43,7 @@ helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints -f valu
 Install a specific version:
 
 ```console
-helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --version 0.2.0
+helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --version 0.3.0
 ```
 
 ### Install from local chart
@@ -51,7 +51,7 @@ helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --versi
 Download istio-waypoints chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/istio-waypoints --untar --version 0.2.0
+helm pull oci://ghcr.io/younsl/charts/istio-waypoints --untar --version 0.3.0
 helm install istio-waypoints ./istio-waypoints
 ```
 
@@ -97,6 +97,7 @@ The following table lists the configurable parameters and their default values.
 | defaults.telemetry | object | `{"accessLogging":[{"providers":[{"name":"envoy"}]}],"enabled":true,"metrics":[],"tracing":[]}` | Istio Telemetry resource targeting the waypoint Gateway. |
 | defaults.authorizationPolicies | object | `{}` | Map of Istio AuthorizationPolicy resources keyed by suffix (rendered as `<waypoint>-<key>`). Without `targetRefs` a policy targets the waypoint Gateway and applies to every enrolled workload; set `targetRefs` to a Service to scope it to that service only. |
 | waypoints | object | `{}` | Map of waypoints keyed by name (used as Gateway name unless `name` is set). Each entry requires `namespace` and may override any field of `defaults`. |
+| proxyConfigs | object | `{}` | Istio ProxyConfig resources keyed by name, each requiring `namespace`. Waypoints match only on `gateway.networking.k8s.io/gateway-name` and the oldest wins. Matched waypoints get `checksum/proxyconfig`. |
 | extraObjects | list | `[]` | Extra Kubernetes objects rendered as-is through `tpl`. |
 
 ## Source Code

@@ -13,9 +13,15 @@ metadata:
     istio.io/rev: {{ . | quote }}
     {{- end }}
   {{- $annotations := include "istio-waypoints.waypointAnnotations" (dict "root" $ "cfg" $cfg) | trim }}
-  {{- if $annotations }}
+  {{- $proxyConfigChecksum := include "istio-waypoints.proxyConfigChecksum" (dict "root" $ "cfg" $cfg) }}
+  {{- if or $annotations $proxyConfigChecksum }}
   annotations:
-    {{- $annotations | nindent 4 }}
+    {{- with $annotations }}
+    {{- . | nindent 4 }}
+    {{- end }}
+    {{- if $proxyConfigChecksum }}
+    checksum/proxyconfig: {{ $proxyConfigChecksum | quote }}
+    {{- end }}
   {{- end }}
 spec:
   gatewayClassName: {{ $cfg.gatewayClassName }}
