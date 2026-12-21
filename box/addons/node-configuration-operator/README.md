@@ -19,21 +19,21 @@ Diagram source: [kubernetes-architecture.svg](docs/assets/kubernetes-architectur
 
 ## Features
 
-- Named rules with one action each (file mode, login shell, line edit, or managed file), run in list order
-- An opt-in script action for what the declarative actions cannot express, such as reloading a service
-- Continuous reconcile on every interval, with no write on a node already in line
-- Deployment-style rollout per NodeConfiguration: rolling update with maxUnavailable, minReadySeconds, pause, progress deadline, and OnDelete
-- Optional cordon of a node while it moves to a new revision, recorded as Cordon and Uncordon events on the Node
-- Bindings that live and die with their node, like a Karpenter NodeClaim
-- Controller replicas with leader election through a Lease
-- Direct access to the node OS through the host root mount, with no SSM, SSH, or AWS permission
-- One agent pod per node applies every NodeConfiguration. The controller creates the agent DaemonSet with the node affinity of the targets, on managed node groups only and never on Karpenter nodes
-- Groups that apply several NodeConfigurations on a node in priority order
-- Dry run that reports the drift without writing to the node
-- A failed rule stops the rollout on that node instead of spreading
-- A failure policy per rule: Fail (default) for rules that must succeed, Ignore for optional ones
-- Prometheus metrics on both roles, with an optional PodMonitor for the agents that the controller creates and removes with them
-- Results aggregated in the status: failed nodes, per-rule counts across nodes, and the reason for each node that is not configured
+- **Declarative rules**: Named rules with one action each (file mode, login shell, line edit, or managed file), run in list order
+- **Script escape hatch**: An opt-in script action for what the declarative actions cannot express, such as reloading a service
+- **Drift correction**: Continuous reconcile on every interval, with no write on a node already in line
+- **Rollout strategy**: Deployment-style rollout per NodeConfiguration, with rolling update (maxUnavailable, minReadySeconds, pause, progress deadline) and OnDelete
+- **Cordon on update**: Optional cordon of a node while it moves to a new revision, recorded as Cordon and Uncordon events on the Node
+- **Node-bound bindings**: Bindings that live and die with their node, like a Karpenter NodeClaim
+- **High availability**: Controller replicas with leader election through a Lease
+- **Host access**: Direct access to the node OS through the host root mount, with no SSM, SSH, or AWS permission
+- **Single agent per node**: One agent pod per node applies every NodeConfiguration. The controller creates the agent DaemonSet with the node affinity of the targets, on managed node groups only and never on Karpenter nodes
+- **Ordered groups**: Groups that apply several NodeConfigurations on a node in priority order
+- **Dry run**: Reports the drift without writing to the node
+- **Failure containment**: A failed rule stops the rollout on that node instead of spreading
+- **Failure policy**: One per rule, Fail (default) for rules that must succeed, Ignore for optional ones
+- **Metrics**: Prometheus metrics on both roles, with an optional PodMonitor for the agents that the controller creates and removes with them
+- **Status aggregation**: Failed nodes, per-rule counts across nodes, and the reason for each node that is not configured, all in the status
 
 ## Quick Start
 
