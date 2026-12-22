@@ -1,6 +1,6 @@
 # istio-waypoints
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0](https://img.shields.io/badge/AppVersion-0.3.0-informational?style=flat-square)
+![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.2.0](https://img.shields.io/badge/AppVersion-0.2.0-informational?style=flat-square)
 
 A Helm chart for managing Istio ambient waypoint proxies. Declares one Gateway per waypoint with its parametersRef ConfigMap, Telemetry and AuthorizationPolicy, so many waypoints across namespaces are managed from a single values file.
 
@@ -43,7 +43,7 @@ helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints -f valu
 Install a specific version:
 
 ```console
-helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --version 0.3.0
+helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --version 0.2.0
 ```
 
 ### Install from local chart
@@ -51,7 +51,7 @@ helm install istio-waypoints oci://ghcr.io/younsl/charts/istio-waypoints --versi
 Download istio-waypoints chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/istio-waypoints --untar --version 0.3.0
+helm pull oci://ghcr.io/younsl/charts/istio-waypoints --untar --version 0.2.0
 helm install istio-waypoints ./istio-waypoints
 ```
 
