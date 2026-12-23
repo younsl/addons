@@ -1,6 +1,6 @@
 # NCO mascot
 
-The mascot of node-configuration-operator (NCO) is an engineer in a white hard hat, carried over from the [original logo](../logo.svg).
+The mascot of node-configuration-operator (NCO) is an engineer in a white hard hat with a wrench, a server node box, and the Kubernetes wheel emblem.
 
 <p align="center"><img src="nco-character-sheet-ai.png" alt="NCO character sheet" width="760"></p>
 
@@ -22,4 +22,4 @@ Create an anime character design sheet, 3:2 landscape, white background. Image 1
 
 ## Edits after generation
 
-The generated wheels had eight spokes. The three large emblems (bib, node box, and bib close-up) were replaced with the seven-spoke wheel from [logo.svg](../logo.svg). The small emblems are left as generated.
+The generated wheels had eight spokes. The three large emblems (bib, node box, and bib close-up) were replaced with the seven-spoke wheel of the Kubernetes logo. The small emblems are left as generated.
