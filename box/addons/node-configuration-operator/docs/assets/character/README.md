@@ -13,7 +13,7 @@ The mascot of node-configuration-operator (NCO) is an engineer in a white hard h
 
 ## Prompt
 
-Attach two images: a style reference as image 1 and the character reference as image 2. The originals are not kept in this repository, so use [nco-character-sheet-ai.png](nco-character-sheet-ai.png) for both. The prompt below has the content of the one that was sent, formatted for reuse.
+Attach two images: a style reference as image 1 and the character reference as image 2. The originals are not kept in this repository, so use [nco-character-sheet-ai.png](nco-character-sheet-ai.png) for both. The prompt below has the content of the one that was sent, formatted for reuse, with the flustered expression added later.
 
 ```text
 Create an anime character design sheet, 3:2 landscape, white background.
@@ -37,8 +37,13 @@ LAYOUT
 - Left: large half-body holding a big wrench and a white server node box
 - Top: front, side, and back full body
 - Top right: five or six detail close-ups
-- Middle row: six facial expressions
+- Middle row: seven evenly spaced facial expressions of the same size (laughing, surprised, smiling, serious, winking, calm with eyes closed, flustered)
 - Bottom: three action poses (waving, tightening a bolt on the server box with a wrench, working on a laptop)
+
+FLUSTERED EXPRESSION
+- Cute and embarrassed, at the right end of the row
+- Both eyes glancing the same way to the side, worried eyebrows, soft blush across the cheeks and nose
+- Small wavy mouth, one sweat drop, one black gloved hand with orange cuff raised near the mouth
 
 PALETTE
 - White, charcoal, light grey, one accent color orange #FF7A1F
@@ -50,3 +55,5 @@ AVOID
 ## Edits after generation
 
 The generated wheels had eight spokes. The three large emblems (bib, node box, and bib close-up) were replaced with the seven-spoke wheel of the Kubernetes logo. The small emblems are left as generated.
+
+The expression row was redrawn as one larger image, so all seven faces share the same line work, and scaled down into the sheet. The request was a grid of 4 columns and 2 rows with identical line weight, head size, head angle, and eye design in every bust.
