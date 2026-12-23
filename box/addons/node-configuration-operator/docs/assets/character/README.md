@@ -10,11 +10,10 @@ The mascot of node-configuration-operator (NCO) is an engineer in a white hard h
 | --- | --- |
 | [nco-mascot.png](nco-mascot.png) | Round crop of the AI-generated sheet, used in the component README |
 | [nco-character-sheet-ai.png](nco-character-sheet-ai.png) | Generated with ChatGPT from the prompt below, then edited |
-| [nco-character-sheet.svg](nco-character-sheet.svg), [nco-character-sheet.png](nco-character-sheet.png) | Drawn as SVG code, used as the character reference for the prompt |
 
 ## Prompt
 
-Attach two images: a style reference as image 1, which is not included in this repository, and [nco-character-sheet.png](nco-character-sheet.png) as image 2. The prompt below has the content of the one that was sent, formatted for reuse.
+Attach two images: a style reference as image 1 and the character reference as image 2. The originals are not kept in this repository, so use [nco-character-sheet-ai.png](nco-character-sheet-ai.png) for both. The prompt below has the content of the one that was sent, formatted for reuse.
 
 ```text
 Create an anime character design sheet, 3:2 landscape, white background.
