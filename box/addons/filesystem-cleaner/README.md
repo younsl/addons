@@ -4,6 +4,8 @@
 [![Rust](https://img.shields.io/badge/rust-1.100.1-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GitHub license](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=000000)](https://github.com/younsl/addons/blob/main/LICENSE)
 
+<a href="docs/assets/character/README.md"><img src="docs/assets/character/filesystem-cleaner-mascot.png" alt="filesystem-cleaner mascot" width="160"></a>
+
 A lightweight container image for automatic filesystem cleanup in [Kubernetes](https://kubernetes.io/docs/concepts/overview/) environments. Designed as a [sidecar container](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/) or [init container](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/), it monitors disk usage and intelligently removes files to prevent storage exhaustion. Particularly useful for GitHub Actions self-hosted runners, CI/CD pipelines, and any workloads that generate temporary files requiring periodic cleanup. Built with Rust 1.100.1 and shipped as a statically linked musl binary (cargo-zigbuild) on a `scratch` image for `linux/amd64` and `linux/arm64`.
 
 ## Architecture
