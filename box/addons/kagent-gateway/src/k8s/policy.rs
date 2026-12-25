@@ -542,7 +542,7 @@ mod tests {
             async move { wait_ready(&store, &shutdown).await }
         });
         tokio::time::sleep(Duration::from_millis(50)).await;
-        let mut other = Box::pin(store.wait_until_ready());
+        let mut other = std::pin::pin!(store.wait_until_ready());
         assert!(
             other
                 .as_mut()
