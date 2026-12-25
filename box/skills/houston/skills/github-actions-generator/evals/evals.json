@@ -19,7 +19,7 @@
       "id": 3,
       "name": "add-scratch-container-project",
       "prompt": "box/addons/node-exporter-lite 신규 Rust 에드온 이미지도 릴리즈되게 워크플로우에 추가해줘",
-      "expected_output": "Adds node-exporter-lite to the existing _release-rust-scratch-containers.yml as a project choice option and a box/addons/node-exporter-lite/Dockerfile push path, plus a ci-rust-projects.json entry; creates no new workflow and no workflow_call caller; leaves the ziglang==0.15.2 and cargo-zigbuild 0.23.0 pins unchanged; actions stay on major tags, not SHAs.",
+      "expected_output": "Adds node-exporter-lite to the existing _release-rust-scratch-containers.yml as a project choice option and a box/addons/node-exporter-lite/Dockerfile push path, plus a ci-rust-projects.json entry; creates no new workflow and no workflow_call caller; leaves the ziglang==0.15.2 and cargo-zigbuild 0.25.1 pins unchanged; actions stay on major tags, not SHAs.",
       "files": []
     }
   ]

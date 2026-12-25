@@ -83,5 +83,5 @@ Dispatch one command per project: a shell loop over `gh workflow run` may be den
 - `git diff` changes no Dockerfile image label, `Cargo.toml` `version`, or `Chart.yaml` `version`/`appVersion`. Code changes are limited to clippy fixes for the new toolchain.
 - `cargo +<x.y.z> clippy -- -D warnings` passes in every crate whose `rust-version` moved.
 - `trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1` exits 0 in every project about to be re-released. A finding stops the dispatch and is reported, since its fix is a dependency bump outside this task (principle-zero-critical-high).
-- The `cargo-zigbuild` pin in `_release-rust-scratch-containers.yml` stays >= 0.23.0 (rustc 1.98+ aarch64 linker arg).
+- The `cargo-zigbuild` pin in `_release-rust-scratch-containers.yml` stays >= 0.25.1 (rustc 1.101+ aarch64 linker arg).
 - `gh run view <id> --json jobs`: `detect` succeeds and spawns `test (<project>, ...)`, confirming the forced rebuild path was taken.

@@ -29,7 +29,7 @@ Pinned runner labels and the four binary targets are global policy (AGENTS.md).
 - The vulnerability scan runs a version-pinned trivy CLI: `trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1` on the project directory, plus `trivy image` with the same flags for images that carry OS packages. No `--ignore-unfixed`, no `.trivyignore`, and no `continue-on-error` (principle-zero-critical-high)
 - Native arm64 runners build arm64; no QEMU emulation for compilation
 - Containers that compile inside the Dockerfile push one platform per native runner by digest (`push-by-digest=true`), then a merge job runs `docker buildx imagetools create` with the version tag
-- musl scratch-container builds keep the exact pins `ziglang==0.15.2` (newer zig leaks RSS in static musl binaries) and `cargo-zigbuild --version 0.23.0` (the minimum that accepts rustc 1.98+ aarch64 linker args), then copy prebuilt binaries into one two-platform buildx call
+- musl scratch-container builds keep the exact pins `ziglang==0.15.2` (newer zig leaks RSS in static musl binaries) and `cargo-zigbuild --version 0.25.1` (0.25.0 is the minimum that accepts rustc 1.101+ aarch64 linker args), then copy prebuilt binaries into one two-platform buildx call
 - CLI binaries build natively per target runner without zigbuild
 - Images and OCI charts publish to GHCR under the repo owner. CLI archives are committed to `box/cli/<project>/dist/<version>/` on main with `SHA256SUMS`
 - Actions pin to a major tag (`@v6`), matching the repo, not a commit SHA
