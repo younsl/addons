@@ -22,10 +22,6 @@ on:
         type: boolean
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # Detect: read the version from Cargo.toml, skip when dist/<version> already
-  # exists on main. A merge that leaves the version untouched no-ops here.
-  # ---------------------------------------------------------------------------
   detect:
     runs-on: ubuntu-26.04
     permissions:
@@ -76,8 +72,6 @@ jobs:
             exit 1
           fi
 
-          # The [package] version is the only key at the start of a line; every
-          # dependency version lives inside an inline table.
           VERSION=$(grep -m1 -oP '^version\s*=\s*"\K[^"]+' "${CARGO_TOML}" || echo "")
           if [[ -z "${VERSION}" ]]; then
             echo "::error::package version not found in ${CARGO_TOML}"
@@ -88,9 +82,6 @@ jobs:
 
           HAS_RELEASE="true"
           if [[ -d "${PROJECT_BASE_DIR}/dist/${VERSION}" ]]; then
-            # The duplicate check keeps a merge that touched Cargo.toml without
-            # bumping the version from re-cutting a release. A manual run asking
-            # for force is a statement of intent.
             if [[ "${FORCE}" != "true" ]]; then
               echo "✅ ${TAG} already released, skip"
               HAS_RELEASE="false"
@@ -168,8 +159,28 @@ jobs:
         working-directory: ${{ env.PROJECT_BASE_DIR }}
         run: cargo llvm-cov --fail-under-lines 70
 
+  scan:
+    needs: [detect]
+    if: needs.detect.outputs.has_release == 'true'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install trivy
+        uses: taiki-e/install-action@v2.90.3
+        with:
+          tool: trivy@0.76.2
+
+      - name: Scan lockfiles (CRITICAL 0, HIGH 0)
+        env:
+          SCAN_DIR: ${{ needs.detect.outputs.project_base_dir }}
+        run: trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1 "${SCAN_DIR}"
+
   build-binaries:
-    needs: [detect, test]
+    needs: [detect, test, scan]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -184,7 +195,6 @@ jobs:
             target: x86_64-unknown-linux-gnu
             platform: linux
             arch: amd64
-          # Native arm runner: no cross toolchain, and the smoke test runs.
           - os: ubuntu-26.04-arm
             target: aarch64-unknown-linux-gnu
             platform: linux
@@ -275,11 +285,9 @@ jobs:
           name: ${{ env.PROJECT_NAME }}-${{ matrix.platform }}-${{ matrix.arch }}
           path: ${{ env.PROJECT_BASE_DIR }}/${{ env.PROJECT_NAME }}-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz
 
-  # Commits the archives to <project>/dist/<version> on main, served from
-  # raw.githubusercontent.com.
   publish:
     runs-on: ubuntu-26.04
-    needs: [detect, build-binaries, test]
+    needs: [detect, build-binaries, test, scan]
     permissions:
       contents: write
     concurrency:

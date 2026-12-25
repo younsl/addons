@@ -43,5 +43,5 @@ repos:
         name: audit lockfiles
         entry: .github/scripts/audit-lockfiles.sh
         language: script
-        files: '^box/addons/.*(Cargo\.(toml|lock)|\.cargo/audit\.toml|package(-lock)?\.json|pnpm-(lock|workspace)\.yaml|\.npm-audit-ignore)$'
+        files: '^box/(addons|cli)/.*(Cargo\.(toml|lock)|\.cargo/audit\.toml|package(-lock)?\.json|pnpm-(lock|workspace)\.yaml|\.npm-audit-ignore)$'
         require_serial: true

@@ -74,8 +74,8 @@ There is no repository-wide workspace. A component is one standalone crate, or o
 
 - `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test` pass after every change. The pre-commit hook runs them for changed crates. Run `cargo fmt` after the last edit, tests included.
 - Unit tests in a `#[cfg(test)]` module in the same file. Integration tests in `tests/`.
-- Every addon lockfile passes `.github/scripts/audit-lockfiles.sh` (cargo audit, npm audit, pnpm audit). An advisory with a patched release is fixed by updating the dependency, never ignored. One without a patch is ignored in the component's own file (`.cargo/audit.toml`, `.npm-audit-ignore`, `auditConfig` in `pnpm-workspace.yaml`) with a one-line reason, and the entry is removed once a patch ships.
-- The Rust release workflow gates on `trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1 box/addons/<component>`, force re-releases included. Zero CRITICAL and zero HIGH findings across its Cargo, npm, and pnpm lockfiles, or nothing is built. No exception: no `.trivyignore`, no `--ignore-unfixed`. A finding without a patched release means replacing or dropping the dependency, else the release stays blocked.
+- Every addon and CLI lockfile passes `.github/scripts/audit-lockfiles.sh` (cargo audit, npm audit, pnpm audit). An advisory with a patched release is fixed by updating the dependency, never ignored. One without a patch is ignored in the component's own file (`.cargo/audit.toml`, `.npm-audit-ignore`, `auditConfig` in `pnpm-workspace.yaml`) with a one-line reason, and the entry is removed once a patch ships.
+- The Rust release workflows (scratch containers and CLI) gate on `trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1` over the component directory, force re-releases included. Zero CRITICAL and zero HIGH findings across its Cargo, npm, and pnpm lockfiles, or nothing is built. No exception: no `.trivyignore`, no `--ignore-unfixed`. A finding without a patched release means replacing or dropping the dependency, else the release stays blocked.
 - Every Rust application under `box/` holds at least 70% line coverage, measured with `cargo llvm-cov`. The release workflows gate on it, so check before any release, force re-releases included.
 
 ### CodeQL
@@ -88,6 +88,7 @@ CodeQL scans test code too and reports it as a real alert.
 ### Build
 
 - Container images are `scratch` with statically linked binaries built via cargo-zigbuild. The working cross-compilation setup (toolchain, linker, pinned zig version) lives in `.github/workflows/_release-rust-scratch-containers.yml`.
+- zig stays pinned at 0.15.2. From 0.16.0 its bundled musl uses zig's own `malloc`, which never returns freed small blocks to the OS, so long-running services grow until OOMKill. Bump it only after a rebuilt addon holds a flat RSS for 24 hours.
 - The root `.gitignore` ignores every path named `config` (AWS credentials). Only `**/src/config` and `**/internal/config` are whitelisted. A `config/` directory anywhere else needs its own exception, or its files silently stay untracked and CI fails on a missing module.
 
 ## Helm Charts

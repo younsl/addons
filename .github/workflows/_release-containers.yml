@@ -32,7 +32,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # ci-changed-files.sh diffs the whole push
           fetch-depth: 0
 
       - name: Generate release matrices

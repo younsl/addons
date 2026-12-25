@@ -1,9 +1,6 @@
 name: CodeQL
 run-name: 🔍 CodeQL analysis
 
-# Advanced setup in place of GitHub's default setup, which runs on
-# ubuntu-latest and cannot pin the runner. Same languages, same default query
-# suite, same triggers: every push to main and a weekly scan.
 on:
   push:
     branches: [main]
@@ -35,7 +32,6 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-          # Test fixtures hard-code credentials and name test users on purpose.
           config: |
             paths-ignore:
               - "**/tests/**"

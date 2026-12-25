@@ -55,10 +55,10 @@ The script `cd`s into each crate instead of passing `--manifest-path`, because r
 
 ## audit-lockfiles.sh
 
-Fails when an addon dependency lockfile holds a known vulnerability. It runs `cargo audit` on every `Cargo.lock`, `npm audit` on every `package-lock.json`, and `pnpm audit` on every `pnpm-lock.yaml` under `box/addons`. Given file arguments, it audits only the lockfiles that own those files.
+Fails when an addon or CLI dependency lockfile holds a known vulnerability. It runs `cargo audit` on every `Cargo.lock`, `npm audit` on every `package-lock.json`, and `pnpm audit` on every `pnpm-lock.yaml` under `box/addons` and `box/cli`. Given file arguments, it audits only the lockfiles that own those files.
 
 ```bash
-./.github/scripts/audit-lockfiles.sh                                  # every addon
+./.github/scripts/audit-lockfiles.sh                                  # every addon and CLI
 ./.github/scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml   # one component
 ```
 

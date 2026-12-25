@@ -41,10 +41,6 @@ on:
         type: boolean
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # Detect: extract version from Dockerfile label, check GHCR for duplicates,
-  # emit dynamic matrices for downstream jobs.
-  # ---------------------------------------------------------------------------
   detect:
     runs-on: ubuntu-26.04
     permissions:
@@ -59,7 +55,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # ci-changed-files.sh diffs the whole push
           fetch-depth: 0
 
       - name: Generate release matrices
@@ -72,9 +67,6 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: .github/scripts/ci-detect-rust-releases.sh
 
-  # ---------------------------------------------------------------------------
-  # Test: fmt, clippy, tests, coverage (70% minimum, shared across projects)
-  # ---------------------------------------------------------------------------
   test:
     needs: detect
     if: needs.detect.outputs.has_releases == 'true'
@@ -100,7 +92,6 @@ jobs:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
 
-      # A crate inside a Cargo workspace builds into the target of the workspace root
       - name: Resolve the cargo target directory
         id: target
         working-directory: ${{ env.PROJECT_BASE_DIR }}
@@ -112,7 +103,6 @@ jobs:
           path: ${{ steps.target.outputs.dir }}
           key: ${{ runner.os }}-cargo-build-test-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
 
-      # No frontend is built here, so a generated embed directory must exist
       - name: Create the embed directory
         if: matrix.embed_dir != '-'
         working-directory: ${{ env.PROJECT_BASE_DIR }}
@@ -175,9 +165,6 @@ jobs:
         working-directory: ${{ env.PROJECT_TEST_DIR }}
         run: cargo llvm-cov --fail-under-lines 70
 
-  # ---------------------------------------------------------------------------
-  # Scan: no CRITICAL or HIGH vulnerability in any lockfile of the component
-  # ---------------------------------------------------------------------------
   scan:
     name: scan (${{ matrix.component }})
     needs: detect
@@ -202,9 +189,6 @@ jobs:
           SCAN_DIR: ${{ matrix.scan_dir }}
         run: trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1 "${SCAN_DIR}"
 
-  # ---------------------------------------------------------------------------
-  # Build binaries: cargo-zigbuild for musl targets (per project × arch)
-  # ---------------------------------------------------------------------------
   build-binaries:
     needs: [detect, test, scan]
     if: needs.detect.outputs.has_releases == 'true'
@@ -228,16 +212,9 @@ jobs:
         with:
           toolchain: 1.101.0
           targets: ${{ matrix.target }}
-          # build-std for the eBPF target needs the core sources
           components: rust-src
 
       - name: Install cargo-zigbuild
-        # Pinned: binaries built with zig 0.16.0 (LLVM 21) leak memory at runtime
-        # in statically linked musl builds, growing RSS until OOMKill. The same
-        # source built with zig 0.15.2 (LLVM 20) holds a flat RSS. Bump only after
-        # verifying RSS stays flat on a rebuilt exporter over 24h.
-        # cargo-zigbuild needs >= 0.25.0 to filter the -mfix-cortex-a53-843419
-        # linker arg that rustc 1.101 passes for aarch64-linux targets.
         run: pip install ziglang==0.15.2 && cargo install cargo-zigbuild --version 0.25.1 --locked
 
       - name: Cache cargo registry
@@ -286,13 +263,11 @@ jobs:
               ;;
           esac
 
-      # The crate's build.rs embeds this object, an absent one only disables eBPF
       - name: Build eBPF object
         if: matrix.ebpf_dir != '-'
         working-directory: ${{ env.PROJECT_BASE_DIR }}/${{ matrix.ebpf_dir }}
         env:
           BPF_LINKER_VERSION: "0.13.0"
-          # Digest of the v0.13.0 release asset, so a replaced asset fails the build
           BPF_LINKER_SHA256: "0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410"
           TARGET: ${{ matrix.target }}
         run: |
@@ -327,7 +302,6 @@ jobs:
           cargo zigbuild --release --target ${{ matrix.target }} --bin "${BINARY_NAME}"
 
           ARTIFACT_NAME="${BINARY_NAME}-linux-${{ matrix.arch }}"
-          # A crate inside a Cargo workspace builds into the target of the workspace root
           TARGET_DIR=$(cargo metadata --format-version 1 --no-deps | jq -r '.target_directory')
           SOURCE_BINARY="${TARGET_DIR}/${{ matrix.target }}/release/${BINARY_NAME}"
 
@@ -350,9 +324,6 @@ jobs:
           name: ${{ matrix.binary }}-linux-${{ matrix.arch }}
           path: ${{ env.PROJECT_BASE_DIR }}/${{ env.BINARY_NAME }}-linux-${{ matrix.arch }}
 
-  # ---------------------------------------------------------------------------
-  # Build & push Docker image (scratch, multiarch)
-  # ---------------------------------------------------------------------------
   build-docker:
     needs: [detect, test, scan, build-binaries]
     if: needs.detect.outputs.has_releases == 'true'

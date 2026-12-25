@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Fail when a dependency lockfile holds a known vulnerability.
-# With no arguments every lockfile under box/addons is audited. With file
+# With no arguments every lockfile under box/addons and box/cli is audited. With file
 # arguments (pre-commit) only the lockfiles that own those files are.
 #
 #   ./.github/scripts/audit-lockfiles.sh
@@ -22,7 +22,7 @@ has_lockfile() {
 }
 
 if [[ $# -eq 0 ]]; then
-  dirs=$(find box/addons \( -name node_modules -o -name target \) -prune -o \
+  dirs=$(find box/addons box/cli \( -name node_modules -o -name target \) -prune -o \
     \( -name Cargo.lock -o -name package-lock.json -o -name pnpm-lock.yaml \) -print |
     xargs -n1 dirname | sort -u)
 else
