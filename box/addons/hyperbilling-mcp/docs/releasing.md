@@ -32,4 +32,4 @@ To rebuild a published image, run the image workflow by hand with `project` set 
 
 ## Toolchain pins
 
-The build pins Rust 1.100.1, zig 0.15.2, and cargo-zigbuild 0.23.0. The release builds the documentation page with Node 24, and local builds read `web/.node-version`. Statically linked musl binaries built with zig 0.16.0 grew their memory without bound at runtime, so bump zig only after watching the memory of a rebuilt image stay flat.
+The build pins Rust 1.101.0, zig 0.15.2, and cargo-zigbuild 0.23.0. The release builds the documentation page with Node 24, and local builds read `web/.node-version`. Statically linked musl binaries built with zig 0.16.0 grew their memory without bound at runtime, so bump zig only after watching the memory of a rebuilt image stay flat.

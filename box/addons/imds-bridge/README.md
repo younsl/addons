@@ -1,7 +1,7 @@
 # imds-bridge
 
 [![Container](https://img.shields.io/badge/ghcr.io-imds--bridge-black?style=flat-square&logo=docker&logoColor=white)](https://github.com/younsl/addons/pkgs/container/imds-bridge)
-[![Rust](https://img.shields.io/badge/rust-1.100.1-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=black)](https://github.com/younsl/addons/blob/main/LICENSE)
 
 A [sidecar container](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/) that serves [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) credentials through an [EC2 instance metadata](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-metadata.html) endpoint on loopback. It removes static access keys from applications whose AWS credential chain is hardcoded to static keys, environment variables, the shared credentials file, and the instance role.

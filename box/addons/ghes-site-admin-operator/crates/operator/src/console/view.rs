@@ -283,7 +283,7 @@ fn team_slug(t: &Team) -> String {
     t.status
         .as_ref()
         .and_then(|s| s.slug.clone())
-        .unwrap_or_else(|| slugify(t.spec.name.as_deref().unwrap_or(&t.name_any())))
+        .unwrap_or_else(|| slugify(&t.spec.name.clone().unwrap_or_else(|| t.name_any())))
 }
 
 /// The place of every team in its organization's hierarchy, by resource name.

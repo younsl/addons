@@ -2,12 +2,12 @@
 
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-kagent--gateway-black?style=flat-square&logo=docker&logoColor=white)](https://github.com/younsl/addons/pkgs/container/kagent-gateway)
 [![Helm Chart](https://img.shields.io/badge/ghcr.io-charts%2Fkagent--gateway-black?style=flat-square&logo=helm&logoColor=white)](https://github.com/younsl/addons/pkgs/container/charts%2Fkagent-gateway)
-[![Rust](https://img.shields.io/badge/rust-1.100.1-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GitHub license](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=black)](https://github.com/younsl/addons/blob/main/LICENSE)
 
 <a href="docs/assets/character/README.md"><img src="docs/assets/character/kagent-gateway-mascot.png" alt="kagent-gateway mascot" width="160"></a>
 
-Receives Alertmanager webhooks, asks a [kagent](https://kagent.dev) agent to investigate each alert over A2A, and replies with the analysis in the alert's Slack thread. Mentioning the bot inside a thread runs the agent again and answers there. Built with Rust 1.100.1 as a static musl binary on a scratch image.
+Receives Alertmanager webhooks, asks a [kagent](https://kagent.dev) agent to investigate each alert over A2A, and replies with the analysis in the alert's Slack thread. Mentioning the bot inside a thread runs the agent again and answers there. Built with Rust 1.101.0 as a static musl binary on a scratch image.
 
 ## Features
 

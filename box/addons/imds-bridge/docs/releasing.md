@@ -29,4 +29,4 @@ To rebuild a published version, run the workflow by hand with `project` set to `
 
 ## Toolchain pins
 
-The build pins Rust 1.100.1, zig 0.15.2, and cargo-zigbuild 0.23.0. Statically linked musl binaries built with zig 0.16.0 grew their memory without bound at runtime, so bump zig only after watching the memory of a rebuilt image stay flat.
+The build pins Rust 1.101.0, zig 0.15.2, and cargo-zigbuild 0.23.0. Statically linked musl binaries built with zig 0.16.0 grew their memory without bound at runtime, so bump zig only after watching the memory of a rebuilt image stay flat.

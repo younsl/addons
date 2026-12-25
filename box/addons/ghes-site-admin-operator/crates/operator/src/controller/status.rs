@@ -37,7 +37,7 @@ fn ready(
     let last_transition_time = prev
         .iter()
         .find(|c| c.type_ == READY && c.status == status)
-        .map_or_else(|| Time(now), |c| c.last_transition_time.clone());
+        .map_or(Time(now), |c| c.last_transition_time.clone());
     Condition {
         type_: READY.to_string(),
         status: status.to_string(),
