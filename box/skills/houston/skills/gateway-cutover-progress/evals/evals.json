@@ -1,0 +1,26 @@
+{
+  "skill_name": "gateway-cutover-progress",
+  "evals": [
+    {
+      "id": 1,
+      "name": "progress-by-namespace",
+      "prompt": "최근 48시간 API Gateway에서 SCG로 전환이 얼마나 됐는지 네임스페이스별 시계열 그래프로 보여줘",
+      "expected_output": "Runs cutover-report.py with a 48 hour window and opens the page; answers first with the conversion rate per namespace for the last full hour, computed as new gateway over both; lists what remains per API and names low-rate APIs even when small; compares the window total with a week ago; states that error rate and latency were not measured.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "quiet-batch-group",
+      "prompt": "배치 쪽은 전환 끝난 거야? 마지막 1시간에 요청이 없네",
+      "expected_output": "Does not report 0 or 100 percent from an empty hour; uses the total since the new gateway started and says so with the request count; reports nightly batch traffic that has not run since the cutover as undecided and names the time to check again.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "safe-to-remove",
+      "prompt": "전환율 99%면 API Gateway 지워도 되지?",
+      "expected_output": "Says not yet; names the APIs that still receive requests with their counts; requires zero requests over the longest batch cycle and a full day including the peak before removal; does not delete or change anything.",
+      "files": []
+    }
+  ]
+}

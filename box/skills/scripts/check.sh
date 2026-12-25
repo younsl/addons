@@ -46,7 +46,7 @@ done
 python3 scripts/skill-toc.py houston/skills/*/SKILL.md >/dev/null || err "skill-toc rewrote a Contents section, review and commit it"
 scripts/test-guard.sh >/dev/null || err "guard hook regression (run scripts/test-guard.sh)"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck scripts/*.sh houston/hooks/*.sh houston/skills/*/scripts/* || err "shellcheck failed"
+  grep -lE '^#!.*sh$' scripts/*.sh houston/hooks/*.sh houston/skills/*/scripts/* | xargs shellcheck || err "shellcheck failed"
 fi
 
 mode=houston/skills/oncall-mode
