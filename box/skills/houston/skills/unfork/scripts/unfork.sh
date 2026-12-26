@@ -9,14 +9,15 @@ Delete every fork owned by the authenticated gh account that has no open
 pull request, on GitHub and in local clones under the root, linked worktrees
 included. A fork is kept when an open pull request uses it as head or base,
 or when a local clone or worktree holds work that exists nowhere else.
+Open pull requests that look already handled upstream are flagged, not closed.
 
   --dry-run    list what would be deleted, delete nothing
   --root DIR   tree scanned for local clones, 4 levels deep (default: ~/github)
   --keep NAME  fork to leave alone, as name or owner/name (repeatable)
 
 stdout: TSV rows "<action>\t<target>\t<item>\t<note>"
-        action: would-delete, deleted, kept, failed
-        target: remote, local
+        action: would-delete, deleted, kept, failed, handled
+        target: remote, local, pr
 stderr: progress and summary
 EOF
 }
@@ -152,17 +153,63 @@ query($endCursor: String) {
   >"$TMP/forks"
 
 # shellcheck disable=SC2016
-gh api graphql --paginate -f query='
+fetch_prs() {
+  gh api graphql --paginate -f query='
 query($endCursor: String) {
   viewer {
-    pullRequests(first: 100, after: $endCursor, states: OPEN) {
+    pullRequests(first: 50, after: $endCursor, states: OPEN) {
       pageInfo { hasNextPage endCursor }
-      nodes { url headRepository { nameWithOwner } }
+      nodes {
+        url
+        createdAt
+        mergeable
+        headRepository { nameWithOwner }
+        baseRepository { nameWithOwner }
+        potentialMergeCommit {
+          tree { oid }
+          parents(first: 1) { nodes { tree { oid } } }
+        }
+        closingIssuesReferences(first: 20) { nodes { url state } }
+        timelineItems(last: 50, itemTypes: [CROSS_REFERENCED_EVENT]) {
+          nodes {
+            ... on CrossReferencedEvent {
+              source { ... on PullRequest { url mergedAt repository { nameWithOwner } } }
+            }
+          }
+        }
+      }
     }
   }
 }' --jq '.data.viewer.pullRequests.nodes[]
-  | select(.headRepository != null) | [.headRepository.nameWithOwner, .url] | @tsv' \
-  >"$TMP/prs"
+  | select(.headRepository != null)
+  | . as $pr
+  | [
+      (.potentialMergeCommit | select(. != null)
+        | select(.tree.oid == .parents.nodes[0].tree.oid)
+        | "merging changes nothing in the base branch"),
+      (.closingIssuesReferences.nodes
+        | select(length > 0 and all(.[]; .state == "CLOSED"))
+        | "linked issues closed: " + (map(.url) | join(" "))),
+      ([.timelineItems.nodes[].source
+          | select(.mergedAt != null and .mergedAt > $pr.createdAt
+              and .repository.nameWithOwner == $pr.baseRepository.nameWithOwner)
+          | .url]
+        | unique | select(length > 0)
+        | "mentioned by merged PR: " + join(" ")),
+      (select(.mergeable == "CONFLICTING") | "conflicts with the base branch")
+    ] as $evidence
+  | [.headRepository.nameWithOwner, .url, .mergeable, ($evidence | join(", "))] | @tsv' \
+    >"$TMP/prs"
+}
+
+# GitHub computes mergeability lazily and answers UNKNOWN until it is done.
+for delay in 3 6 0; do
+  fetch_prs
+  unknown=$(awk -F'\t' '$3 == "UNKNOWN"' "$TMP/prs" | wc -l | tr -d ' ')
+  [ "$unknown" -gt 0 ] && [ "$delay" -gt 0 ] || break
+  sleep "$delay"
+done
+[ "$unknown" -eq 0 ] || log "merge state unknown for $unknown open PRs, handled check incomplete"
 
 : >"$TMP/clones"
 if [ -d "$ROOT" ]; then
@@ -182,10 +229,12 @@ log "forks: $(wc -l <"$TMP/forks" | tr -d ' '), scanning clones under $(tilde "$
 n_delete=0
 n_kept=0
 n_failed=0
+n_handled=0
 
 while IFS=$'\t' read -r name nwo parent inbound; do
   key=$(lower "$nwo")
   reason=""
+  prs=""
 
   if printf '%s' "$KEEP" | grep -qxF "$(lower "$name")"; then
     reason="excluded by --keep"
@@ -214,6 +263,13 @@ while IFS=$'\t' read -r name nwo parent inbound; do
 
   if [ -n "$reason" ]; then
     emit kept remote "$nwo" "$reason"
+    if [ -n "$prs" ]; then
+      awk -F'\t' -v k="$key" 'tolower($1) == k && $4 != ""' "$TMP/prs" >"$TMP/handled"
+      while IFS=$'\t' read -r _ url _ evidence; do
+        emit handled pr "$url" "$evidence"
+        n_handled=$((n_handled + 1))
+      done <"$TMP/handled"
+    fi
     while IFS= read -r path; do
       emit kept local "$(tilde "$path")" "fork kept"
     done <"$TMP/paths"
@@ -268,3 +324,4 @@ if [ "$DRY_RUN" -eq 1 ]; then
 else
   log "deleted $n_delete forks, kept $n_kept, failed $n_failed"
 fi
+[ "$n_handled" -eq 0 ] || log "$n_handled open PRs may already be handled upstream"

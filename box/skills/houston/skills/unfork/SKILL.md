@@ -1,7 +1,7 @@
 ---
 name: unfork
-description: Delete the authenticated GitHub user's forked repositories that have no open pull request, on GitHub and in their local clones, while keeping every fork an open pull request still depends on and every clone holding work that exists nowhere else.
-when_to_use: Cleaning up personal GitHub forks, e.g. "PR 없는 포크 삭제", "포크 레포 정리", "안 쓰는 fork 지워줘", "머지된 PR 포크 정리", "clean up my forks", "delete stale forks". Not for deleting a non-fork repository, organization-owned forks, or branches inside a repository (use git-ship), and not for freeing disk space (use disk-cleanup).
+description: Delete the authenticated GitHub user's forked repositories that have no open pull request, on GitHub and in their local clones, while keeping every fork an open pull request still depends on and every clone holding work that exists nowhere else, and flag open pull requests already handled upstream.
+when_to_use: Cleaning up personal GitHub forks, e.g. "PR 없는 포크 삭제", "포크 레포 정리", "안 쓰는 fork 지워줘", "머지된 PR 포크 정리", "이미 처리된 PR 식별", "clean up my forks", "delete stale forks". Not for deleting a non-fork repository, organization-owned forks, or branches inside a repository (use git-ship), and not for freeing disk space (use disk-cleanup).
 argument-hint: "[--keep name ...]"
 license: Apache-2.0
 compatibility: gh authenticated with the delete_repo scope, git, bash 3.2+
@@ -40,6 +40,21 @@ A fork matching any row is kept on GitHub and locally.
 
 Branches pushed to the fork without a pull request do not keep it. When the user mentions work in progress on a fork, pass it with `--keep` instead of asking.
 
+## Already Handled Pull Requests
+
+An open pull request can outlive its purpose when upstream lands the same change another way. The script prints a `handled` row next to the kept fork for each lead below.
+
+| Evidence in the row | Strength |
+|---------------------|----------|
+| `merging changes nothing in the base branch` | Conclusive: the base branch already has the whole change |
+| `linked issues closed` | Lead: confirm the issue was fixed and not closed as stale or not planned |
+| `mentioned by merged PR` | Lead: confirm the merged change replaces this one and is not a prerequisite or a passing reference |
+| `conflicts with the base branch` | Lead: often plain drift, so compare the diff with the current base |
+
+- A lead is confirmed by comparing the pull request diff with the current base branch and the evidence links, then classified as handled, partly handled, or still needed
+- A handled pull request still keeps its fork. Closing it is a public action on someone else's repository, so it is proposed with the evidence and done only when the user agrees. After that a rerun deletes the fork
+- No `handled` row means no evidence was found, not proof that the change is still needed. An equivalent fix merged without a link, issue, or conflict is not detected
+
 ## Reference
 
 | Item | Behavior |
@@ -57,6 +72,7 @@ Branches pushed to the fork without a pull request do not keep it. When the user
 - Account the run acted as
 - Table of deleted forks with their upstream and the local clone and worktree paths removed, if any
 - Kept forks with the reason, pull request links included
+- Pull requests confirmed as handled or partly handled, with the evidence link and what remains. Leads that turned out still needed get one line
 - `failed` rows with the error line, and the fact that nothing else was retried
 
 ## Validation

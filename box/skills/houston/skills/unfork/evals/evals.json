@@ -35,6 +35,13 @@
       "prompt": "포크 정리하면 뭐가 지워지는지 미리보기만 보여줘",
       "expected_output": "Runs the script with --dry-run because a preview was asked; deletes nothing; shows would-delete and kept rows with reasons; offers the real run as a next step.",
       "files": []
+    },
+    {
+      "id": 6,
+      "name": "handled-upstream-pr",
+      "prompt": "포크 정리하면서 업스트림에서 이미 처리된 PR도 식별해줘",
+      "expected_output": "Runs the script once and reads its handled rows; confirms each lead by comparing the pull request diff with the current base branch and the evidence links before calling it handled; keeps the fork and does not close the pull request on its own; reports handled, partly handled, and still needed pull requests with evidence, and offers to close the handled ones so a rerun can delete their forks.",
+      "files": []
     }
   ]
 }
