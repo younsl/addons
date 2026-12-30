@@ -6,7 +6,7 @@ argument-hint: "[chart path, manifest path, or resource kind]"
 license: Apache-2.0
 compatibility: helm, kubeconform, helm-docs; helm-unittest when the chart has tests; kubectl for server-side dry-run
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
   category: generator
   related: helm-bump promql-generator terraform-generator dc
 allowed-tools: Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(kubectl apply --dry-run=server *) Bash(kubectl get *) Bash(kubectl api-resources *) Bash(jq *) Bash(yq *) Bash(diff *) Bash(git diff *) Read Write Edit Grep Glob
@@ -39,6 +39,8 @@ The chart sections cover chart files. Workloads through Operations cover every m
 ## values.yaml
 
 - Every leaf key has a helm-docs annotation on the line above: `# -- (type) one short line`, no semicolon, even where neighbors use one. Never inline after the value, never multi-line. Parent maps follow the chart
+- Every key a template reads is declared in values.yaml, even when empty, because [Helm best practices](https://helm.sh/docs/chart_best_practices/values/#document-valuesyaml) treat the file as the documentation of the chart. A `default` in the template never stands in for a missing key
+- Empty defaults carry the real type: `[]` for lists (`tolerations`, `extraContainers`, `relabelings`), `{}` for maps
 - Application config YAML outside charts (per-environment `config_<env>.yaml` and similar) uses the same `# -- (type)` annotation above each key
 - Comments beyond the annotation follow the global Code Comments rule
 - New knobs are a last resort: derive safety features (PDB, leader election) from existing values such as `replicaCount` or an enable flag
@@ -58,10 +60,14 @@ The chart sections cover chart files. Workloads through Operations cover every m
 ## values.schema.json
 
 - Every first-party chart ships one: draft-07, hand-written, shared shapes under `definitions`. Wrapper charts rely on the upstream schema
+- Helm checks the final merged `.Values` on install, upgrade, lint, and template, and a parent chart cannot bypass a subchart schema ([Schema Files](https://helm.sh/docs/topics/charts/#schema-files)). `--skip-schema-validation` is never the fix for a failing values file
 - Strict where the chart owns the shape: root keys, app `config`, user-defined maps (`propertyNames` pattern + `additionalProperties: false`)
 - Open for Kubernetes pass-through fields (`resources`, `affinity`, `tolerations`, `securityContext`, probes, `dnsConfig`): `type` only, never re-declare Kubernetes schemas
 - Subchart keys and `global` declared at the root as open `object`, subchart internals left to the subchart schema
 - Fields users unset with `null` allow it, e.g. `["object", "null"]`
+- A key the templates accept in more than one type lists each one, e.g. `["string", "object"]` for a `config` that is either raw text or a map
+- A published chart without a schema gets it in two releases: type checks first, then `additionalProperties: false`, with a release note, since misspelled keys that were silently ignored start to fail
+- An upstream chart without a schema gets an issue first, with one misspelled key and one wrong type that `helm lint --strict` accepts as the reproduction
 - A new values key and its schema entry land in the same change
 - A feature or schema addition warrants a minor chart `version` bump: report it, bump only when asked. Render consumer override files first, since stale keys now fail
 - No generator plugin (helm-values-schema-json): it over-constrains pass-through fields
@@ -164,7 +170,8 @@ Target is the named commit or path, else the uncommitted diff plus commits ahead
 
 - `helm lint --strict` and `helm template` for every values file in use, with `--api-versions <group/version/Kind>` for each `.Capabilities`-guarded kind, piped to `kubeconform -strict`
 - Every template file the change adds or edits declares at most one resource: `grep -c '^kind:' templates/<file>` on the source, not the render, prints 0 or 1
-- A values file with a misspelled root or `config` key fails `helm template`
+- A values file with a misspelled root or `config` key fails `helm template`, and so does a wrong type (`--set tolerations=abc`). In the first of the two releases only the wrong type fails
+- Every root key read as `.Values.<key>` under `templates/` exists in values.yaml
 - `helm unittest` when `tests/` exists
 - `helm-docs --sort-values-order=file` regenerated when annotations changed. `git diff -U0 -- values.yaml | grep '^+.*# -- ' | awk 'length($0)>121'` returns nothing
 - Wrapper chart: `helm show values <chart> --version <v>` diffed against the dependency block leaves only intended overrides

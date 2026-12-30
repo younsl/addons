@@ -63,6 +63,13 @@
       "prompt": "차트에 ServiceAccount, ClusterRole, ClusterRoleBinding 추가하고, values의 queues 목록마다 ConfigMap도 하나씩 만들어줘",
       "expected_output": "Creates serviceaccount.yaml, clusterrole.yaml, clusterrolebinding.yaml, and configmap.yaml, each declaring one resource, with no combined rbac.yaml and no second resource declared after ---. configmap.yaml declares one ConfigMap inside a range over queues, with a --- separator inside the loop, and is not reported as a violation. Shared conditions are repeated in each file. New values keys carry helm-docs annotations and schema entries.",
       "files": []
+    },
+    {
+      "id": 10,
+      "name": "schema-for-published-chart",
+      "prompt": "이미 배포 중인 차트에 values.schema.json 추가해줘. replicaCount는 템플릿에서만 쓰고 values.yaml에는 없고, extraContainers 기본값은 {}야",
+      "expected_output": "Hand-writes a draft-07 schema with type checks only in this release and leaves additionalProperties: false to a later release with a release note. Declares replicaCount in values.yaml with a helm-docs annotation and changes the extraContainers default to []. Pass-through fields are checked by type only, and global stays open at the root. Shows that a wrong type such as --set tolerations=abc now fails helm template, renders consumer override files, and reports the minor version bump without applying it.",
+      "files": []
     }
   ]
 }
