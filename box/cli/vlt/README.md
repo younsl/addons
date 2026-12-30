@@ -51,4 +51,4 @@ This project is licensed under the Apache License 2.0. See the [LICENSE](../../.
 
 ## AI Disclosure
 
-The entire codebase of this project was developed with the assistance of [Claude Opus 5.5](https://www.anthropic.com/claude/opus) (High effort).
+The entire codebase of this project was developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus) (High effort).

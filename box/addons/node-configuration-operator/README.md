@@ -87,4 +87,4 @@ The logo includes the Kubernetes icon from [CNCF artwork](https://github.com/cnc
 
 ## AI Disclosure
 
-The entire codebase of this project was developed with the assistance of [Claude Fable 5.2](https://www.anthropic.com/claude/fable).
+The entire codebase of this project was developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus).

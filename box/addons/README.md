@@ -12,4 +12,4 @@ Apache License 2.0. See [LICENSE](../../LICENSE).
 
 ## AI Disclosure
 
-Developed with [Claude Opus 5.5](https://www.anthropic.com/claude/opus).
+Developed with [Claude Opus 5.6](https://www.anthropic.com/claude/opus).
