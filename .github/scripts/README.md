@@ -58,8 +58,8 @@ The script `cd`s into each crate instead of passing `--manifest-path`, because r
 Fails when an addon or CLI dependency lockfile holds a known vulnerability. It runs `cargo audit` on every `Cargo.lock`, `npm audit` on every `package-lock.json`, and `pnpm audit` on every `pnpm-lock.yaml` under `box/addons` and `box/cli`. Given file arguments, it audits only the lockfiles that own those files.
 
 ```bash
-./.github/scripts/audit-lockfiles.sh                                                # every addon and CLI
-./.github/scripts/audit-lockfiles.sh box/addons/containers/imds-bridge/Cargo.toml   # one component
+./.github/scripts/audit-lockfiles.sh                                  # every addon and CLI
+./.github/scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml   # one component
 ```
 
 For Rust, a vulnerability always fails, and so does an unsound advisory that a patched release fixes. Unmaintained and yanked notices do not fail, because no update resolves them.

@@ -5,7 +5,7 @@
 # arguments (pre-commit) only the lockfiles that own those files are.
 #
 #   ./.github/scripts/audit-lockfiles.sh
-#   ./.github/scripts/audit-lockfiles.sh box/addons/containers/imds-bridge/Cargo.toml
+#   ./.github/scripts/audit-lockfiles.sh box/addons/imds-bridge/Cargo.toml
 
 set -euo pipefail
 

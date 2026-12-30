@@ -5,11 +5,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'box/addons/containers/jenkins-inbound-agent/*/Dockerfile'
+      - 'box/addons/jenkins-inbound-agent/*/Dockerfile'
   workflow_dispatch:
     inputs:
       directory:
-        description: "Version directory to release (box/addons/containers/jenkins-inbound-agent/<directory>)"
+        description: "Version directory to release (box/addons/jenkins-inbound-agent/<directory>)"
         required: true
         type: string
       force:
