@@ -7,7 +7,7 @@ compatibility: macOS with APFS; optional go, cargo, rustup, uv, npm, pnpm, brew,
 metadata:
   version: "2.0.0"
   category: action
-  related: done-check
+  related: dc
 allowed-tools: Bash(*/disk-cleanup/scripts/disk-cleanup.sh *) Bash(df *) Bash(pgrep *) Bash(rustup toolchain list) Bash(podman ps *) Read Grep
 user-invocable: true
 disable-model-invocation: false

@@ -8,7 +8,7 @@ compatibility: helm, kubeconform, helm-docs; helm-unittest when the chart has te
 metadata:
   version: "3.0.0"
   category: generator
-  related: helm-bump promql-generator terraform-generator done-check
+  related: helm-bump promql-generator terraform-generator dc
 allowed-tools: Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(kubectl apply --dry-run=server *) Bash(kubectl get *) Bash(kubectl api-resources *) Bash(jq *) Bash(yq *) Bash(diff *) Bash(git diff *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -107,7 +107,7 @@ The chart sections cover chart files. Workloads through Operations cover every m
 - HTTP routing uses Gateway API `HTTPRoute` (`GRPCRoute` for gRPC) attached to the shared Gateway, never `Ingress`. Existing `Ingress` objects are migrated to `HTTPRoute`, not extended
 - Services set `trafficDistribution: PreferSameZone`, never the deprecated `PreferClose` alias. Backends spread across every zone with `topologySpreadConstraints` on `topology.kubernetes.io/zone`, and replicas (HPA `minReplicas` included) stay at or above the zone count, otherwise one zone falls back to cross-zone
 - Skip `PreferSameZone` when clients concentrate in one zone (no capacity spillover, that zone overloads) or when `internalTrafficPolicy: Local` already applies
-- A gateway that terminates TLS offers `X25519MLKEM768`, proven by the done-check handshake on the running gateway, because the default group list depends on the proxy version. A hand-written `ecdhCurves` list without the hybrid turns it off
+- A gateway that terminates TLS offers `X25519MLKEM768`, proven by the dc handshake on the running gateway, because the default group list depends on the proxy version. A hand-written `ecdhCurves` list without the hybrid turns it off
 - Istio `COMPLIANCE_POLICY: pqc` (1.27+, experimental) enforces the hybrid and TLS 1.3, so callers without ML-KEM are refused. Only for meshes where every peer supports it, never on a gateway with partner traffic. Ambient needs it on both istiod and ztunnel
 - gRPC Services with long-lived clients are balanced per request by an L7 proxy: Istio ambient waypoint (`istio.io/use-waypoint` label on the Service) and a DestinationRule with `loadBalancer.simple: LEAST_REQUEST` plus `outlierDetection`. ztunnel alone is L4 and pins every call on a connection to one pod
 - Judge gRPC balancing by server-side p99 per pod, not by even request counts. No proxy is needed when clients use gRPC `round_robin` against a headless Service

@@ -1,14 +1,14 @@
 ---
 name: go-generator
 description: Write Go services, CLIs, and controllers with the user's formatting loop, logging, metrics, config, and API documentation conventions.
-when_to_use: Creating or changing Go code in a service, CLI, controller, or upstream Go project, e.g. "Go로 작성", "API 엔드포인트 추가", "메트릭 추가", "로그 메시지 정리", "gofmt, go fix 적용". Not for Rust (use rust-generator), Dockerfiles (use dockerfile-generator), MCP server design (use mcp-server), web frontends (use web-ui), or the verification gate alone (use done-check).
+when_to_use: Creating or changing Go code in a service, CLI, controller, or upstream Go project, e.g. "Go로 작성", "API 엔드포인트 추가", "메트릭 추가", "로그 메시지 정리", "gofmt, go fix 적용". Not for Rust (use rust-generator), Dockerfiles (use dockerfile-generator), MCP server design (use mcp-server), web frontends (use web-ui), or the verification gate alone (use dc).
 argument-hint: "[package or feature]"
 license: Apache-2.0
 compatibility: go toolchain matching go.mod, gofmt, go vet, plus docker or podman for Linux-only tests on macOS
 metadata:
   version: "1.1.0"
   category: generator
-  related: done-check dockerfile-generator mcp-server web-ui helm-chart
+  related: dc dockerfile-generator mcp-server web-ui helm-chart
 allowed-tools: Bash(go *) Bash(gofmt *) Bash(make *) Bash(docker run *) Bash(podman run *) Bash(curl *) Bash(lsof *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -82,4 +82,4 @@ Standard Go practice (wrapped errors, context first, table tests, no package-lev
 - `go list -m -f '{{.GoVersion}}'` prints 1.27.0 or later, and `grep -rnE 'CurvePreferences|MaxVersion|tls(secp)?mlkem=0' --include='*.go' --include=go.mod .` adds no new hits
 - Code that opens or accepts TLS has a test asserting `ConnectionState().CurveID == tls.X25519MLKEM768`
 - New `Help` strings are English and new label names are outside the reserved list
-- done-check vulnerability scan reports zero CRITICAL and zero HIGH
+- dc vulnerability scan reports zero CRITICAL and zero HIGH

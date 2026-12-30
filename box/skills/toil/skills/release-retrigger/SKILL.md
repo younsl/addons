@@ -8,7 +8,7 @@ compatibility: gh CLI authenticated with push and package access, crane for regi
 metadata:
   version: "3.0.0"
   category: action
-  related: release-promote helm-bump git-ship done-check
+  related: release-promote helm-bump git-ship dc
 allowed-tools: Bash(git *) Bash(gh *) Bash(crane ls *) Bash(crane digest *) Bash(cargo *) Bash(trivy *) Bash(curl -s -o /dev/null *) Read Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

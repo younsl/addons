@@ -8,7 +8,7 @@ compatibility: terraform or OpenTofu 1.10+, terragrunt 1.x when the repo uses it
 metadata:
   version: "2.4.0"
   category: generator
-  related: done-check git-ship helm-chart
+  related: dc git-ship helm-chart
 allowed-tools: Bash(terraform fmt *) Bash(terraform init -backend=false*) Bash(terraform validate*) Bash(tofu fmt *) Bash(tofu init -backend=false*) Bash(tofu validate*) Bash(terragrunt hcl fmt*) Bash(terragrunt hcl validate*) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -68,7 +68,7 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 
 ## Validation
 
-- Every `HTTPS` or `TLS` listener in the diff names a `PQ` policy, and the done-check handshake passes on the endpoint after rollout
+- Every `HTTPS` or `TLS` listener in the diff names a `PQ` policy, and the dc handshake passes on the endpoint after rollout
 - `terraform fmt -check -recursive`, plus `terragrunt hcl fmt --check` in Terragrunt repos (never `hclfmt`, removed in Terragrunt 0.90)
 - `terraform init -backend=false` then `terraform validate` in each touched root module
 - Terragrunt units use offline `terragrunt hcl validate`. Errors that an untouched sibling unit also reports come from `root.hcl` and are not new

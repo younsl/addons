@@ -1,14 +1,14 @@
 ---
 name: git-ship
 description: Commit, push, branch, and open or update a GitLab MR or GitHub PR in one pass, following repo branch policy and the user's MR body conventions.
-when_to_use: Short requests in Korean or English to commit, push, branch, or open an MR or PR, and to update or shrink an open MR description, e.g. "커밋 푸시", "MR 생성". Not for tag-based re-releases (use release-retrigger) or verification without shipping (use done-check).
+when_to_use: Short requests in Korean or English to commit, push, branch, or open an MR or PR, and to update or shrink an open MR description, e.g. "커밋 푸시", "MR 생성". Not for tag-based re-releases (use release-retrigger) or verification without shipping (use dc).
 argument-hint: "[context for 진행배경]"
 license: Apache-2.0
 compatibility: Requires git plus glab (GitLab) or gh (GitHub), authenticated
 metadata:
   version: "1.3.0"
   category: action
-  related: done-check writing-style diagram release-retrigger
+  related: dc writing-style diagram release-retrigger
 allowed-tools: Bash(git *) Bash(glab *) Bash(gh *) Read Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -43,7 +43,7 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 - A new branch is pushed with `git push -u origin <branch>` so it tracks its own remote branch, not the default branch it was cut from
 - Never push to the default branch when repo policy requires MR
 - Push denied by permissions: print the exact command for the user, then continue with the remaining steps
-- Run the `done-check` gate for the changed file types (code, Helm, Terraform, Kubernetes YAML) before pushing; commit-only requests and docs-only changes skip it
+- Run the `dc` gate for the changed file types (code, Helm, Terraform, Kubernetes YAML) before pushing; commit-only requests and docs-only changes skip it
 
 ## MR / PR Body
 

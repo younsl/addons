@@ -8,7 +8,7 @@ compatibility: curl access to the Prometheus-compatible query API in $PROMETHEUS
 metadata:
   version: "2.2.0"
   category: generator
-  related: helm-chart done-check
+  related: helm-chart dc
 allowed-tools: Bash(curl *) Bash(promtool *) Bash(yq *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

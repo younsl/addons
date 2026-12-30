@@ -25,9 +25,6 @@ for skill in toil/skills/*/; do
   grep -qE '^description: *[^ ]' "$file" || err "$file: description is empty"
   lines="$(wc -l <"$file" | tr -d ' ')"
   (( lines <= 500 )) || err "$file: $lines lines, limit is 500"
-  case "$name" in
-    dc) continue ;;
-  esac
   evals="$dir/evals/evals.json"
   if [[ ! -f "$evals" ]]; then
     err "$dir has no evals/evals.json"

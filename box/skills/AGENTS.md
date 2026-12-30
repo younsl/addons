@@ -15,7 +15,7 @@ Claude Code plugin marketplace. The `toil` plugin holds the conventions, verific
 - A skill holds only what the model cannot know or must not decide alone: personal or team conventions, site values, guarded scripts, and corrections that recur. General engineering knowledge and working habits get no skill
 - Skills are declarative: constraints and validation criteria, not procedures or boilerplate
 - Each SKILL.md stays under 500 lines with `name` matching its directory
-- Every skill ships `evals/evals.json` with unique ids and names, and `scripts/check.sh` fails when it is missing or malformed. The `dc` alias is exempt
+- Every skill ships `evals/evals.json` with unique ids and names, and `scripts/check.sh` fails when it is missing or malformed.
 - A SKILL.md over 100 lines carries a `## Contents` index of its `##` and `###` headings right before the first section. `scripts/skill-toc.py` writes it, and `scripts/check.sh` fails when it is missing or out of sync, so rerun the script after adding, renaming, or removing a heading
 - Public repo: no company names, internal hosts, ticket keys, account IDs, private IPs, emails, or people. Examples use `example.com`, `10.0.0.0/16`, `123456789012`
 - Prose follows the writing-style skill: no em dash, no semicolons, links on keywords

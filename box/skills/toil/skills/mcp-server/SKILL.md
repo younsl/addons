@@ -59,4 +59,4 @@ disable-model-invocation: false
 - Through the deployed endpoint: list tools, call one read tool with a real caller token, and call it once without a token to see the denial
 - `helm template` of the binding renders, and every server entry is under the tool count limit
 - The metrics endpoint shows the tool call counter after the smoke test
-- done-check vulnerability scan reports zero CRITICAL and zero HIGH
+- dc vulnerability scan reports zero CRITICAL and zero HIGH

@@ -6,7 +6,7 @@ A skill holds only what the model cannot know by itself: conventions, site value
 
 ## Skills
 
-- **Ship:** git-ship, done-check (alias dc), jira-issue, writing-style, diagram
+- **Ship:** git-ship, dc, jira-issue, writing-style, diagram
 - **Release:** helm-bump, release-promote, release-retrigger
 - **Infrastructure:** terraform-generator, helm-chart, dockerfile-generator, github-actions-generator
 - **Code:** go-generator, rust-generator, web-ui, mcp-server
