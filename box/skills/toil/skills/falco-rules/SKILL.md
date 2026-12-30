@@ -8,7 +8,7 @@ compatibility: falco binary or the falcosecurity/falco image (podman or docker) 
 metadata:
   version: "1.3.1"
   category: generator
-  related: k8s-manifest helm-chart helm-bump promql-generator
+  related: helm-chart helm-bump promql-generator
 allowed-tools: Bash(falco *) Bash(podman run *) Bash(docker run *) Bash(helm template *) Bash(kubectl logs *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

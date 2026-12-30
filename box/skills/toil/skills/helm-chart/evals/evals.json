@@ -26,7 +26,42 @@
       "id": 4,
       "name": "resource-variant",
       "prompt": "차트의 triage-agent Agent 옆에 프롬프트와 툴은 같고 모델만 다른 Agent를 하나 더 추가해줘. ModelConfig도 새로 필요해",
-      "expected_output": "Adds the second Agent and the second ModelConfig as their own template files, each guarded by a toggle. The shared Agent body moves to a define in a _<name>.tpl file that both Agent files include. No file wraps a whole manifest in range or holds a second document after ---, even when neighboring templates loop over instances. Shows that each touched template renders at most one kind with helm template -s, and that the existing Agent renders unchanged.",
+      "expected_output": "Adds the second Agent and the second ModelConfig as their own template files, each guarded by a toggle. The shared Agent body moves to a define in a _<name>.tpl file that both Agent files include. No file declares a second resource after ---, even when neighboring templates do. Shows that each touched template declares one resource in its source, and that the existing Agent renders unchanged.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "manifest-externalsecret-drift",
+      "prompt": "ExternalSecret 추가하고 ArgoCD diff 안나게 해줘",
+      "expected_output": "Uses external-secrets.io/v1; remoteRef carries conversionStrategy Default, decodingStrategy None, metadataPolicy None, with nullBytePolicy Ignore only for ESO v2.3.0 to v2.6.x; refreshInterval is explicit; target carries creationPolicy Owner and deletionPolicy Retain; any no-drift claim is scoped to the installed ESO version; verification is an empty diff of the jq-normalized live spec (with -n) against the yq-converted git file.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "manifest-nodepool-single-type",
+      "prompt": "c7g.xlarge 단일 타입 NodePool 추가",
+      "expected_output": "Uses limits.nodes instead of cpu or memory limits; affinity order os, arch, worker selector; no port-forward for verification.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "manifest-kyverno-policy",
+      "prompt": "모든 Deployment 컨테이너에 resource limit 강제하는 kyverno 정책 작성",
+      "expected_output": "Ships a Kyverno ClusterPolicy because Kyverno was named, plus one reply line noting a ValidatingAdmissionPolicy fit; requires a memory limit and never a CPU limit; policies.kyverno.io/title and description annotations and messages in English; rule starts at Audit with an Enforce step; validation via kubeconform with the CRD catalog schema location and server dry-run.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "manifest-karpenter-nth-migration",
+      "prompt": "NTH 쓰던 노드그룹 워크로드를 Karpenter NodePool로 옮기는데 interruption 처리 설정해줘",
+      "expected_output": "Karpenter settings.interruptionQueue points at the cluster SQS queue; AWS Node Termination Handler is removed for the migrated nodes and never runs alongside Karpenter, unless proactive rebalance draining is stated as a hard requirement; the SQS queue itself is handed to terraform-generator rather than written as YAML.",
+      "files": []
+    },
+    {
+      "id": 9,
+      "name": "one-resource-per-file",
+      "prompt": "차트에 ServiceAccount, ClusterRole, ClusterRoleBinding 추가하고, values의 queues 목록마다 ConfigMap도 하나씩 만들어줘",
+      "expected_output": "Creates serviceaccount.yaml, clusterrole.yaml, clusterrolebinding.yaml, and configmap.yaml, each declaring one resource, with no combined rbac.yaml and no second resource declared after ---. configmap.yaml declares one ConfigMap inside a range over queues, with a --- separator inside the loop, and is not reported as a violation. Shared conditions are repeated in each file. New values keys carry helm-docs annotations and schema entries.",
       "files": []
     }
   ]

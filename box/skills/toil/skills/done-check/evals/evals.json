@@ -19,7 +19,7 @@
       "id": 3,
       "name": "toolchain-bump",
       "prompt": "rust-version만 1.97.0으로 올렸는데 릴리즈 준비된건가?",
-      "expected_output": "Reports the local fmt, clippy, test loop as not run because the change is toolchain-only; still checks clean tree and upstream sync; confirms the artifact version is unchanged and already published, so this is a re-release; hands the dispatch to rust-bump-rerelease instead of doing it.",
+      "expected_output": "Reports the local fmt, clippy, test loop as not run because the change is toolchain-only; still checks clean tree and upstream sync; confirms the artifact version is unchanged and already published, so this is a re-release; hands the dispatch to release-retrigger instead of doing it.",
       "files": []
     },
     {

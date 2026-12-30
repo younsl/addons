@@ -1,14 +1,14 @@
 ---
 name: terraform-generator
 description: Write Terraform and Terragrunt code for AWS following the user's state, layout, IAM, and tagging conventions.
-when_to_use: Creating or changing infrastructure code, modules, IAM policies, security group rules, or tags, e.g. "테라폼 작성", "IAM 정책 추가", "SG 인바운드 룰 추가", "모듈 개선", "terragrunt.hcl 추가", "리소스 정리". Plan and apply run only when the user asks. Not for NodePool, EC2NodeClass, or other Kubernetes YAML (use k8s-manifest) or Helm chart values (use helm-chart).
+when_to_use: Creating or changing infrastructure code, modules, IAM policies, security group rules, or tags, e.g. "테라폼 작성", "IAM 정책 추가", "SG 인바운드 룰 추가", "모듈 개선", "terragrunt.hcl 추가", "리소스 정리". Plan and apply run only when the user asks. Not for NodePool, EC2NodeClass, other Kubernetes YAML, or Helm chart values (use helm-chart).
 argument-hint: "[resource or module]"
 license: Apache-2.0
 compatibility: terraform or OpenTofu 1.10+, terragrunt 1.x when the repo uses it
 metadata:
   version: "2.4.0"
   category: generator
-  related: done-check git-ship k8s-manifest helm-chart
+  related: done-check git-ship helm-chart
 allowed-tools: Bash(terraform fmt *) Bash(terraform init -backend=false*) Bash(terraform validate*) Bash(tofu fmt *) Bash(tofu init -backend=false*) Bash(tofu validate*) Bash(terragrunt hcl fmt*) Bash(terragrunt hcl validate*) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -56,7 +56,7 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 
 - kube-proxy add-on `configuration_values` sets `mode` explicitly to `iptables` or `nftables`, never `ipvs` (deprecated) and never left to the default (flips to nftables upstream). nftables only when every node runs Linux 5.13+ and VPC CNI v1.23.0+, and after testing anything that reaches a NodePort through `localhost`
 - Node AMIs are AL2023 or Bottlerocket (cgroup v2), never Amazon Linux 2
-- Karpenter interruption queue comes from the `terraform-aws-modules/eks` `karpenter` submodule (`enable_spot_termination = true`: SQS queue, queue policy, EventBridge rules for Spot interruption, rebalance, state change, AWS Health, capacity reservation interruption). Its `queue_name` output feeds Karpenter `settings.interruptionQueue`. No Node Termination Handler resources alongside it (the only exception is defined in k8s-manifest)
+- Karpenter interruption queue comes from the `terraform-aws-modules/eks` `karpenter` submodule (`enable_spot_termination = true`: SQS queue, queue policy, EventBridge rules for Spot interruption, rebalance, state change, AWS Health, capacity reservation interruption). Its `queue_name` output feeds Karpenter `settings.interruptionQueue`. No Node Termination Handler resources alongside it (the only exception is defined in helm-chart)
 - The v21 `karpenter` submodule authenticates through Pod Identity, so the cluster runs the `eks-pod-identity-agent` add-on
 
 ## Execution

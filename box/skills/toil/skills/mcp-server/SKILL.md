@@ -8,7 +8,7 @@ compatibility: the official MCP SDK for the language, an MCP client for smoke te
 metadata:
   version: "1.0.1"
   category: generator
-  related: go-generator rust-generator helm-chart k8s-manifest
+  related: go-generator rust-generator helm-chart
 allowed-tools: Bash(go *) Bash(cargo *) Bash(helm *) Bash(kubeconform *) Bash(curl *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

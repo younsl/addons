@@ -12,7 +12,7 @@
       "id": 2,
       "name": "karpenter-interruption",
       "prompt": "EKS에 Karpenter 붙이면서 spot interruption 처리까지 테라폼으로 구성해줘",
-      "expected_output": "Uses the terraform-aws-modules eks karpenter submodule with enable_spot_termination; queue_name output feeds settings.interruptionQueue; eks-pod-identity-agent add-on present; karpenter.sh/discovery only on subnet and security group tags; no Node Termination Handler; AL2023 or Bottlerocket AMI; NodePool and EC2NodeClass YAML left to k8s-manifest; plan and apply left to the user.",
+      "expected_output": "Uses the terraform-aws-modules eks karpenter submodule with enable_spot_termination; queue_name output feeds settings.interruptionQueue; eks-pod-identity-agent add-on present; karpenter.sh/discovery only on subnet and security group tags; no Node Termination Handler; AL2023 or Bottlerocket AMI; NodePool and EC2NodeClass YAML left to helm-chart; plan and apply left to the user.",
       "files": []
     },
     {

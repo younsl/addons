@@ -1,14 +1,14 @@
 ---
 name: release-promote
 description: Check a release pipeline, mirror the released multi-arch image and OCI chart to the internal registry, and bump consumer charts in the GitOps repo.
-when_to_use: Requests such as "릴리즈 상태 확인", "릴리즈 완료인가?", "릴리즈 완료후 harbor 미러", "이미지 및 차트 미러링", "전환경 차트 범프", or any post-release follow-up. Not for cutting or re-cutting the release itself (use release-retrigger or rust-bump-rerelease) or chart bumps unrelated to a release (use helm-bump).
+when_to_use: Requests such as "릴리즈 상태 확인", "릴리즈 완료인가?", "릴리즈 완료후 harbor 미러", "이미지 및 차트 미러링", "전환경 차트 범프", or any post-release follow-up. Not for cutting or re-cutting the release itself (use release-retrigger) or chart bumps unrelated to a release (use helm-bump).
 argument-hint: "[component] [version]"
 license: Apache-2.0
 compatibility: Requires gh or glab, crane, helm, jq, and kubectl access to a cluster for large-layer skopeo Jobs; site values in ~/.zshrc.local
 metadata:
   version: "1.1.0"
   category: action
-  related: release-retrigger rust-bump-rerelease helm-bump git-ship
+  related: release-retrigger helm-bump git-ship
 allowed-tools: Bash(gh *) Bash(glab *) Bash(crane *) Bash(helm show *) Bash(helm template *) Bash(jq *) Bash(git *) Read Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

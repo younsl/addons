@@ -7,10 +7,10 @@ A skill holds only what the model cannot know by itself: conventions, site value
 ## Skills
 
 - **Ship:** git-ship, done-check (alias dc), jira-issue, writing-style, diagram
-- **Release:** helm-bump, release-promote, release-retrigger, rust-bump-rerelease
-- **Infrastructure:** terraform-generator, helm-chart, k8s-manifest, dockerfile-generator, github-actions-generator
+- **Release:** helm-bump, release-promote, release-retrigger
+- **Infrastructure:** terraform-generator, helm-chart, dockerfile-generator, github-actions-generator
 - **Code:** go-generator, rust-generator, web-ui, mcp-server
-- **Observe:** promql-generator, falco-rules, api-timeout-investigation, gateway-cutover-progress
+- **Observe:** promql-generator, falco-rules
 - **Maintain:** disk-cleanup, unfork, superset-password-reset
 
 ## Guard hook

@@ -7,7 +7,7 @@ compatibility: kubectl with exec rights on the Superset web server pod, optional
 metadata:
   version: "1.0.0"
   category: action
-  related: k8s-manifest helm-chart
+  related: helm-chart
 allowed-tools: Bash(kubectl *) Bash(curl *) Read
 user-invocable: true
 disable-model-invocation: false

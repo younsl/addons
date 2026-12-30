@@ -1,7 +1,7 @@
 ---
 name: disk-cleanup
 description: Reclaim local filesystem free space on a macOS workstation by aggressively clearing rebuildable build artifacts, package manager caches, unused container images and non-default Rust toolchains, while leaving in-use caches and user data untouched.
-when_to_use: Freeing disk space on the local machine, e.g. "디스크 공간 확보", "로컬 디스크 정리", "디스크 사용률 90% 넘음", "캐시 정리", "빌드 산출물 정리". Not for node or volume disk on servers or Kubernetes (use k8s-manifest or terraform-generator).
+when_to_use: Freeing disk space on the local machine, e.g. "디스크 공간 확보", "로컬 디스크 정리", "디스크 사용률 90% 넘음", "캐시 정리", "빌드 산출물 정리". Not for node or volume disk on servers or Kubernetes (use helm-chart or terraform-generator).
 license: Apache-2.0
 compatibility: macOS with APFS; optional go, cargo, rustup, uv, npm, pnpm, brew, mise, podman
 metadata:

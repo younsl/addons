@@ -1,14 +1,14 @@
 ---
 name: done-check
 description: Verification gate and evidence-based status report before calling work done, committing, or releasing, covering Rust, Go, Helm, Terraform, Kubernetes YAML, CI workflows, Dockerfiles, docs, and release readiness.
-when_to_use: Requests such as "작업 완료인가?", "구현 완료인가?", "남은 작업은?", "릴리즈 준비된건가?", "cargo fmt, cargo clippy 검증", "gofmt, go fix 적용", "다시 확인해줘", and automatically after finishing any implementation. Not for committing or pushing (use git-ship), re-releasing (use release-retrigger or rust-bump-rerelease), or post-release status (use release-promote).
+when_to_use: Requests such as "작업 완료인가?", "구현 완료인가?", "남은 작업은?", "릴리즈 준비된건가?", "cargo fmt, cargo clippy 검증", "gofmt, go fix 적용", "다시 확인해줘", and automatically after finishing any implementation. Not for committing or pushing (use git-ship), re-releasing (use release-retrigger), or post-release status (use release-promote).
 argument-hint: "[path or version]"
 license: Apache-2.0
 compatibility: Uses whichever toolchains the change touches (cargo, cargo-llvm-cov, go, helm, helm-docs, kubeconform, terraform, terragrunt, actionlint, glab, hadolint, docker, trivy); missing tools are reported as not run
 metadata:
   version: "1.4.0"
   category: validator
-  related: git-ship release-retrigger rust-bump-rerelease writing-style helm-chart k8s-manifest terraform-generator
+  related: git-ship release-retrigger writing-style helm-chart terraform-generator
 allowed-tools: Bash(cargo *) Bash(go *) Bash(gofmt *) Bash(make *) Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(terraform *) Bash(terragrunt *) Bash(actionlint *) Bash(glab ci lint*) Bash(hadolint *) Bash(docker build *) Bash(trivy *) Bash(grep *) Bash(git *) Read Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -36,7 +36,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 | Rust, Go, or Node project, any file | `trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 <project dir>` exits 0, without `--ignore-unfixed` or a `.trivyignore`. One finding is failed, fixable or not. Not run blocks a done verdict |
 | Helm chart | `helm-chart` skill Validation (`helm lint --strict`, `helm template` per values file piped to `kubeconform -strict`, `helm unittest`, helm-docs) |
 | Terraform | `terraform-generator` skill Validation (`terraform fmt -check -recursive` or `terragrunt hcl fmt --check`, `validate`) |
-| Kubernetes YAML | `k8s-manifest` skill Validation (`kubeconform -strict` with CRD schemas; server-side dry-run only where cluster access exists) |
+| Kubernetes YAML | `helm-chart` skill Validation (`kubeconform -strict` with CRD schemas; server-side dry-run only where cluster access exists) |
 | GitHub Actions workflow | `actionlint` with the repo `.github/actionlint.yaml` declaring the `ubuntu-26.04*` runner labels (github-actions-generator Validation). A missing config is reported, never bypassed with `-ignore` |
 | GitLab CI | `glab ci lint` |
 | Dockerfile | `hadolint`, `docker build` for the native arch only; the non-native arch is built by CI and reported as not run. `trivy image --severity HIGH,CRITICAL --exit-code 1` on the native build exits 0 |
@@ -50,7 +50,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 - Working tree clean and `HEAD` equals its upstream after `git fetch`
 - Version strings agree (`Cargo.toml`, `Cargo.lock`, Dockerfile version label, `Chart.yaml` `version`/`appVersion`, `values.yaml` `image.tag`, README badges, Go ldflags or `VERSION`); `helm template` renders the expected image tag
 - Target version not already published (git tag, or the registry artifact for repos that release on push without tags) unless this is an intended re-release
-- Toolchain-only bump plus re-release runs `cargo clippy -- -D warnings` on the target toolchain and the repo's release gates before commit and dispatch (rust-bump-rerelease Validation)
+- Toolchain-only bump plus re-release runs `cargo clippy -- -D warnings` on the target toolchain and the repo's release gates before commit and dispatch (release-retrigger Validation)
 
 ## Report Shape
 

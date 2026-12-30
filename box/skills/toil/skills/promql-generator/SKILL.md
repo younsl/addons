@@ -1,14 +1,14 @@
 ---
 name: promql-generator
 description: Write and validate PromQL queries, PrometheusRule alerts, and Grafana dashboard panels against live data, following the user's alert copy and dashboard rules.
-when_to_use: Writing alerts, recording rules, dashboard panels, or SLO queries, e.g. "알람 룰 추가", "80% 알람 걸어둬", "대시보드 패널 추가", "PromQL 작성", "알람 예외처리". Not for chart templates such as prometheusrule.yaml (use helm-chart) or other Kubernetes manifests (use k8s-manifest).
+when_to_use: Writing alerts, recording rules, dashboard panels, or SLO queries, e.g. "알람 룰 추가", "80% 알람 걸어둬", "대시보드 패널 추가", "PromQL 작성", "알람 예외처리". Not for chart templates such as prometheusrule.yaml or other Kubernetes manifests (use helm-chart).
 argument-hint: "[metric or goal]"
 license: Apache-2.0
 compatibility: curl access to the Prometheus-compatible query API in $PROMETHEUS_URL; promtool, yq
 metadata:
   version: "2.2.0"
   category: generator
-  related: helm-chart k8s-manifest done-check
+  related: helm-chart done-check
 allowed-tools: Bash(curl *) Bash(promtool *) Bash(yq *) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

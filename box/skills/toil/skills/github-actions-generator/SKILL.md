@@ -1,14 +1,14 @@
 ---
 name: github-actions-generator
 description: Write GitHub Actions workflows, especially release pipelines for multi-arch binaries, containers, and Helm charts, following the user's release mechanics.
-when_to_use: Creating or modifying .github/workflows/ files, release or CI pipelines, e.g. "릴리즈 워크플로우 작성", "CI 추가", "QEMU 대신 크로스 컴파일", "hcl validate 스텝 추가". Runner and target rules come from the global AGENTS.md. Not for GitLab CI, Dockerfile contents (use dockerfile-generator), re-running an existing release (use release-retrigger), or Rust toolchain bumps (use rust-bump-rerelease).
+when_to_use: Creating or modifying .github/workflows/ files, release or CI pipelines, e.g. "릴리즈 워크플로우 작성", "CI 추가", "QEMU 대신 크로스 컴파일", "hcl validate 스텝 추가". Runner and target rules come from the global AGENTS.md. Not for GitLab CI, Dockerfile contents (use dockerfile-generator), re-running an existing release, or Rust toolchain bumps (use release-retrigger).
 argument-hint: "[workflow purpose]"
 license: Apache-2.0
 compatibility: actionlint and zizmor optional for validation (zizmor runs through uvx when not installed)
 metadata:
   version: "2.2.0"
   category: generator
-  related: dockerfile-generator release-retrigger rust-bump-rerelease
+  related: dockerfile-generator release-retrigger
 allowed-tools: Bash(actionlint *) Bash(zizmor *) Bash(uvx zizmor*) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false

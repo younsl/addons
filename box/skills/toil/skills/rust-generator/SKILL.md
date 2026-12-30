@@ -1,14 +1,14 @@
 ---
 name: rust-generator
 description: Write Rust services and CLIs with SRP module layout, 2018-style modules, strict lints, and static multi-arch packaging.
-when_to_use: Creating Rust applications, CLI tools, libraries, or async services, e.g. "Rust로 작성", "Rust로 포팅", "에드온 개발". Not for Rust toolchain or MSRV bumps (use rust-bump-rerelease), Dockerfile contents (use dockerfile-generator), release workflows (use github-actions-generator), or chart templates (use helm-chart).
+when_to_use: Creating Rust applications, CLI tools, libraries, or async services, e.g. "Rust로 작성", "Rust로 포팅", "에드온 개발". Not for Rust toolchain or MSRV bumps (use release-retrigger), Dockerfile contents (use dockerfile-generator), release workflows (use github-actions-generator), or chart templates (use helm-chart).
 argument-hint: "[project purpose]"
 license: Apache-2.0
 compatibility: cargo with rustfmt and clippy, plus cargo-zigbuild, zig 0.15.2, and the x86_64 and aarch64 musl targets for addon packaging
 metadata:
   version: "1.7.0"
   category: generator
-  related: dockerfile-generator helm-chart github-actions-generator done-check rust-bump-rerelease
+  related: dockerfile-generator helm-chart github-actions-generator done-check release-retrigger
 allowed-tools: Bash(cargo *) Bash(rustc --version) Read Write Edit Grep Glob
 user-invocable: true
 disable-model-invocation: false
@@ -30,7 +30,7 @@ disable-model-invocation: false
 
 ## Output Requirements
 
-- Edition 2024; `rust-version` = the local stable toolchain (`rustc --version`) in full semver (`"x.y.z"`, never `"x.y"`), matching sibling crates in the repo. Bumping an existing project's `rust-version` belongs to rust-bump-rerelease
+- Edition 2024; `rust-version` = the local stable toolchain (`rustc --version`) in full semver (`"x.y.z"`, never `"x.y"`), matching sibling crates in the repo. Bumping an existing project's `rust-version` belongs to release-retrigger
 - `unsafe_code` forbidden via `[lints.rust]`
 - Clippy lints: `all`, `pedantic`, `nursery` as warnings
 - Errors: `thiserror` enums per layer, `anyhow` only in `main.rs` and the orchestration loop, never in layer directories

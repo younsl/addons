@@ -1,7 +1,7 @@
 ---
 name: helm-bump
 description: Bump Helm chart versions (Chart.yaml appVersion/version, dependency versions, values.yaml image tags) after verifying the target version exists, then ship the change as a commit and MR/PR with the upstream release notes attached.
-when_to_use: Updating, upgrading, or bumping chart or app versions, with or without an MR, e.g. "차트 버전 업그레이드", "업스트림 최신 버전으로 범프", "이미지 태그 변경", "전환경 차트 범프 진행", "범프하고 MR 올려줘", "CVE 패치를 위해 차트 범프". Not for chart authoring or new values keys (use helm-chart), post-release mirror and consumer chart bumps of a first-party release (use release-promote), Rust toolchain re-releases (use rust-bump-rerelease), or shipping changes that are not a version bump (use git-ship).
+when_to_use: Updating, upgrading, or bumping chart or app versions, with or without an MR, e.g. "차트 버전 업그레이드", "업스트림 최신 버전으로 범프", "이미지 태그 변경", "전환경 차트 범프 진행", "범프하고 MR 올려줘", "CVE 패치를 위해 차트 범프". Not for chart authoring or new values keys (use helm-chart), post-release mirror and consumer chart bumps of a first-party release (use release-promote), Rust toolchain re-releases (use release-retrigger), or shipping changes that are not a version bump (use git-ship).
 argument-hint: "[chart] [version] [purpose]"
 license: Apache-2.0
 compatibility: helm and crane, or aws CLI for ECR; git plus glab (GitLab) or gh (GitHub) for shipping
