@@ -27,7 +27,8 @@ MD_LINK = re.compile(r"(\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 HTML_LINK = re.compile(r"(\b(?:src|href|srcset)=\")([^\"]+)(\")")
 LIST_ITEM = re.compile(r"^( *)([-*+]|\d+[.)])( +)(?=\S)")
 HEADING = re.compile(r"^# +(.+?)\s*$", re.M)
-COMPONENT = re.compile(r"box/(?:addons/charts|addons|cli)/(?!charts/)[^/]+(?=/)")
+GROUPS = {"box/addons/charts", "box/addons/containers"}
+COMPONENT = re.compile(r"box/(?:addons/charts|addons/containers|addons|cli)/(?!(?:charts|containers)/)[^/]+(?=/)")
 CHART_VERSION = re.compile(r"^version: *[\"']?([^\"'\s]+)", re.M)
 
 
@@ -190,12 +191,17 @@ class Stager:
         listed = {"README.md", "box/README.md"}
         home = [staged_name("README.md"), {"Repository layout": staged_name("box/README.md")}]
         sections = [{"Home": home}]
-        for heading, base in (("Addons", "box/addons"), ("Helm charts", "box/addons/charts"), ("CLI", "box/cli")):
+        for heading, base in (
+            ("Addons", "box/addons"),
+            ("Containers", "box/addons/containers"),
+            ("Helm charts", "box/addons/charts"),
+            ("CLI", "box/cli"),
+        ):
             items = [staged_name(f"{base}/README.md")]
             listed.add(f"{base}/README.md")
             for page in sorted(self.pages):
                 component = dirname(page)
-                if page.endswith("/README.md") and dirname(component) == base and component != "box/addons/charts":
+                if page.endswith("/README.md") and dirname(component) == base and component not in GROUPS:
                     (name, readme), *children = self.component_pages(component)
                     listed |= {readme, *(p for _, p in children)}
                     links = [{title: staged_name(p)} for title, p in children]

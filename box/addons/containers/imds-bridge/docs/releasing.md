@@ -1,6 +1,6 @@
 # Releasing
 
-A release starts on a push to `main` that changes the version label in the Dockerfile, and skips a version that is already published. No release is tag-based. The shared [Release Rust Scratch Containers](../../../../.github/workflows/_release-rust-scratch-containers.yml) workflow builds it.
+A release starts on a push to `main` that changes the version label in the Dockerfile, and skips a version that is already published. No release is tag-based. The shared [Release Rust Scratch Containers](../../../../../.github/workflows/_release-rust-scratch-containers.yml) workflow builds it.
 
 | Artifact | Bump this | Published to |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ The release runs these jobs, and a failing test or scan stops the release before
 | Job | Gate |
 | --- | --- |
 | test | Formatting, clippy, tests, and 70% line coverage |
-| scan | Trivy on every lockfile under `box/addons/imds-bridge`. Any CRITICAL or HIGH vulnerability fails the release, with or without a fix available |
+| scan | Trivy on every lockfile under `box/addons/containers/imds-bridge`. Any CRITICAL or HIGH vulnerability fails the release, with or without a fix available |
 | build-binaries | Static musl binaries for both architectures with cargo-zigbuild |
 | build-docker | One multi-platform image tagged with the version and `latest` |
 

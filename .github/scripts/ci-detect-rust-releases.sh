@@ -13,8 +13,8 @@
 # to "." so a workspace member can test its whole workspace. test_frontend
 # (default false) builds the frontend before the tests for a crate that
 # cannot compile without it.
-# scan_matrix holds one entry per component directory (box/addons/<component>),
-# where every lockfile of the component lives.
+# scan_matrix holds one entry per component directory (box/addons/<component>
+# or box/addons/containers/<component>), where every lockfile of the component lives.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,7 +87,7 @@ done < <(jq -c 'to_entries[]
 
 TEST_JSON=$(jq -c '[ .[] | {project, base_dir, embed_dir, test_dir, frontend_manager, frontend_dir, test_frontend} ]' <<< "${RELEASES}")
 
-SCAN_JSON=$(jq -c '[ .[] | (.base_dir | split("/")[:3] | join("/")) ]
+SCAN_JSON=$(jq -c '[ .[] | (.base_dir | split("/") | .[:(if .[2] == "containers" then 4 else 3 end)] | join("/")) ]
   | unique
   | map({component: (split("/") | last), scan_dir: .})' <<< "${RELEASES}")
 

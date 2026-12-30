@@ -4,7 +4,7 @@
 #   manifest_matrix to GITHUB_OUTPUT.
 # Env: GH_TOKEN, GITHUB_ACTOR, GITHUB_SHA, GITHUB_OUTPUT, EVENT_NAME,
 #   PUSH_BEFORE (push), SELECTED and FORCE (workflow_dispatch).
-# Images are versioned by directory: box/addons/<project>/<directory>/Dockerfile.
+# Images are versioned by directory: box/addons/containers/<project>/<directory>/Dockerfile.
 # SELECTED is the <directory> to release.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ fi
 RELEASES="[]"
 
 for project in "${PROJECTS[@]}"; do
-  for dockerfile in box/addons/"${project}"/*/Dockerfile; do
+  for dockerfile in box/addons/containers/"${project}"/*/Dockerfile; do
     [[ -f "${dockerfile}" ]] || continue
     base_dir=$(dirname "${dockerfile}")
     directory=$(basename "${base_dir}")
