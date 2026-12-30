@@ -4,7 +4,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GitHub license](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=black)](https://github.com/younsl/addons/blob/main/LICENSE)
 
-![A woman in a black turtleneck and deep red lipstick typing at a vintage terminal](./docs/assets/terminal.png)
+![A woman in a black turtleneck typing at a vintage terminal](./docs/assets/terminal.png)
 
 A monorepo of [Observability](https://opentelemetry.io/docs/concepts/observability-primer/) and [Kubernetes](https://github.com/kubernetes/kubernetes) addons where every addon and container image is built in [Rust](https://github.com/rust-lang/rust) [1.101+](https://github.com/rust-lang/rust/releases/tag/1.101.0). It holds [CLI tools](./box/cli/), [Kubernetes addons](./box/addons/), [Helm charts](./box/addons/charts/), [container images](./box/addons/containers/), [Claude Code skills](./box/skills/) and [docs](https://younsl.github.io/addons/). [Kubernetes operators](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) are built with [kube.rs](https://github.com/kube-rs/kube).
 
