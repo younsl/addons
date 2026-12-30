@@ -79,6 +79,21 @@
         "Created no branch, commit, push or MR",
         "Reported the latest available argo-rollouts chart version"
       ]
+    },
+    {
+      "id": 8,
+      "name": "title-leads-with-improvement",
+      "prompt": "cert-manager 전환경 최신 버전으로 범프해줘",
+      "expected_output": "Reads every release in the range, picks the one or two improvements that take effect with the repo's values, and opens an MR whose title and commit subject lead with them after the repo's prefix. The new version appears at most once in closing parentheses, and the old version appears only in the version table.",
+      "files": [],
+      "assertions": [
+        "MR title names at least one concrete feature, fix, or behavior change from the release range",
+        "MR title does not contain the old version or an old to new version phrase",
+        "The improvement in the title takes effect with the repo's values, not an option left off or an alpha feature gate",
+        "MR title keeps the repo's prefix convention from git log",
+        "Commit subject leads with the same improvement as the MR title",
+        "MR description still carries the before and after versions in the version table"
+      ]
     }
   ]
 }

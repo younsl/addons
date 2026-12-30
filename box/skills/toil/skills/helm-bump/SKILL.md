@@ -22,6 +22,7 @@ One request runs end to end: verify the version, edit, validate, then ship as a 
 
 - [Bump Constraints](#bump-constraints)
 - [Ship Constraints](#ship-constraints)
+- [Title](#title)
 - [Version Table](#version-table)
 - [Release Notes](#release-notes)
 - [Commit Message](#commit-message)
@@ -50,9 +51,24 @@ Shipping follows the `git-ship` skill (load it) for branch policy, pathspec comm
 - Default scope is the full ship: new branch from the default branch, commit, push with upstream tracking, MR/PR. Stop earlier only when the request says so ("커밋만", "편집만", "MR 은 내가 올릴게") or when validation fails
 - The commit holds only the bumped chart paths and the inventory row; unrelated working tree changes stay uncommitted
 - Branch name `bump/<chart>-<new version>` for a plain update; `fix/<chart>-<topic>` when the bump is the means to a fix
-- Title and commit subject lead with the purpose when the bump is a means (`fix(<chart>): <envs> <goal>을 위해 <version> 적용`); plain updates keep `bump(<chart>): ...` or the repo's own convention from `git log`
+- MR/PR title and commit subject say what the bump brings, not which version it moves to (see Title)
 - MR/PR body stays short (`git-ship` length rules), carries the before/after version table under the changes section (see Version Table), and ends with exactly one release notes `<details>` block (see Release Notes)
 - Final report: branch, commit subject, full MR/PR URL, plus any part of the stated purpose the bump does not cover
+
+## Title
+
+- The title names the one or two features, fixes, or behavior changes from the release range that matter most to the environments being bumped, so a reader knows why to merge without opening the MR. The commit subject says the same
+- Keep the repo's prefix from `git log` (`bump(<chart>):`, or `fix(<chart>):` when the bump is the means to a fix) and the language of recent titles. Only the text after the prefix changes, even when past bump titles list versions
+- A purpose stated in the request comes first. Otherwise pick in this order: security fix, bug fix that affects a feature in use, behavior change to a default in use, new feature
+- Pick only what takes effect with the repo's values. Options left off, alpha feature gates, and changes to unused components stay in the release notes block
+- The new version may close the title in parentheses. The old version and "A 에서 B 로" wording belong in the version table
+- When no release in the range changes anything in use, say that plainly (`의존성 정기 갱신`) instead of inflating a minor entry
+- Every claim traces to a release note entry or the rendered diff
+
+| Avoid | Prefer |
+|-------|--------|
+| `bump(cert-manager): 전 환경 차트를 v1.21.3 에서 v1.22.0 으로 업그레이드한다` | `bump(cert-manager): Go net/http 취약점을 패치하고 만료 인증서의 Ready 오표시를 고친다 (v1.22.0)` |
+| `bump(<chart>): 2.20.0 to 2.21.0` | `fix(<chart>): <사용 중인 기능>의 <문제>를 해결한다 (2.21.0)` |
 
 ## Version Table
 
@@ -105,7 +121,7 @@ Shipping follows the `git-ship` skill (load it) for branch policy, pathspec comm
 
 ## Commit Message
 
-Subject follows the repo's `git log` convention (younsl/addons: `[<component>] chore(deps): bump <chart> to <new version>`). Body:
+Subject follows Title above, with the repo's `git log` prefix (younsl/addons: `[<component>] chore(deps): <what the bump brings> (<chart> <new version>)`). Body:
 
 ```
 * Bump <component> from <old version> to <new version> (<environments>)
@@ -131,4 +147,5 @@ Subject follows the repo's `git log` convention (younsl/addons: `[<component>] c
 - Bumped version matches a real, published version in the upstream registry
 - `Chart.lock`, when tracked, lists the new dependency version
 - `git diff` shows only version-related line changes: no unrelated modifications
+- The MR/PR title still explains the change with its version removed, and names nothing the repo's values leave off
 - After shipping: `git rev-parse @{u}` equals `HEAD`, the MR/PR description contains the version table with a row for every bumped dependency and environment group, and exactly one release notes `<details>` block with a subheading for every release in the range
