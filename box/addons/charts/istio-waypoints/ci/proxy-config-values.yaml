@@ -1,0 +1,42 @@
+# CI test values for istio-waypoints chart: ProxyConfig scoped to waypoints
+
+waypoints:
+  backend:
+    namespace: backend
+    name: waypoint
+  backend-orders:
+    namespace: backend
+    name: orders-waypoint
+    waypointFor: all
+  frontend:
+    namespace: frontend
+    name: waypoint
+
+proxyConfigs:
+  # Test: applies only to backend/waypoint, so only its Gateway gets the checksum
+  backend-waypoint:
+    namespace: backend
+    selector:
+      matchLabels:
+        gateway.networking.k8s.io/gateway-name: waypoint
+    concurrency: 2
+    environmentVariables:
+      EXIT_ON_ZERO_ACTIVE_CONNECTIONS: "true"
+    image:
+      imageType: distroless
+
+  # Test: concurrency 0 is rendered, not treated as unset
+  frontend-waypoint:
+    namespace: frontend
+    labels:
+      example.com/team: frontend
+    selector:
+      matchLabels:
+        gateway.networking.k8s.io/gateway-name: waypoint
+    concurrency: 0
+
+  # Test: disabled entry renders nothing
+  disabled:
+    enabled: false
+    namespace: backend
+    concurrency: 8

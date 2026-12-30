@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700">
+<defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#141414" stroke-width="1"/></pattern><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f8f8f"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3291ff"/></marker></defs>
+<rect width="1200" height="700" fill="#000"/><rect width="1200" height="700" fill="url(#g)"/>
+<rect x="1032" y="28" width="136" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/><text x="1100" y="47" fill="#a1a1a1" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" text-anchor="middle">Observability</text>
+<text x="40" y="66" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="28" font-weight="600">One batched call and a SQL text cache cut PI calls to 3 + N per instance</text>
+<text x="40" y="98" fill="#8f8f8f" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="17">aurora-database-insights-exporter 0.2.0, one collection cycle per instance</text>
+<rect x="40" y="290" width="190" height="170" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<image x="62" y="310" width="36" height="36" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHJvbGU9ImltZyIgdmlld0JveD0iLTMuOTQgLTEuNDQgNDM4LjYyIDQzMi44NyI+PHBhdGggZmlsbD0iI0U3NTIyNSIgZD0iTTIxNS45MjYgNy4wNjhjMTE1LjY4NC4wMjQgMjEwLjYzOCA5My43ODQgMjEwLjQ5MyAyMDcuODQ0LS4xNDggMTE1Ljc5My05NC43MTMgMjA4LjI1Mi0yMTIuOTEyIDIwOC4xNjlDOTcuOTUgNDIzIDQuNTIgMzI5LjE0MyA0LjYwMSAyMTMuMjIxIDQuNjggOTkuODY3IDk5LjgzMyA3LjA0NCAyMTUuOTI2IDcuMDY4em0tNjMuOTQ3IDczLjAwMWMyLjY1MiAxMi45NzguMDc2IDI1LjA4Mi0zLjg0NiAzNi45ODgtMi43MTYgOC4yNDQtNi40NyAxNi4xODMtOC43MTEgMjQuNTM5LTMuNjk0IDEzLjc2OS03Ljg4NSAyNy42MTktOS40MjIgNDEuNzAxLTIuMjEgMjAuMjUgNS43OTUgMzguMDg2IDE5LjQ5MyA1NS44MjJMODYuNTI3IDIyNS45NGMuMTEgMS45NzgtLjAwNyAyLjcyNy4yMSAzLjM2MSA1Ljk2OCAxNy40MyAxNi40NzEgMzIuMTE1IDI4LjI0MyA0NS45NTcgMS4yNDYgMS40NjUgNC4wODIgMi4yMTcgNi4xODIgMi4yMjEgNjIuNzgyLjExNSAxMjUuNTY1LjEwOSAxODguMzQ3LjAyOCAxLjk0OC0uMDAzIDQuNTQ2LS4zNjkgNS43NDEtMS42MTggMTMuNDU2LTE0LjA2MyAyMy43NDYtMzAuMDc5IDMwLjE3OS01MC4yNTdsLTY2LjY1OCAxMi45NzZjNC4zOTctOC41NjcgOS40MTctMTYuMSAxMi4zMDItMjQuMzc3IDkuODY5LTI4LjMxNSA1Ljc3OS01NS42OS04LjM4Ny04MS41MDktMTEuMzY4LTIwLjcyLTIxLjg1NC00MS4zNDktMTYuMTgzLTY2LjMyLTEyLjAwNSAxMS43ODYtMTYuNjE1IDI2Ljc5LTE5LjU0MSA0Mi4yNTMtMi44ODIgMTUuMjMtNC41OCAzMC42ODQtNi44MTEgNDYuMTM2LS4zMTctLjQ2Ny0uNzI4LS44MTEtLjc5Mi0xLjIxMi0uMjU4LTEuNjIxLS40OTktMy4yNTUtLjU4Ny00Ljg5My0xLjM1NS0yNS4zMS02LjMyOC00OS42OTYtMTYuODIzLTcyLjk4Ny02LjE3OC0xMy43MS0xMi45OS0yNy43MjctNi42MjItNDQuMDgxLTQuMzEgMi4yNTktOC4yMDUgNC41MDUtMTAuOTk3IDcuNzExLTguMzMzIDkuNTY5LTExLjc3OSAyMS4wNjItMTIuNjY2IDMzLjY0NS0uNzU3IDEwLjc1LTEuNzk2IDIxLjU1Mi0zLjgwMSAzMi4xMjMtMi4xMDcgMTEuMTA5LTUuNDQ4IDIxLjk5OC0xMi45NTYgMzIuMjA5LTMuMDMzLTIxLjgxLTMuMzctNDMuMzgtMjIuOTI4LTU3LjIzN3ptMTYxLjg3NyAyMTYuNTIzSDExNi45NDJ2MzQuMDA3aDE5Ni45MTR2LTM0LjAwN3ptLTE1Ny44NzEgNTEuNTc1Yy0uMTYzIDI4LjMxNyAyOC44NTEgNDkuNDE0IDY0LjcwOSA0Ny44ODMgMjkuNzE2LTEuMjY5IDU2LjAxNi0yNC41MSA1My43NTUtNDcuODgzSDE1NS45ODV6Ii8+PC9zdmc+"/>
+<text x="108" y="333" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">SCRAPE</text>
+<text x="62" y="385" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="19" font-weight="600">Prometheus</text>
+<text x="62" y="413" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">GET /metrics</text>
+<text x="62" y="437" fill="#8f8f8f" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">no PI call on scrape</text>
+<rect x="280" y="130" width="500" height="470" rx="10" fill="#050505" stroke="#2e2e2e"/>
+<text x="300" y="158" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">ADIE POD (LEADER)</text>
+<rect x="300" y="290" width="200" height="170" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="320" y="318" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">STATE</text>
+<text x="320" y="352" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="19" font-weight="600">Metric registry</text>
+<text x="320" y="380" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">cached gauges</text>
+<text x="320" y="404" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">db_load from total</text>
+<rect x="550" y="180" width="210" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="570" y="206" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">EVERY 300S</text>
+<text x="570" y="240" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="19" font-weight="600">Discovery loop</text>
+<rect x="550" y="290" width="210" height="170" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="570" y="318" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">EVERY 60S</text>
+<text x="570" y="352" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="19" font-weight="600">Collection cycle</text>
+<text x="570" y="380" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">per instance,</text>
+<text x="570" y="404" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">bounded concurrency</text>
+<rect x="550" y="490" width="210" height="90" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="570" y="516" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">NEW IN 0.2.0</text>
+<text x="570" y="550" fill="#fff" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="19" font-weight="600">SQL text cache</text>
+<text x="570" y="572" fill="#8f8f8f" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">100 per instance, LRU</text>
+<rect x="830" y="130" width="340" height="470" rx="10" fill="#050505" stroke="#2e2e2e"/>
+<text x="850" y="158" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">AWS APIS</text>
+<rect x="850" y="180" width="300" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="870" y="204" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">RDS</text>
+<text x="870" y="230" fill="#fff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600">DescribeDBInstances</text>
+<text x="870" y="251" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">instance list</text>
+<rect x="850" y="290" width="300" height="80" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="870" y="314" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">PI</text>
+<circle cx="1124" cy="310" r="12" fill="none" stroke="#3291ff" stroke-width="1.5"/><text x="1124" y="315" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" text-anchor="middle">1</text>
+<text x="870" y="340" fill="#fff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600">GetResourceMetrics</text>
+<text x="870" y="361" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">1 call: total, wait event, user, host, db</text>
+<rect x="850" y="380" width="300" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="870" y="404" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">PI</text>
+<circle cx="1124" cy="400" r="12" fill="none" stroke="#8f8f8f" stroke-width="1.5"/><text x="1124" y="405" fill="#8f8f8f" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" text-anchor="middle">2</text>
+<text x="870" y="430" fill="#fff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600">DescribeDimensionKeys</text>
+<text x="870" y="451" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">2 calls: db.sql_tokenized, db.sql</text>
+<rect x="850" y="490" width="300" height="90" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="870" y="514" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="1">PI</text>
+<circle cx="1124" cy="510" r="12" fill="none" stroke="#3291ff" stroke-width="1.5"/><text x="1124" y="515" fill="#3291ff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" text-anchor="middle">3</text>
+<text x="870" y="540" fill="#fff" font-family="&quot;Geist Mono&quot;,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="17" font-weight="600">GetDimensionKeyDetails</text>
+<text x="870" y="561" fill="#a1a1a1" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="14">N calls, cache miss only</text>
+<path d="M230 375L300 375" stroke="#8f8f8f" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+<path d="M550 375L500 375" stroke="#8f8f8f" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+<path d="M760 220L850 220" stroke="#8f8f8f" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+<path d="M655 260L655 290" stroke="#8f8f8f" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+<path d="M760 330L850 330" stroke="#3291ff" stroke-width="2" fill="none" marker-end="url(#ab)"/>
+<path d="M760 420L850 420" stroke="#8f8f8f" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+<path d="M655 460L655 490" stroke="#3291ff" stroke-width="2" fill="none" marker-end="url(#ab)"/>
+<path d="M760 535L850 535" stroke="#3291ff" stroke-width="2" fill="none" marker-end="url(#ab)"/>
+<text x="40" y="655" fill="#8f8f8f" font-family="Geist,Inter,-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Helvetica,Arial,sans-serif" font-size="16">PI calls per instance per cycle: 6 + N in 0.1.3, 3 + N in 0.2.0. N is the top SQL count not cached yet, at most top_sql_limit (10).</text>
+</svg>

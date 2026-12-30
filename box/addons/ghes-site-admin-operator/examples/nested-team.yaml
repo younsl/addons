@@ -1,0 +1,13 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Team
+metadata:
+  name: platform-sre
+spec:
+  organization: acme
+  name: Platform SRE
+  parentTeam: platform
+  maintainers:
+    - alice
+  members:
+    - dave
+  deletionPolicy: Delete

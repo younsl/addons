@@ -1,0 +1,16 @@
+{
+  "name": "younsl",
+  "owner": {
+    "name": "younsl"
+  },
+  "metadata": {
+    "description": "SRE skill stacks for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "toil",
+      "source": "./toil",
+      "description": "Conventions, verification gates, and guarded workflows for SRE work across Kubernetes, Helm, Terraform, observability, CI, and releases."
+    }
+  ]
+}

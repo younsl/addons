@@ -1,0 +1,9 @@
+[project]
+name = "addons-site"
+version = "0.0.0"
+description = "Docs site for younsl/addons"
+requires-python = ">=3.13"
+dependencies = ["zensical==0.1.7"]
+
+[tool.uv]
+package = false

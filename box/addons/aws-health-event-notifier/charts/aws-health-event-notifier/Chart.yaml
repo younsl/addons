@@ -1,0 +1,30 @@
+apiVersion: v2
+name: aws-health-event-notifier
+description: Receives AWS Health events and posts them to Slack
+type: application
+deprecated: false
+version: 0.8.0
+appVersion: "0.5.0"
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/aws-health-event-notifier
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl
+keywords:
+  - aws
+  - aws-health
+  - slack
+  - notifier
+  - webhook
+  - observability
+annotations:
+  artifacthub.io/changes: |
+    - kind: added
+      description: "operationMode value (account or organization), account by default. organization reads events for every account in the AWS organization and requires appVersion 0.5.0"
+    - kind: added
+      description: "filter.allowAccounts and filter.denyAccounts values, accepted only when operationMode is organization"
+    - kind: changed
+      description: "appVersion 0.5.0"
+  artifacthub.io/license: Apache-2.0

@@ -1,0 +1,25 @@
+[package]
+name = "ghes-site-admin-operator-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Web console of ghes-site-admin-operator: the React bundle built from web/, embedded and served by the operator"
+repository.workspace = true
+publish = false
+
+[lib]
+name = "ghes_site_admin_operator_ui"
+path = "src/lib.rs"
+
+[dependencies]
+axum.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tower.workspace = true
+http-body-util.workspace = true
+
+[lints]
+workspace = true

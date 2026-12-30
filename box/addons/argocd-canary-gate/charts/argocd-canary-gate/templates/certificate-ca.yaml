@@ -1,0 +1,24 @@
+{{- if and .Values.webhook.certManager.enabled (not .Values.webhook.certManager.issuerRef) }}
+{{- $fullName := include "argocd-canary-gate.fullname" . -}}
+{{- $duration := printf "%dh" (mul (int .Values.webhook.certValidityDays) 24) -}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-ca" $fullName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "argocd-canary-gate.labels" . | nindent 4 }}
+spec:
+  isCA: true
+  commonName: {{ printf "%s-ca" $fullName }}
+  secretName: {{ printf "%s-ca" $fullName }}
+  duration: {{ $duration }}
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always
+  issuerRef:
+    kind: Issuer
+    group: cert-manager.io
+    name: {{ printf "%s-selfsigned" $fullName }}
+{{- end }}

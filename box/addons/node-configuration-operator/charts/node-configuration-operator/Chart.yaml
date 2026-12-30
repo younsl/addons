@@ -1,0 +1,24 @@
+apiVersion: v2
+name: node-configuration-operator
+description: Continuously reconciles the OS configuration of EKS managed node group nodes from NodeConfiguration custom resources
+type: application
+deprecated: false
+version: 0.4.0
+appVersion: "0.3.1"
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/node-configuration-operator
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl
+keywords:
+  - eks
+  - kubernetes
+  - node
+  - hardening
+  - operator
+annotations:
+  artifacthub.io/changes: |
+    - kind: added
+      description: "dnsPolicy and dnsConfig values for the controller and agent.dnsPolicy and agent.dnsConfig for the agent, all omitted by default so the Kubernetes default (ClusterFirst) applies"

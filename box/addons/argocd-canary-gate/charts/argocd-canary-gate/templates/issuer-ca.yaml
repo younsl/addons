@@ -1,0 +1,13 @@
+{{- if and .Values.webhook.certManager.enabled (not .Values.webhook.certManager.issuerRef) }}
+{{- $fullName := include "argocd-canary-gate.fullname" . -}}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ printf "%s-ca" $fullName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "argocd-canary-gate.labels" . | nindent 4 }}
+spec:
+  ca:
+    secretName: {{ printf "%s-ca" $fullName }}
+{{- end }}

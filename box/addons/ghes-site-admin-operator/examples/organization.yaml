@@ -1,0 +1,12 @@
+apiVersion: ghes-site-admin-operator.sh/v1alpha1
+kind: Organization
+metadata:
+  name: acme
+spec:
+  organization: acme
+  owners:
+    - alice
+  members:
+    - bob
+    - carol
+    - dave

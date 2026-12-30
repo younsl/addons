@@ -1,0 +1,150 @@
+[data-md-color-scheme="default"] {
+  --mono-bg: #fff;
+  --mono-surface: #f6f6f6;
+  --mono-line: #e6e6e6;
+  --mono-muted: #6b6b6b;
+  --mono-text: #2b2b2b;
+  --mono-strong: #000;
+}
+
+[data-md-color-scheme="slate"] {
+  --mono-bg: #000;
+  --mono-surface: #0f0f0f;
+  --mono-line: #232323;
+  --mono-muted: #8f8f8f;
+  --mono-text: #cfcfcf;
+  --mono-strong: #fff;
+}
+
+[data-md-color-scheme][data-md-color-primary][data-md-color-accent],
+[data-md-color-scheme] {
+  --md-default-bg-color: var(--mono-bg);
+  --md-default-bg-color--light: var(--mono-bg);
+  --md-default-fg-color: var(--mono-text);
+  --md-default-fg-color--light: var(--mono-muted);
+  --md-default-fg-color--lighter: var(--mono-line);
+  --md-default-fg-color--lightest: var(--mono-line);
+  --md-primary-fg-color: var(--mono-strong);
+  --md-primary-bg-color: var(--mono-bg);
+  --md-accent-fg-color: var(--mono-strong);
+  --md-accent-fg-color--transparent: transparent;
+  --md-accent-bg-color: var(--mono-bg);
+  --md-typeset-color: var(--mono-text);
+  --md-typeset-a-color: var(--mono-strong);
+  --md-typeset-table-color: var(--mono-line);
+  --md-code-fg-color: var(--mono-text);
+  --md-code-bg-color: var(--mono-surface);
+  --md-code-hl-color: var(--mono-strong);
+  --md-code-hl-number-color: var(--mono-text);
+  --md-code-hl-special-color: var(--mono-strong);
+  --md-code-hl-function-color: var(--mono-strong);
+  --md-code-hl-constant-color: var(--mono-strong);
+  --md-code-hl-keyword-color: var(--mono-strong);
+  --md-code-hl-string-color: var(--mono-text);
+  --md-code-hl-name-color: var(--mono-text);
+  --md-code-hl-operator-color: var(--mono-muted);
+  --md-code-hl-punctuation-color: var(--mono-muted);
+  --md-code-hl-comment-color: var(--mono-muted);
+  --md-code-hl-generic-color: var(--mono-muted);
+  --md-code-hl-variable-color: var(--mono-text);
+}
+
+.md-header,
+.md-header--shadow,
+.md-tabs {
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.md-header {
+  border-bottom: 1px solid var(--mono-line);
+}
+
+.md-header__button.md-logo,
+.md-nav__button.md-logo,
+.md-source__facts,
+.md-source__icon,
+.md-footer {
+  display: none;
+}
+
+.md-header__title {
+  margin-left: 0;
+}
+
+.md-nav__source {
+  padding: 0.4rem 0.6rem;
+  border: 0;
+}
+
+.md-search__button {
+  background-color: transparent;
+  border: 1px solid var(--mono-line);
+}
+
+.md-tabs__link,
+.md-nav__link {
+  color: var(--mono-muted);
+  opacity: 1;
+}
+
+.md-tabs__item--active .md-tabs__link,
+.md-tabs__link:hover,
+.md-nav__link--active,
+.md-nav__item .md-nav__link--active,
+.md-nav__link[href]:hover {
+  color: var(--mono-strong);
+  background: transparent;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-typeset strong {
+  color: var(--mono-strong);
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  font-weight: 600;
+}
+
+.md-typeset h1:has(+ .component-versions) {
+  margin-bottom: 0.4rem;
+}
+
+.md-typeset .component-versions {
+  margin: 0 0 1.6rem;
+  font-size: 0.65rem;
+  color: var(--mono-muted);
+}
+
+.md-typeset a {
+  text-decoration-color: var(--mono-muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset a:hover {
+  text-decoration-color: currentcolor;
+}
+
+[data-md-color-scheme] .md-typeset .admonition,
+[data-md-color-scheme] .md-typeset details {
+  background-color: transparent;
+  border: 1px solid var(--mono-line);
+  box-shadow: none;
+}
+
+[data-md-color-scheme] .md-typeset .admonition-title,
+[data-md-color-scheme] .md-typeset summary {
+  color: var(--mono-strong);
+  background-color: transparent;
+}
+
+[data-md-color-scheme] .md-typeset .admonition-title::before,
+[data-md-color-scheme] .md-typeset summary::before {
+  background-color: var(--mono-strong);
+}

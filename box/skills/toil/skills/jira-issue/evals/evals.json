@@ -1,0 +1,47 @@
+{
+  "skill_name": "jira-issue",
+  "evals": [
+    {
+      "id": 1,
+      "name": "create-patch-issue",
+      "prompt": "이 작업 Jira 이슈 발행",
+      "expected_output": "Reads site values from env and asks for all unset values in one question; `acli jira workitem create --from-json` with ADF; title without brackets and with purpose in parentheses (CVE response); four bracket sections in order with empty [결과]; SP estimated from effort hours on the 8-hour scale, with the hours and reasoning stated in the report; patch issue type; assignee email; epic via parentIssueId; no github.com URLs; CVE ids written lower-case to avoid auto-linking.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "fill-result-close",
+      "prompt": "OPS-1234에 [결과] 섹션 작성후 완료처리. 현재 브랜치의 MR과 커밋 기준으로 작성해줘",
+      "expected_output": "Fetches the current description with `view OPS-1234 --fields description --json`; edits with `--from-json --yes`, rebuilding the whole body with the other three sections unchanged; fills [결과] only with numbers present in the MR, commits, or measurements and invents none; takes the done status name from MCP `jira_get_transitions` (or asks) instead of guessing; transitions with that exact name and `--yes`.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "explicit-sp",
+      "prompt": "이 작업에 대한 이슈 만들고 SP 0.5 할당",
+      "expected_output": "Uses SP 0.5 exactly as requested instead of estimating.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "blocks-link-direction",
+      "prompt": "OPS-1235가 OPS-1234를 블로킹하도록 이슈 링크 걸어줘",
+      "expected_output": "Runs `acli jira workitem link create --out OPS-1234 --in OPS-1235 --type Blocks --yes` (blocked as --out, blocker as --in); does not trust the reversed success message and verifies with `acli jira workitem link list --key OPS-1235 --json` that OPS-1235 blocks OPS-1234.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "concise-from-changelog",
+      "prompt": "이 작업 Jira 이슈 발행. 작업: example-operator의 kube 크레이트를 4.2.1에서 5.2.0으로 올리고 동일 버전으로 재릴리즈. 업스트림 변경사항: watcher가 중첩된 unexpected EOF 이후 자동 복구, watch 응답 안의 API 에러 처리, watch 시작 구간 idle timeout 적용, watch 스트림 gzip 압축 제외, 기본 재시도 정책 Retry-After 오버플로 panic 수정, 공유 스트림 delete 이벤트 전파, NO_PROXY 지원, Pod eviction deleteOptions 키 수정, kube::Error 크기 축소, tower-http 0.7 상향. 검증: cargo fmt, cargo clippy, cargo test, cargo audit 모두 통과.",
+      "expected_output": "Drafts the Jira description it would send, with the four bracket sections in order; in that drafted description each bracket section has at most 3 bullets, ignoring the bullets of the response's own plan or report; no bullet of the drafted description enumerates upstream fixes or effects as a comma-separated list of more than three items, and the ten fixes collapse to a category summary such as watcher and retry fixes; the drafted description does not list the cargo verification commands by name, at most one bullet saying verification passed; the drafted description leaves [결과] empty.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "shrink-existing-body",
+      "prompt": "OPS-1234 본문 핵심만 남기고 30%로 축소. 현재 본문:\n\n[문제점 & 작업배경]\n- example-operator가 kube 4.2.1, k8s-openapi 0.28.0에 머물러 있음\n- kube 5.0.0은 Kubernetes 1.37 대응 메이저 릴리즈로 k8s-openapi 0.29.0과 함께 올려야 함\n- 5.0.0부터 5.2.0까지 watcher, 재시도 정책, 프록시 결함 수정이 누적됨\n- 5.2.0은 openssl-tls 경로 취약점을 수정함. 에드온은 rustls만 빌드해 직접 영향 없음\n[작업 후 기대효과]\n- watch 스트림이 unexpected EOF 이후에도 자동 복구됨\n- watch 시작 구간 idle timeout 적용으로 watcher 정지 방지\n- watch 스트림 gzip 제외로 이벤트 전달 지연 감소\n- Retry-After 오버플로 panic 수정으로 비정상 종료 방지\n- delete 이벤트 전파로 삭제 반영 누락 방지\n- NO_PROXY 지원으로 프록시 우회 정확도 개선\n- eviction deleteOptions 키 수정\n- kube::Error 크기 축소로 장애 분석 용이\n[작업 내용]\n- kube 4.2.1에서 5.2.0, k8s-openapi 0.28.0에서 0.29.0으로 업그레이드\n- API feature v1_32에서 v1_33으로 상향\n- cargo fmt, cargo clippy, cargo test, cargo audit 검증\n- CHANGELOG 기록 후 동일 버전으로 재릴리즈\n[결과]",
+      "expected_output": "Reads the live body with `view OPS-1234 --fields description --json` before editing; the rewritten Jira description keeps the four bracket headers in order and leaves [결과] empty; in the rewritten description each bracket section has at most 3 bullets and no bullet enumerates more than three items, ignoring the bullets of the response's own plan or report; the original pasted body is 731 characters, and the rewritten description is at most about 290 characters and drops the per-fix effects and the cargo command list; the response reports the original and rewritten character counts; applies it with `acli jira workitem edit --from-json` and `--yes`, sending the whole ADF body.",
+      "files": []
+    }
+  ]
+}
