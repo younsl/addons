@@ -658,6 +658,12 @@
     "securityContext": {
       "type": "object"
     },
+    "priorityClassName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "nodeSelector": {
       "type": [
         "object",
@@ -691,6 +697,7 @@
             "dnsPolicy",
             "imagePullSecrets",
             "nodeSelector",
+            "priorityClassName",
             "securityContext",
             "serviceAccountName",
             "terminationGracePeriodSeconds",

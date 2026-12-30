@@ -317,6 +317,8 @@ securityContext:
     drop:
       - ALL
 
+# -- (string) PriorityClass name of the Pod. Empty omits it
+priorityClassName: ""
 # -- (object) Node selector
 nodeSelector: {}
 # -- (list) Tolerations
