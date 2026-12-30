@@ -2,6 +2,19 @@
 
 Notable changes to the kagent-gateway app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.6.0 (2026-12-30)
+
+One mention or alert can be answered by several Agents side by side.
+
+### Added
+
+- `spec.agentSelection` on AgentAccessPolicy. `All` sends a mention or alert to every `agentRefs` entry with a weight above `0` at once, and each Agent posts its own reply headed by its name. `Weighted` stays the default and draws one Agent as before. Needs the CRD of chart 0.8.0.
+- Every Agent takes its own concurrency slot and keeps its own session in a thread. An alert group is retried on the next resend only when every Agent failed.
+
+### Changed
+
+- `kagent_gateway_chat_sessions` counts one session per answering Agent instead of one per thread. The number is unchanged under `Weighted`.
+
 ## 0.5.0 (2026-12-02)
 
 Agent replies that hold a markdown table render as a native Slack table.

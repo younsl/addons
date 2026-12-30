@@ -21,10 +21,21 @@ pub struct Backend {
     pub weight: u32,
 }
 
+/// How many of a policy's Agents answer one mention or alert.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Selection {
+    /// One Agent, drawn by weight.
+    #[default]
+    Weighted,
+    /// Every Agent with a weight above 0, each with its own reply.
+    All,
+}
+
 /// What one policy decides: who may ask, and which Agents answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Policy {
     pub rule: Rule,
+    pub selection: Selection,
     pub backends: Vec<Backend>,
 }
 
@@ -113,6 +124,23 @@ pub fn pick_random(backends: &[Backend]) -> Option<&str> {
     pick(backends, rand::random_range(0..total))
 }
 
+/// Every Agent with a share, in the order the policy lists them.
+pub fn everyone(backends: &[Backend]) -> Vec<&str> {
+    backends
+        .iter()
+        .filter(|b| b.weight > 0)
+        .map(|b| b.agent.as_str())
+        .collect()
+}
+
+/// The Agents one alert goes to, empty when none has a share.
+pub fn select(selection: Selection, backends: &[Backend]) -> Vec<&str> {
+    match selection {
+        Selection::Weighted => pick_random(backends).into_iter().collect(),
+        Selection::All => everyone(backends),
+    }
+}
+
 /// Decides whether `user` may invoke the agent name `lookup` describes and
 /// returns the Agents that may answer. A name without a policy is answered by
 /// the Agent of that name. The error is the drop reason, which doubles as the
@@ -122,11 +150,12 @@ pub fn check(
     agent: &str,
     lookup: Lookup,
     user: &str,
-) -> Result<Vec<Backend>, &'static str> {
-    let (allowed, backends) = match lookup {
+) -> Result<(Selection, Vec<Backend>), &'static str> {
+    let (allowed, selection, backends) = match lookup {
         Lookup::Unsynced => return Err("policy_unsynced"),
         Lookup::Missing => (
             global.is_empty() || global.contains(user),
+            Selection::Weighted,
             vec![Backend {
                 agent: agent.to_string(),
                 weight: 1,
@@ -134,12 +163,12 @@ pub fn check(
         ),
         Lookup::Found(policy) => match policy.rule {
             Rule::Invalid => return Err("policy_invalid"),
-            Rule::AllowAll => (true, policy.backends),
-            Rule::Users(users) => (users.contains(user), policy.backends),
+            Rule::AllowAll => (true, policy.selection, policy.backends),
+            Rule::Users(users) => (users.contains(user), policy.selection, policy.backends),
         },
     };
     if allowed {
-        Ok(backends)
+        Ok((selection, backends))
     } else {
         Err("user_denied")
     }
@@ -188,6 +217,7 @@ mod tests {
     fn found(rule: Rule) -> Lookup {
         Lookup::Found(Policy {
             rule,
+            selection: Selection::All,
             backends: backends(&[("a-v1", 9), ("a-v2", 1)]),
         })
     }
@@ -196,7 +226,7 @@ mod tests {
     fn missing_policy_falls_back_to_the_global_list_and_the_name() {
         assert_eq!(
             check(&set(&[]), "a", Lookup::Missing, "U1"),
-            Ok(backends(&[("a", 1)]))
+            Ok((Selection::Weighted, backends(&[("a", 1)])))
         );
         assert!(check(&set(&["U1"]), "a", Lookup::Missing, "U1").is_ok());
         assert_eq!(
@@ -210,7 +240,7 @@ mod tests {
         let users = found(Rule::Users(set(&["U2"])));
         assert_eq!(
             check(&set(&["U1"]), "a", users.clone(), "U2"),
-            Ok(backends(&[("a-v1", 9), ("a-v2", 1)]))
+            Ok((Selection::All, backends(&[("a-v1", 9), ("a-v2", 1)])))
         );
         assert_eq!(
             check(&set(&["U1"]), "a", users.clone(), "U1"),
@@ -303,6 +333,16 @@ mod tests {
             assert_eq!(pick_random(&b), Some("on"));
         }
         assert_eq!(pick_random(&backends(&[("off", 0)])), None);
+    }
+
+    #[test]
+    fn select_takes_one_or_every_agent_with_a_share() {
+        let b = backends(&[("a", 1), ("off", 0), ("b", 9)]);
+        assert_eq!(select(Selection::All, &b), vec!["a", "b"]);
+        assert_eq!(select(Selection::Weighted, &b).len(), 1);
+        let none = backends(&[("off", 0)]);
+        assert_eq!(select(Selection::All, &none), [] as [&str; 0]);
+        assert_eq!(select(Selection::Weighted, &none), [] as [&str; 0]);
     }
 
     #[test]

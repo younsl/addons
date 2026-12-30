@@ -33,7 +33,7 @@ spec:
 - `match.slackChannels` takes mentions in these channels (names or conversation IDs).
 - `match.alertLabel` takes alerts whose label carries one of these values.
 - `alertChannel` is where those alerts thread. Without it, the matched label value names the channel.
-- `agentRefs` are the Agents that answer.
+- `agentRefs` are the Agents that answer, and `agentSelection` whether one of them answers or all of them do.
 - `chat` says who may mention: `allowedUsers` (Slack member IDs) or `allowAll: true`.
 
 `CHAT_AGENT_MAP`, `CHAT_CHANNELS`, `KAGENT_AGENT_ROUTING_MAP`, `SLACK_CHANNEL_MAP`, and `CHAT_ALLOWED_USERS` are ignored while policies route. The gateway logs a warning at startup when any of them is still set.
@@ -54,6 +54,26 @@ spec:
     - {group: kagent.dev, kind: Agent, name: aws-alert-triage-agent, namespace: kagent, weight: 90}
     - {group: kagent.dev, kind: Agent, name: aws-alert-triage-agent-v2, namespace: kagent, weight: 10}
 ```
+
+## Answering with every Agent
+
+> Available since app version 0.6.0.
+
+`agentSelection: All` sends one mention or alert to every Agent with a weight above `0` at once, and each posts its own reply in the thread, headed by its Agent name. Use it to compare two models on the same input. The default, `Weighted`, draws one Agent as described above.
+
+```yaml
+spec:
+  agentSelection: All
+  agentRefs:
+    - {group: kagent.dev, kind: Agent, name: aws-alert-triage-agent, namespace: kagent, weight: 1}
+    - {group: kagent.dev, kind: Agent, name: aws-alert-triage-agent-qwen, namespace: kagent, weight: 1}
+```
+
+- Weights only turn an Agent on or off. `0` leaves it out.
+- Each Agent keeps its own session in a thread, so a follow-up mention continues both conversations.
+- Each run takes its own slot, so two Agents need two free slots of `MAX_CONCURRENT_ANALYSES` or `MAX_CONCURRENT_CHATS` to run side by side. With fewer, they run one after another under the same deadline.
+- One Agent failing does not hold back the others. An alert group is retried on the next resend only when every Agent failed.
+- Model cost is paid once per Agent.
 
 ## Chart values
 
@@ -90,7 +110,7 @@ agentAccessPolicies:
 
 | Situation | Outcome |
 |-----------|---------|
-| Matched, user in `allowedUsers` or `allowAll: true` | Answered by an Agent from `agentRefs` |
+| Matched, user in `allowedUsers` or `allowAll: true` | Answered by an Agent from `agentRefs`, or by all of them with `agentSelection: All` |
 | Matched, user not in `allowedUsers` | Refused as `user_denied`, no reply and no hint |
 | No policy matches the channel | Refused as `channel_denied`, with the denied hint |
 | No policy matches the alert | Not analysed, skip reason `unrouted` |
@@ -120,4 +140,4 @@ Enabling the feature creates a Role and RoleBinding in `kagent.namespace` (read 
 
 ## Conclusion
 
-With access policies on, each `AgentAccessPolicy` is one route: what it matches, where alerts thread, which Agents answer by weight, and who may ask. Routing lives in one validated, watched place instead of several env tables, single-object mistakes are rejected by CEL at apply time, conflicts show as `Accepted=False`, and anything no policy matches is dropped. Add a `*` catch-all policy when a default is wanted.
+With access policies on, each `AgentAccessPolicy` is one route: what it matches, where alerts thread, which Agents answer, and who may ask. Routing lives in one validated, watched place instead of several env tables, single-object mistakes are rejected by CEL at apply time, conflicts show as `Accepted=False`, and anything no policy matches is dropped. Add a `*` catch-all policy when a default is wanted.

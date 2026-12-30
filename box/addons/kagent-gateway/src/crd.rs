@@ -30,7 +30,7 @@ pub const AGENT_KIND: &str = "Agent";
     namespaced,
     status = "AgentAccessPolicyStatus",
     derive = "PartialEq",
-    doc = "Routes Slack mentions and alerts to kagent Agents, like a Gateway API route, and decides which Slack members may invoke them. spec.match picks the mentions and alerts the policy takes, agentRefs the Agents that answer by weight. Anything no policy matches is dropped.",
+    doc = "Routes Slack mentions and alerts to kagent Agents, like a Gateway API route, and decides which Slack members may invoke them. spec.match picks the mentions and alerts the policy takes, agentRefs the Agents that answer, and agentSelection whether one of them answers by weight or all of them do. Anything no policy matches is dropped.",
     printcolumn = r#"{"name":"AllowAll","type":"boolean","jsonPath":".spec.chat.allowAll"}"#,
     printcolumn = r#"{"name":"Agents","type":"string","jsonPath":".spec.agentRefs[*].name"}"#,
     printcolumn = r#"{"name":"Accepted","type":"string","jsonPath":".status.conditions[?(@.type==\"Accepted\")].status"}"#,
@@ -59,8 +59,21 @@ pub struct AgentAccessPolicySpec {
     #[schemars(length(min = 1, max = 16))]
     #[x_kube(validation = Rule::new("self.all(a, self.exists_one(b, b.name == a.name)) && self.exists(a, !has(a.weight) || a.weight > 0) && self.map(a, a.namespace).all(n, n == self[0].namespace)").message("agentRefs must name each Agent once, give at least one a weight above 0, and share one namespace"))]
     pub agent_refs: Vec<AgentRef>,
+    /// How many `agentRefs` answer one mention or alert. `Weighted` draws one
+    /// by weight. `All` sends it to every Agent with a weight above 0, and
+    /// each posts its own reply, for example to compare two models.
+    #[serde(default)]
+    pub agent_selection: AgentSelection,
     /// Who may invoke the agent name through a Slack mention.
     pub chat: ChatAccess,
+}
+
+/// How many Agents answer one mention or alert.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
+pub enum AgentSelection {
+    #[default]
+    Weighted,
+    All,
 }
 
 /// Which mentions and alerts a policy takes. When two policies claim the

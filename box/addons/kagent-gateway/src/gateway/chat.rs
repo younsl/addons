@@ -6,14 +6,16 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::future::join_all;
 use regex::Regex;
+use tokio::sync::OnceCell;
 use tokio::time::{Instant, sleep, timeout, timeout_at};
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, debug, error, info, info_span, warn};
 
-use super::{Gateway, GaugeGuard, korean_duration};
+use super::{Gateway, GaugeGuard, korean_duration, signed};
 use crate::a2a::{Progress, Request};
-use crate::access::{self, Backend, Lookup};
+use crate::access::{self, Backend, Lookup, Selection};
 use crate::config::ChatStatusStyle;
 use crate::observability::Metrics;
 use crate::slack::socket::{Event, Handler};
@@ -93,7 +95,7 @@ impl Handler for Arc<Gateway> {
             "socket event received"
         );
 
-        let (text, agent, backends) = match self.mention_text(&ev).await {
+        let (text, answerers) = match self.mention_text(&ev).await {
             Ok(accepted) => accepted,
             Err(reason) => {
                 self.metrics.chat_event(reason);
@@ -114,12 +116,11 @@ impl Handler for Arc<Gateway> {
             channel = ev.channel_id,
             thread_ts = ev.thread_ts,
             user = ev.user,
-            agent
+            agent = answerers.route
         );
         let g = self.clone();
-        self.tracker.spawn(
-            async move { g.handle_mention(ev, text, agent, backends).await }.instrument(span),
-        );
+        self.tracker
+            .spawn(async move { g.handle_mention(ev, text, answerers).await }.instrument(span));
     }
 }
 
@@ -135,15 +136,42 @@ struct Activity {
 
 type ProgressState = Arc<Mutex<Activity>>;
 
+/// Which Agents a mention may go to, as its route decided.
+struct Answerers {
+    /// The policy or agent name the mention was routed to.
+    route: String,
+    selection: Selection,
+    backends: Vec<Backend>,
+}
+
+/// One Agent answering a mention, with the session it continues.
+#[derive(Debug, PartialEq, Eq)]
+struct Pick {
+    agent: String,
+    session_key: String,
+    context_id: Option<String>,
+}
+
+/// One mention, shared by the agents answering it.
+struct Turn {
+    ev: Event,
+    text: String,
+    /// How many agents answer, which decides whether replies are labelled.
+    answering: usize,
+    started: Instant,
+    deadline: Instant,
+    /// Set once the working reaction was attempted.
+    reacted: OnceCell<()>,
+    /// The quoted alert, read once for every agent.
+    alert: OnceCell<Option<String>>,
+}
+
 impl Gateway {
     /// Applies the drop rules and returns the question with the leading
-    /// mention stripped, together with the agent that answers it. The error
+    /// mention stripped, together with the agents that may answer it. The error
     /// is the drop reason, and doubles as the metric label so every drop is
     /// visible without a log line.
-    async fn mention_text(
-        &self,
-        ev: &Event,
-    ) -> Result<(String, String, Vec<Backend>), &'static str> {
+    async fn mention_text(&self, ev: &Event) -> Result<(String, Answerers), &'static str> {
         let bot_user_id = self.bot_user_id();
         if ev.kind != "app_mention" {
             return Err("subtype");
@@ -174,15 +202,15 @@ impl Gateway {
         } else {
             Some(self.resolve_chat_agent(&ev.channel_id).await)
         };
-        let backends = match &route {
+        let (selection, backends) = match &route {
             Some(agent) => match self.user_allowed(agent, &ev.user) {
-                Ok(backends) => backends,
+                Ok(allowed) => allowed,
                 Err(reason) => {
                     self.metrics.chat_access_denied(agent, reason);
                     return Err(reason);
                 }
             },
-            None => Vec::new(),
+            None => (Selection::default(), Vec::new()),
         };
         if ev.thread_ts.is_empty() {
             return Err("not_in_thread");
@@ -200,19 +228,30 @@ impl Gateway {
         } else {
             self.chat_channel_allowed(&ev.channel_id).await
         };
-        let Some(agent) = route.filter(|_| channel_allowed) else {
+        let Some(route) = route.filter(|_| channel_allowed) else {
             return Err("channel_denied");
         };
         let text = Self::question(&ev.text, &bot_user_id);
         if text.is_empty() {
             return Err("empty");
         }
-        Ok((text, agent, backends))
+        Ok((
+            text,
+            Answerers {
+                route,
+                selection,
+                backends,
+            },
+        ))
     }
 
     /// Checks `user` against the agent's `AgentAccessPolicy`, or against
     /// `chat_allowed_users` when the agent has none or policies are off.
-    fn user_allowed(&self, agent: &str, user: &str) -> Result<Vec<Backend>, &'static str> {
+    fn user_allowed(
+        &self,
+        agent: &str,
+        user: &str,
+    ) -> Result<(Selection, Vec<Backend>), &'static str> {
         let lookup = self
             .access
             .get()
@@ -231,6 +270,41 @@ impl Gateway {
             );
         }
         access::check(&self.cfg.chat_allowed_users, agent, lookup, user)
+    }
+
+    /// Picks the Agents that answer a mention in `thread`. Under
+    /// [`Selection::All`] each one keeps a session of its own in the thread,
+    /// so a follow-up continues every conversation.
+    fn choose_agents(&self, thread: &str, answerers: &Answerers) -> Vec<Pick> {
+        let Answerers {
+            route,
+            selection,
+            backends,
+        } = answerers;
+        let everyone = access::everyone(backends);
+        if *selection == Selection::Weighted || everyone.is_empty() {
+            let (agent, context_id) = self.choose_agent(thread, route, backends);
+            return vec![Pick {
+                agent,
+                session_key: thread.to_string(),
+                context_id,
+            }];
+        }
+        let mut sessions = self.sessions.lock().expect("session store lock");
+        everyone
+            .into_iter()
+            .map(|agent| {
+                let session_key = format!("{thread}/{agent}");
+                let context_id = sessions
+                    .get(&session_key, Instant::now())
+                    .map(|s| s.context_id);
+                Pick {
+                    agent: agent.to_string(),
+                    session_key,
+                    context_id,
+                }
+            })
+            .collect()
     }
 
     /// Picks the Agent that answers a turn routed to `route`. A thread stays
@@ -308,21 +382,53 @@ impl Gateway {
         }
     }
 
-    /// Runs one turn: a status message goes up straight away, the agent runs
-    /// against the thread's session, and the status message is rewritten with
-    /// the answer.
-    #[allow(clippy::too_many_lines, clippy::significant_drop_tightening)]
-    async fn handle_mention(
-        self: Arc<Self>,
-        ev: Event,
-        text: String,
-        route: String,
-        backends: Vec<Backend>,
-    ) {
-        let deadline = Instant::now() + self.cfg.chat_timeout;
+    /// Answers one mention with every agent selected for it, all at once.
+    async fn handle_mention(self: Arc<Self>, ev: Event, text: String, answerers: Answerers) {
         let started = Instant::now();
-        let session_key = format!("{}/{}", ev.channel_id, ev.thread_ts);
-        let (agent, context_id) = self.choose_agent(&session_key, &route, &backends);
+        let picks = self.choose_agents(&format!("{}/{}", ev.channel_id, ev.thread_ts), &answerers);
+        let turn = Turn {
+            ev,
+            text,
+            answering: picks.len(),
+            started,
+            deadline: started + self.cfg.chat_timeout,
+            reacted: OnceCell::new(),
+            alert: OnceCell::new(),
+        };
+        join_all(picks.into_iter().map(|pick| {
+            let span = info_span!("turn", backend = pick.agent);
+            self.run_turn(&turn, pick).instrument(span)
+        }))
+        .await;
+
+        if !turn.reacted.initialized() {
+            return;
+        }
+        // The removal runs on its own budget: by the time it runs, the turn's
+        // deadline has often been consumed by the agent call the reaction was
+        // covering.
+        let removal =
+            self.slack
+                .remove_reaction(&turn.ev.channel_id, &turn.ev.ts, WORKING_REACTION);
+        match timeout(REACTION_TIMEOUT, removal).await {
+            Ok(Ok(())) => {}
+            Ok(Err(err)) => warn!(error = %err, "failed to remove working reaction"),
+            Err(_) => warn!("failed to remove working reaction: timed out"),
+        }
+    }
+
+    /// Runs one agent's turn: a status message goes up straight away, the
+    /// agent runs against its session of the thread, and the status message
+    /// is rewritten with the answer. Every agent takes a slot of its own, so
+    /// `MAX_CONCURRENT_CHATS` keeps bounding agent runs.
+    #[allow(clippy::too_many_lines, clippy::significant_drop_tightening)]
+    async fn run_turn(&self, turn: &Turn, pick: Pick) {
+        let Pick {
+            agent,
+            session_key,
+            context_id,
+        } = pick;
+        let (ev, started, deadline) = (&turn.ev, turn.started, turn.deadline);
 
         // The status message is posted before the slot is taken, so a mention
         // is acknowledged in the thread even while every slot is busy. It is
@@ -347,7 +453,11 @@ impl Gateway {
             self.metrics.chat_turn(&agent, "queue_timeout");
             error!(timeout = ?self.cfg.chat_timeout, "gave up waiting for a chat slot");
             status
-                .finish(":warning: 답변을 시작하지 못했습니다: 대화 슬롯이 모두 사용 중입니다.")
+                .finish(&signed(
+                    &agent,
+                    turn.answering,
+                    ":warning: 답변을 시작하지 못했습니다: 대화 슬롯이 모두 사용 중입니다.",
+                ))
                 .await;
             self.metrics
                 .chat_turn_duration
@@ -358,22 +468,17 @@ impl Gateway {
         self.metrics.chat_inflight.inc();
         let _inflight = GaugeGuard(&self.metrics.chat_inflight);
 
-        if let Err(err) = self
-            .slack
-            .add_reaction(&ev.channel_id, &ev.ts, WORKING_REACTION)
-            .await
-        {
-            warn!(error = %err, "failed to add working reaction");
-        }
+        turn.reacted.get_or_init(|| self.mark_working(ev)).await;
 
         // The alert is sent on every turn, not just the first: it is a few
         // hundred characters, and a session that has it already loses nothing
         // by seeing it again, while a session that lost it would answer about
         // nothing.
-        let alert_block = self.alert_context(&ev).await;
+        let alert_block = turn.alert.get_or_init(|| self.alert_context(ev)).await;
         let with_alert = alert_block.is_some();
-        let prompt = alert_block.map_or_else(
-            || self.chat_prompt(&text),
+        let text = &turn.text;
+        let prompt = alert_block.as_ref().map_or_else(
+            || self.chat_prompt(text),
             |block| self.chat_prompt(&format!("{block}\n\n{QUESTION_HEADING}\n{text}")),
         );
 
@@ -393,7 +498,6 @@ impl Gateway {
         });
 
         info!(
-            backend = agent,
             context_id = context_id.as_deref().unwrap_or(""),
             chars = text.chars().count(),
             "requesting chat turn"
@@ -401,7 +505,7 @@ impl Gateway {
         let req = Request {
             agent: agent.clone(),
             text: prompt,
-            context_id: context_id.clone(),
+            context_id,
             on_progress: Some(hook),
         };
         let result = self.chat_agent.send(req, deadline).await;
@@ -410,13 +514,7 @@ impl Gateway {
 
         match result {
             Ok(reply) => {
-                {
-                    let mut sessions = self.sessions.lock().expect("session store lock");
-                    sessions.put(&session_key, &agent, &reply.context_id, Instant::now());
-                    self.metrics
-                        .chat_sessions
-                        .set(i64::try_from(sessions.len()).unwrap_or(i64::MAX));
-                }
+                self.keep_session(&session_key, &agent, &reply.context_id);
                 self.metrics.chat_turn(&agent, "ok");
                 info!(
                     duration = ?elapsed,
@@ -425,34 +523,39 @@ impl Gateway {
                     chars = reply.text.chars().count(),
                     "chat turn completed"
                 );
-                status.finish(&self.truncate("chat", &reply.text)).await;
+                let answer = signed(&agent, turn.answering, &reply.text);
+                status.finish(&self.truncate("chat", &answer)).await;
             }
             Err(err) => {
                 self.metrics.chat_turn(&agent, "error");
                 error!(error = %err, duration = ?elapsed, "chat turn failed");
+                let reason = format!(":warning: 답변을 만들지 못했습니다. {}", err.user_message());
                 status
-                    .finish(&format!(
-                        ":warning: 답변을 만들지 못했습니다. {}",
-                        err.user_message()
-                    ))
+                    .finish(&signed(&agent, turn.answering, &reason))
                     .await;
             }
-        }
-
-        // The removal runs on its own budget: by the time it runs, the turn's
-        // deadline has often been consumed by the agent call the reaction was
-        // covering.
-        let removal = self
-            .slack
-            .remove_reaction(&ev.channel_id, &ev.ts, WORKING_REACTION);
-        match timeout(REACTION_TIMEOUT, removal).await {
-            Ok(Ok(())) => {}
-            Ok(Err(err)) => warn!(error = %err, "failed to remove working reaction"),
-            Err(_) => warn!("failed to remove working reaction: timed out"),
         }
         self.metrics
             .chat_turn_duration
             .observe(started.elapsed().as_secs_f64());
+    }
+
+    async fn mark_working(&self, ev: &Event) {
+        if let Err(err) = self
+            .slack
+            .add_reaction(&ev.channel_id, &ev.ts, WORKING_REACTION)
+            .await
+        {
+            warn!(error = %err, "failed to add working reaction");
+        }
+    }
+
+    fn keep_session(&self, key: &str, agent: &str, context_id: &str) {
+        let mut sessions = self.sessions.lock().expect("session store lock");
+        sessions.put(key, agent, context_id, Instant::now());
+        self.metrics
+            .chat_sessions
+            .set(i64::try_from(sessions.len()).unwrap_or(i64::MAX));
     }
 
     /// Renders what a mention carries besides the question: the alert the
@@ -1431,6 +1534,7 @@ mod tests {
             .insert("ops".into(), "C1".into());
         let users = |u: &str| Policy {
             rule: Rule::Users([u.to_string()].into()),
+            selection: Selection::default(),
             backends: Vec::new(),
         };
         g.set_access_policies(policy_source(
@@ -1481,6 +1585,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn selecting_all_answers_once_per_agent_and_keeps_each_session() {
+        use crate::access::{Policy, Rule};
+
+        let mut cfg = chat_config();
+        cfg.chat_access_policies = true;
+        let (g, slack, agent, metrics) = gateway(cfg);
+        g.set_access_policies(policy_source(
+            &[(
+                "triage",
+                Policy {
+                    rule: Rule::AllowAll,
+                    selection: Selection::All,
+                    backends: vec![
+                        backend("model-a", 1),
+                        backend("drained", 0),
+                        backend("model-b", 1),
+                    ],
+                },
+            )],
+            &[("triage", &["*"])],
+        ));
+        g.handle_event(mention("<@UBOT> first")).await;
+        while g.inflight() > 0 {
+            sleep(Duration::from_millis(5)).await;
+        }
+        let mut answers = updates(&slack);
+        answers.sort();
+        assert_eq!(
+            answers,
+            vec![
+                "*model-a*\n\n*Summary* all good",
+                "*model-b*\n\n*Summary* all good"
+            ]
+        );
+        let calls = slack.calls();
+        let count = |f: fn(&Call) -> bool| calls.iter().filter(|c| f(c)).count();
+        assert_eq!(count(|c| matches!(c, Call::AddReaction { .. })), 1);
+        assert_eq!(count(|c| matches!(c, Call::RemoveReaction { .. })), 1);
+        assert_eq!(count(|c| matches!(c, Call::ThreadParent { .. })), 1);
+        assert_eq!(metrics.chat_sessions.get(), 2);
+
+        run(&g, mention("<@UBOT> second")).await;
+        let reqs = agent.requests();
+        assert_eq!(reqs.len(), 4);
+        assert!(reqs[..2].iter().all(|r| r.context_id.is_none()));
+        let mut second: Vec<_> = reqs[2..]
+            .iter()
+            .map(|r| (r.agent.as_str(), r.context_id.as_deref()))
+            .collect();
+        second.sort_unstable();
+        assert_eq!(
+            second,
+            vec![("model-a", Some("ctx-1")), ("model-b", Some("ctx-1"))]
+        );
+    }
+
+    #[tokio::test]
     async fn weighted_backends_answer_and_a_thread_stays_on_its_agent() {
         use crate::access::{Policy, Rule};
 
@@ -1492,6 +1653,7 @@ mod tests {
                 "triage",
                 Policy {
                     rule: Rule::AllowAll,
+                    selection: Selection::default(),
                     backends: vec![backend("triage-v1", 0), backend("triage-v2", 1)],
                 },
             )],
@@ -1562,6 +1724,7 @@ mod tests {
         let policy = |name: &str| {
             Lookup::Found(Policy {
                 rule: Rule::AllowAll,
+                selection: Selection::default(),
                 backends: vec![backend(name, 1)],
             })
         };
@@ -1655,8 +1818,11 @@ mod tests {
             p
         };
         let (g, _, _) = routed_gateway(Some(routes()));
-        assert_eq!(g.resolve_agent(&payload("dba")), Ok("db-agent".into()));
-        assert_eq!(g.resolve_agent(&payload("infra")), Err("unrouted"));
+        assert_eq!(
+            g.resolve_agents(&payload("dba")),
+            Ok(vec!["db-agent".into()])
+        );
+        assert_eq!(g.resolve_agents(&payload("infra")), Err("unrouted"));
         assert_eq!(g.resolve_channel(&payload("dba")), "#dba-alerts");
         assert_eq!(g.resolve_channel(&payload("infra")), "#infra");
 
@@ -1668,13 +1834,13 @@ mod tests {
         });
         let (g, _, _) = routed_gateway(Some(with_default));
         assert_eq!(
-            g.resolve_agent(&payload("infra")),
-            Ok("default-agent".into())
+            g.resolve_agents(&payload("infra")),
+            Ok(vec!["default-agent".into()])
         );
         assert_eq!(g.resolve_channel(&payload("infra")), "#infra");
 
         let (g, _, _) = routed_gateway(None);
-        assert_eq!(g.resolve_agent(&payload("dba")), Err("policy_unsynced"));
+        assert_eq!(g.resolve_agents(&payload("dba")), Err("policy_unsynced"));
         assert_eq!(g.resolve_channel(&payload("dba")), "#dba");
     }
 

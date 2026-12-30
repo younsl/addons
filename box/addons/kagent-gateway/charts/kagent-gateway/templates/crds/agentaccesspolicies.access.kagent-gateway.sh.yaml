@@ -56,7 +56,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Routes Slack mentions and alerts to kagent Agents, like a Gateway API route, and decides which Slack members may invoke them. spec.match picks the mentions and alerts the policy takes, agentRefs the Agents that answer by weight. Anything no policy matches is dropped.
+        description: Routes Slack mentions and alerts to kagent Agents, like a Gateway API route, and decides which Slack members may invoke them. spec.match picks the mentions and alerts the policy takes, agentRefs the Agents that answer, and agentSelection whether one of them answers by weight or all of them do. Anything no policy matches is dropped.
         properties:
           spec:
             description: Decides who may invoke an agent name through a Slack mention, and which kagent Agents answer it.
@@ -108,6 +108,13 @@ spec:
                 x-kubernetes-validations:
                 - message: agentRefs must name each Agent once, give at least one a weight above 0, and share one namespace
                   rule: self.all(a, self.exists_one(b, b.name == a.name)) && self.exists(a, !has(a.weight) || a.weight > 0) && self.map(a, a.namespace).all(n, n == self[0].namespace)
+              agentSelection:
+                default: Weighted
+                description: How many `agentRefs` answer one mention or alert. `Weighted` draws one by weight. `All` sends it to every Agent with a weight above 0, and each posts its own reply, for example to compare two models.
+                enum:
+                - Weighted
+                - All
+                type: string
               alertChannel:
                 description: Slack channel, by name or conversation ID, that the alerts this policy matches thread in. Unset uses the matched label value as the channel name.
                 maxLength: 80

@@ -12,7 +12,8 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::routing::post;
-use tokio::sync::Semaphore;
+use futures_util::future::join_all;
+use tokio::sync::{OnceCell, Semaphore};
 use tokio::time::{Instant, sleep, timeout, timeout_at};
 use tokio_util::task::TaskTracker;
 use tracing::{Instrument, error, info, info_span, warn};
@@ -65,6 +66,36 @@ fn korean_duration(d: Duration) -> String {
         (m, 0) => format!("{m}분"),
         (m, s) => format!("{m}분 {s}초"),
     }
+}
+
+/// Heads a reply with its agent when several answer in one thread. A single
+/// answerer stays unlabelled.
+fn signed(agent: &str, answering: usize, text: &str) -> String {
+    if answering > 1 {
+        format!("*{agent}*\n\n{text}")
+    } else {
+        text.to_string()
+    }
+}
+
+/// One alert group under analysis, shared by the agents working on it.
+struct AlertRun {
+    payload: Payload,
+    agents: Vec<String>,
+    channel: String,
+    /// The parent message, empty until it is looked up.
+    thread_ts: String,
+    deadline: Instant,
+    /// Set by the first agent that gets a slot, so the parent is looked up
+    /// and marked once.
+    opened: OnceCell<AlertThread>,
+}
+
+/// The alert's thread as the first agent found it.
+struct AlertThread {
+    /// Empty when the parent was not looked up or not found.
+    ts: String,
+    reacting: bool,
 }
 
 /// Holds the wiring shared by every webhook request and every mention.
@@ -231,7 +262,7 @@ impl Gateway {
         self.count_alerts(&payload);
 
         let channel = self.resolve_channel(&payload);
-        let routed = self.resolve_agent(&payload);
+        let routed = self.resolve_agents(&payload);
         let span = info_span!(
             "alert",
             alertname = payload.name(),
@@ -241,7 +272,7 @@ impl Gateway {
             group_key = payload.group_key,
             alert_count = payload.alerts.len(),
             channel,
-            agent = routed.as_deref().unwrap_or(""),
+            agent = routed.as_ref().map_or_default(|a| a.join(",")),
         );
         let _enter = span.enter();
 
@@ -293,45 +324,74 @@ impl Gateway {
             return StatusCode::ACCEPTED;
         }
 
-        let agent = routed.unwrap_or_default();
+        let agents = routed.unwrap_or_default();
         self.metrics.webhook("analyzing");
         let g = self.clone();
         let span = span.clone();
         self.tracker.spawn(
-            async move { g.analyze(payload, agent, channel, thread_ts).await }.instrument(span),
+            async move { g.analyze(payload, agents, channel, thread_ts).await }.instrument(span),
         );
         StatusCode::ACCEPTED
     }
 
-    /// Runs the agent and posts its reply in the alert's thread. It runs
-    /// detached from the webhook request because a blocking agent call
-    /// outlives the Alertmanager HTTP timeout.
-    #[allow(clippy::too_many_lines, clippy::significant_drop_tightening)]
+    /// Runs every selected agent on the alert at once and posts each reply in
+    /// the alert's thread. It runs detached from the webhook request because
+    /// a blocking agent call outlives the Alertmanager HTTP timeout.
     async fn analyze(
         self: Arc<Self>,
         payload: Payload,
-        agent: String,
+        agents: Vec<String>,
         channel: String,
-        mut thread_ts: String,
+        thread_ts: String,
     ) {
-        let deadline = Instant::now() + self.cfg.kagent_timeout;
+        let run = AlertRun {
+            payload,
+            agents,
+            channel,
+            thread_ts,
+            deadline: Instant::now() + self.cfg.kagent_timeout,
+            opened: OnceCell::new(),
+        };
+        let results = join_all(run.agents.iter().map(|agent| {
+            self.analyze_with(&run, agent)
+                .instrument(info_span!("run", backend = agent))
+        }))
+        .await;
+        // Drop the dedupe entry so the next resend of this group retries
+        // instead of inheriting the suppression of a run that produced
+        // nothing. One reply is enough to keep it: a retry would pay for the
+        // agents that did answer again.
+        if !results.contains(&true) {
+            self.forget(&run.payload);
+        }
+        if let Some(thread) = run.opened.get()
+            && thread.reacting
+        {
+            self.close_thread(&run.channel, &thread.ts).await;
+        }
+    }
 
+    /// Runs one agent on the alert and posts its reply. Every agent takes a
+    /// slot of its own, so `MAX_CONCURRENT_ANALYSES` keeps bounding agent
+    /// runs. It reports whether the agent answered.
+    #[allow(clippy::significant_drop_tightening)]
+    async fn analyze_with(&self, run: &AlertRun, agent: &str) -> bool {
         let queued = Instant::now();
         self.metrics.analyses_queued.inc();
-        let permit = timeout_at(deadline, self.sem.clone().acquire_owned()).await;
+        let permit = timeout_at(run.deadline, self.sem.clone().acquire_owned()).await;
         self.metrics.analyses_queued.dec();
         let Ok(Ok(_permit)) = permit else {
-            self.forget(&payload);
-            self.metrics.analysis(&agent, "queue_timeout");
+            self.metrics.analysis(agent, "queue_timeout");
             error!(timeout = ?self.cfg.kagent_timeout, "gave up waiting for an analysis slot");
+            let ts = run.opened.get().map_or(&run.thread_ts, |t| &t.ts);
             self.reply(
-                &payload,
-                &channel,
-                &thread_ts,
+                run,
+                agent,
+                ts,
                 ":warning: Automated analysis was skipped: all analysis slots were busy.",
             )
             .await;
-            return;
+            return false;
         };
         self.metrics
             .analysis_queue_wait
@@ -339,51 +399,20 @@ impl Gateway {
         self.metrics.analyses_inflight.inc();
         let _inflight = GaugeGuard(&self.metrics.analyses_inflight);
 
-        // The reactions mark the alert notification while the agent works and
-        // once it is done, which needs the parent located before the run
-        // instead of after. The early lookup result is reused by reply, so
-        // nothing is paid twice.
-        let reactions_wanted =
-            !self.cfg.investigating_reaction.is_empty() || !self.cfg.completed_reaction.is_empty();
-        if thread_ts.is_empty() && reactions_wanted {
-            match self.find_parent(&payload, &channel, deadline).await {
-                Ok(ts) => thread_ts = ts,
-                Err(err) => {
-                    warn!(error = %err, "alert notification not found before analysis, skipping reactions");
-                }
-            }
-        }
-        let reacting = !thread_ts.is_empty() && reactions_wanted;
-        if reacting {
-            if !self.cfg.investigating_reaction.is_empty()
-                && let Err(err) = self
-                    .slack
-                    .add_reaction(&channel, &thread_ts, &self.cfg.investigating_reaction)
-                    .await
-            {
-                warn!(error = %err, "failed to add investigating reaction");
-            }
-            let note = Message {
-                channel: channel.clone(),
-                thread_ts: thread_ts.clone(),
-                text: investigating_message(&agent, self.cfg.kagent_timeout),
-                ..Message::default()
-            };
-            if let Err(err) = self.slack.post(note).await {
-                warn!(error = %err, "failed to post investigating message");
-            }
-        }
+        let thread = run.opened.get_or_init(|| self.open_thread(run)).await;
 
         let started = Instant::now();
-        info!(thread_ts, "requesting analysis");
+        info!(thread_ts = thread.ts, "requesting analysis");
         // No context id: an alert is not a conversation, so every analysis
         // starts a session of its own, unlike a mention continuing a thread.
         let req = Request {
-            agent: agent.clone(),
-            text: payload.prompt(&self.cfg.instructions, self.cfg.max_alerts_in_prompt),
+            agent: agent.to_string(),
+            text: run
+                .payload
+                .prompt(&self.cfg.instructions, self.cfg.max_alerts_in_prompt),
             ..Request::default()
         };
-        let result = self.agent.send(req, deadline).await;
+        let result = self.agent.send(req, run.deadline).await;
         let elapsed = started.elapsed();
         self.metrics
             .analysis_duration
@@ -391,62 +420,102 @@ impl Gateway {
 
         match result {
             Ok(reply) => {
-                self.metrics.analysis(&agent, "ok");
+                self.metrics.analysis(agent, "ok");
                 info!(duration = ?elapsed, task_id = reply.task_id, chars = reply.text.chars().count(), "analysis completed");
-                self.reply(&payload, &channel, &thread_ts, &reply.text)
-                    .await;
+                self.reply(run, agent, &thread.ts, &reply.text).await;
+                true
             }
             Err(err) => {
-                // Drop the dedupe entry so the next resend of this group
-                // retries instead of inheriting the suppression of a run that
-                // produced nothing.
-                self.forget(&payload);
-                self.metrics.analysis(&agent, "error");
+                self.metrics.analysis(agent, "error");
                 error!(error = %err, duration = ?elapsed, "analysis failed");
                 let text = format!(
                     ":warning: Automated analysis failed. {}",
                     err.user_message()
                 );
-                self.reply(&payload, &channel, &thread_ts, &text).await;
+                self.reply(run, agent, &thread.ts, &text).await;
+                false
             }
         }
+    }
 
-        if reacting {
-            // The swap runs on its own budget: by the time it runs, the
-            // analysis deadline has often been consumed by the agent call the
-            // reaction was covering.
-            let swap = async {
-                if !self.cfg.investigating_reaction.is_empty()
-                    && let Err(err) = self
-                        .slack
-                        .remove_reaction(&channel, &thread_ts, &self.cfg.investigating_reaction)
-                        .await
-                {
-                    warn!(error = %err, "failed to remove investigating reaction");
+    /// Marks the alert notification while the agents work, which needs the
+    /// parent located before the run instead of after. The early lookup
+    /// result is reused by every reply, so nothing is paid twice.
+    async fn open_thread(&self, run: &AlertRun) -> AlertThread {
+        let mut ts = run.thread_ts.clone();
+        let reactions_wanted =
+            !self.cfg.investigating_reaction.is_empty() || !self.cfg.completed_reaction.is_empty();
+        if ts.is_empty() && reactions_wanted {
+            match self
+                .find_parent(&run.payload, &run.channel, run.deadline)
+                .await
+            {
+                Ok(found) => ts = found,
+                Err(err) => {
+                    warn!(error = %err, "alert notification not found before analysis, skipping reactions");
                 }
-                if !self.cfg.completed_reaction.is_empty()
-                    && let Err(err) = self
-                        .slack
-                        .add_reaction(&channel, &thread_ts, &self.cfg.completed_reaction)
-                        .await
-                {
-                    warn!(error = %err, "failed to add completed reaction");
-                }
-            };
-            if timeout(REACTION_TIMEOUT, swap).await.is_err() {
-                warn!("reaction swap timed out");
             }
+        }
+        let reacting = !ts.is_empty() && reactions_wanted;
+        if reacting {
+            if !self.cfg.investigating_reaction.is_empty()
+                && let Err(err) = self
+                    .slack
+                    .add_reaction(&run.channel, &ts, &self.cfg.investigating_reaction)
+                    .await
+            {
+                warn!(error = %err, "failed to add investigating reaction");
+            }
+            let note = Message {
+                channel: run.channel.clone(),
+                thread_ts: ts.clone(),
+                text: investigating_message(&run.agents.join(", "), self.cfg.kagent_timeout),
+                ..Message::default()
+            };
+            if let Err(err) = self.slack.post(note).await {
+                warn!(error = %err, "failed to post investigating message");
+            }
+        }
+        AlertThread { ts, reacting }
+    }
+
+    /// Swaps the investigating reaction for the completed one. The swap runs
+    /// on its own budget: by the time it runs, the analysis deadline has often
+    /// been consumed by the agent call the reaction was covering.
+    async fn close_thread(&self, channel: &str, thread_ts: &str) {
+        let swap = async {
+            if !self.cfg.investigating_reaction.is_empty()
+                && let Err(err) = self
+                    .slack
+                    .remove_reaction(channel, thread_ts, &self.cfg.investigating_reaction)
+                    .await
+            {
+                warn!(error = %err, "failed to remove investigating reaction");
+            }
+            if !self.cfg.completed_reaction.is_empty()
+                && let Err(err) = self
+                    .slack
+                    .add_reaction(channel, thread_ts, &self.cfg.completed_reaction)
+                    .await
+            {
+                warn!(error = %err, "failed to add completed reaction");
+            }
+        };
+        if timeout(REACTION_TIMEOUT, swap).await.is_err() {
+            warn!("reaction swap timed out");
         }
     }
 
     /// Posts a thread message under the alert. Failures are logged and counted
     /// only: there is nowhere left to report them.
-    async fn reply(&self, payload: &Payload, channel: &str, thread_ts: &str, text: &str) {
+    async fn reply(&self, run: &AlertRun, agent: &str, thread_ts: &str, text: &str) {
+        let (payload, channel) = (&run.payload, run.channel.as_str());
+        let text = signed(agent, run.agents.len(), text);
         let deadline = Instant::now() + REPLY_TIMEOUT;
         let mut msg = Message {
             channel: channel.to_string(),
             thread_ts: thread_ts.to_string(),
-            text: self.truncate("thread", text),
+            text: self.truncate("thread", &text),
             ..Message::default()
         };
         if msg.thread_ts.is_empty() {
@@ -652,21 +721,21 @@ impl Gateway {
         slack::normalize_channel(value)
     }
 
-    /// Picks the agent that analyses this alert. Unlike the channel, an
+    /// Picks the agents that analyse this alert. Unlike the channel, an
     /// unmapped label value falls back to the default agent instead of being
     /// used as a name: an agent that does not exist on the controller would
     /// turn every alert in that category into a failed analysis.
-    fn resolve_agent(&self, p: &Payload) -> Result<String, &'static str> {
+    fn resolve_agents(&self, p: &Payload) -> Result<Vec<String>, &'static str> {
         if self.cfg.policy_routing() {
-            return self.policy_agent(p);
+            return self.policy_agents(p);
         }
         let value = routing_value(p, &self.cfg.kagent_agent_routing_label);
         if !value.is_empty()
             && let Some(mapped) = self.cfg.kagent_agent_routing_map.get(value)
         {
-            return Ok(mapped.clone());
+            return Ok(vec![mapped.clone()]);
         }
-        Ok(self.cfg.kagent_agent.clone())
+        Ok(vec![self.cfg.kagent_agent.clone()])
     }
 
     /// The policy an alert matches and the label value it matched on.
@@ -687,16 +756,22 @@ impl Gateway {
     /// route matches, an alert no policy takes is dropped: it is not
     /// analysed, and a `*` catch-all policy is how a deployment asks for a
     /// default. The error is the skip reason.
-    fn policy_agent(&self, p: &Payload) -> Result<String, &'static str> {
+    fn policy_agents(&self, p: &Payload) -> Result<Vec<String>, &'static str> {
         let source = self.access.get().ok_or("policy_unsynced")?;
         let routes = source.routes().ok_or("policy_unsynced")?;
         let label = |name: &str| routing_value(p, name).to_string();
         let (route, _) = access::alert_route(&routes, &label).ok_or("unrouted")?;
         match source.lookup(&route.name) {
-            Lookup::Found(Policy { rule, backends }) if rule != Rule::Invalid => {
-                access::pick_random(&backends)
-                    .map(str::to_string)
-                    .ok_or("policy_invalid")
+            Lookup::Found(Policy {
+                rule,
+                selection,
+                backends,
+            }) if rule != Rule::Invalid => {
+                let agents = access::select(selection, &backends);
+                if agents.is_empty() {
+                    return Err("policy_invalid");
+                }
+                Ok(agents.into_iter().map(str::to_string).collect())
             }
             Lookup::Unsynced => Err("policy_unsynced"),
             _ => Err("policy_invalid"),
@@ -997,6 +1072,8 @@ pub mod testing {
         pub requests: Mutex<Vec<Request>>,
         pub reply: Mutex<Option<Reply>>,
         pub error: Mutex<Option<String>>,
+        /// Fails only the runs of this agent.
+        pub failing_agent: Mutex<Option<String>>,
         pub delay: Mutex<Duration>,
         pub states: Mutex<Vec<&'static str>>,
         /// The running tools every progress report carries.
@@ -1054,6 +1131,9 @@ pub mod testing {
             let failure = self.error.lock().unwrap().clone();
             if let Some(err) = failure {
                 return Err(a2a::Error::new(err.clone(), anyhow::anyhow!(err)));
+            }
+            if self.failing_agent.lock().unwrap().as_ref() == Some(&req.agent) {
+                return Err(a2a::Error::new("context too long", anyhow::anyhow!("400")));
             }
             let reply = self.reply.lock().unwrap().clone();
             Ok(reply.unwrap_or_else(|| Reply {
@@ -1357,6 +1437,7 @@ mod tests {
     fn backed_by(agent: &str) -> access::Policy {
         access::Policy {
             rule: access::Rule::AllowAll,
+            selection: access::Selection::default(),
             backends: vec![access::Backend {
                 agent: agent.into(),
                 weight: 1,
@@ -1396,12 +1477,12 @@ mod tests {
     #[test]
     fn policy_routing_refuses_until_the_cache_syncs() {
         let (g, _, _) = policy_gateway(None);
-        assert_eq!(g.resolve_agent(&alert_in("ops")), Err("policy_unsynced"));
+        assert_eq!(g.resolve_agents(&alert_in("ops")), Err("policy_unsynced"));
         let (g, _, _) = policy_gateway(Some(FakePolicies {
             routes: None,
             policies: std::collections::HashMap::new(),
         }));
-        assert_eq!(g.resolve_agent(&alert_in("ops")), Err("policy_unsynced"));
+        assert_eq!(g.resolve_agents(&alert_in("ops")), Err("policy_unsynced"));
     }
 
     #[test]
@@ -1410,7 +1491,86 @@ mod tests {
             vec![label_route("ops-policy", &["ops"])],
             &[("ops-policy", backed_by("ops-agent"))],
         )));
-        assert_eq!(g.resolve_agent(&alert_in("ops")), Ok("ops-agent".into()));
+        assert_eq!(
+            g.resolve_agents(&alert_in("ops")),
+            Ok(vec!["ops-agent".into()])
+        );
+    }
+
+    #[tokio::test]
+    async fn selecting_all_posts_one_labelled_reply_per_agent() {
+        let mut cfg = config();
+        cfg.slack_app_token = "xapp-test".into();
+        cfg.chat_access_policies = true;
+        cfg.parent_mode = ParentMode::Lookup;
+        cfg.investigating_reaction = "mag".into();
+        cfg.completed_reaction = "done".into();
+        let (g, slack, agent, metrics) = gateway(cfg);
+        *agent.delay.lock().unwrap() = Duration::from_millis(50);
+        let backends = ["model-a", "model-b", "drained"]
+            .iter()
+            .map(|a| access::Backend {
+                agent: (*a).into(),
+                weight: u32::from(*a != "drained"),
+            })
+            .collect();
+        g.set_access_policies(Arc::new(synced(
+            vec![label_route("ops-policy", &["ops"])],
+            &[(
+                "ops-policy",
+                access::Policy {
+                    rule: access::Rule::AllowAll,
+                    selection: access::Selection::All,
+                    backends,
+                },
+            )],
+        )));
+        let mut body = payload("A", "critical");
+        body["commonLabels"]["slack_channel"] = json!("ops");
+
+        // One agent failing costs neither the other's reply nor the
+        // suppression of the next resend.
+        *agent.failing_agent.lock().unwrap() = Some("model-b".into());
+        post(&g, body.clone(), None).await;
+        while g.inflight() > 0 {
+            sleep(Duration::from_millis(5)).await;
+        }
+        let texts: Vec<String> = slack.posts().into_iter().map(|m| m.text).collect();
+        assert_eq!(texts.len(), 3, "{texts:?}");
+        assert!(texts[0].contains("model-a, model-b"));
+        assert!(texts.contains(&"*model-a*\n\n*Summary* all good".to_string()));
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.starts_with("*model-b*\n\n:warning:"))
+        );
+        assert!(slack.posts().iter().all(|m| m.thread_ts == "1700.1"));
+        assert_eq!(
+            agent.max_inflight.load(std::sync::atomic::Ordering::SeqCst),
+            2
+        );
+        let calls = slack.calls();
+        let count = |f: fn(&Call) -> bool| calls.iter().filter(|c| f(c)).count();
+        assert_eq!(count(|c| matches!(c, Call::Find { .. })), 1);
+        assert_eq!(count(|c| matches!(c, Call::AddReaction { .. })), 2);
+        assert_eq!(count(|c| matches!(c, Call::RemoveReaction { .. })), 1);
+        assert_eq!(metrics.analyses_inflight.get(), 0);
+        assert_eq!(metrics.dedupe_entries.get(), 1);
+
+        post(&g, body.clone(), None).await;
+        assert_eq!(agent.requests().len(), 2);
+
+        // Nothing answered, so the resend runs again.
+        *agent.error.lock().unwrap() = Some("down".into());
+        body["groupKey"] = json!("other");
+        post(&g, body.clone(), None).await;
+        while g.inflight() > 0 {
+            sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(agent.requests().len(), 4);
+        post(&g, body, None).await;
+        drain(&g).await;
+        assert_eq!(agent.requests().len(), 6);
     }
 
     #[test]
@@ -1419,7 +1579,7 @@ mod tests {
             vec![label_route("ops-policy", &["ops"])],
             &[("ops-policy", backed_by("ops-agent"))],
         )));
-        assert_eq!(g.resolve_agent(&alert_in("billing")), Err("unrouted"));
+        assert_eq!(g.resolve_agents(&alert_in("billing")), Err("unrouted"));
     }
 
     #[test]
@@ -1435,8 +1595,8 @@ mod tests {
             ],
         )));
         assert_eq!(
-            g.resolve_agent(&alert_in("billing")),
-            Ok("default-agent".into())
+            g.resolve_agents(&alert_in("billing")),
+            Ok(vec!["default-agent".into()])
         );
     }
 
@@ -1444,7 +1604,7 @@ mod tests {
     fn policy_routing_fails_closed_when_the_matched_policy_is_gone() {
         let (g, _, _) =
             policy_gateway(Some(synced(vec![label_route("ops-policy", &["ops"])], &[])));
-        assert_eq!(g.resolve_agent(&alert_in("ops")), Err("policy_invalid"));
+        assert_eq!(g.resolve_agents(&alert_in("ops")), Err("policy_invalid"));
     }
 
     #[tokio::test]

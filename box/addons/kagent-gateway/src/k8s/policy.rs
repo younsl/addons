@@ -21,8 +21,10 @@ use super::Error;
 use std::collections::BTreeMap;
 use std::collections::hash_map::{Entry, HashMap};
 
-use crate::access::{Backend, Lookup, Policy, PolicySource, Route, Rule, channel_key};
-use crate::crd::{AGENT_GROUP, AGENT_KIND, AgentAccessPolicy, AgentAccessPolicyStatus};
+use crate::access::{Backend, Lookup, Policy, PolicySource, Route, Rule, Selection, channel_key};
+use crate::crd::{
+    AGENT_GROUP, AGENT_KIND, AgentAccessPolicy, AgentAccessPolicyStatus, AgentSelection,
+};
 use crate::observability::Metrics;
 
 /// How often a policy is re-checked when nothing about it changed. It is
@@ -182,7 +184,15 @@ pub fn policy_of(policy: &AgentAccessPolicy, namespace: &str) -> Policy {
     } else {
         Rule::Users(policy.spec.chat.allowed_users.iter().cloned().collect())
     };
-    Policy { rule, backends }
+    let selection = match policy.spec.agent_selection {
+        AgentSelection::Weighted => Selection::Weighted,
+        AgentSelection::All => Selection::All,
+    };
+    Policy {
+        rule,
+        selection,
+        backends,
+    }
 }
 
 /// Whether every referenced Agent exists.
@@ -655,6 +665,7 @@ mod tests {
                 route_match: RouteMatch::default(),
                 alert_channel: None,
                 agent_refs: vec![agent_ref(name, namespace, 1)],
+                agent_selection: AgentSelection::default(),
                 chat: ChatAccess {
                     allowed_users: users.iter().map(|u| (*u).to_string()).collect(),
                     allow_all,
@@ -719,6 +730,9 @@ mod tests {
         ];
         let p = policy_of(&split, "kagent");
         assert_eq!(p.backends[1].weight, 10);
+        assert_eq!(p.selection, Selection::Weighted);
+        split.spec.agent_selection = AgentSelection::All;
+        assert_eq!(policy_of(&split, "kagent").selection, Selection::All);
         assert!(matches!(p.rule, Rule::Users(_)));
 
         split.spec.agent_refs = vec![agent_ref("a-v1", "kagent", 0)];
@@ -872,6 +886,7 @@ mod tests {
             ps.lookup("a"),
             Lookup::Found(Policy {
                 rule: Rule::Users(["U1".to_string()].into()),
+                selection: Selection::Weighted,
                 backends: vec![Backend {
                     agent: "a".into(),
                     weight: 1

@@ -212,6 +212,13 @@
               "match"
             ],
             "properties": {
+              "agentSelection": {
+                "type": "string",
+                "enum": [
+                  "Weighted",
+                  "All"
+                ]
+              },
               "match": {
                 "type": "object",
                 "additionalProperties": false,

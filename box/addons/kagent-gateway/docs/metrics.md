@@ -54,7 +54,7 @@ Present only when `SLACK_APP_TOKEN` is set. Without it the mention path never ru
 | `kagent_gateway_chat_turn_duration_seconds` | Histogram | Wall-clock duration of one turn, from the accepted event to the posted answer. |
 | `kagent_gateway_chat_inflight` | Gauge | Turns currently executing. |
 | `kagent_gateway_chat_slots` | Gauge | Configured `MAX_CONCURRENT_CHATS`, so saturation reads as a ratio the same way `analysis_slots` allows. |
-| `kagent_gateway_chat_sessions` | Gauge | Threads currently holding an A2A `contextId`. Entries fall out after `CHAT_SESSION_TTL`. |
+| `kagent_gateway_chat_sessions` | Gauge | Agent sessions (A2A `contextId`) currently held for threads, one per answering Agent. Entries fall out after `CHAT_SESSION_TTL`. |
 | `kagent_gateway_chat_access_denials_total{agent,reason}` | Counter | Mentions refused by the access check, by the agent the channel routes to. `reason` is `user_denied`, `policy_unsynced`, or `policy_invalid`. |
 | `kagent_gateway_access_policies` | Gauge | `AgentAccessPolicy` objects in the cache. Present only with `CHAT_ACCESS_POLICIES`. |
 | `kagent_gateway_access_policies_synced` | Gauge | 1 once the policy cache finished its initial list. While 0 every mention is refused as `policy_unsynced`. |

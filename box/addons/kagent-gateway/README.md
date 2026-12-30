@@ -14,6 +14,7 @@ Receives Alertmanager webhooks, asks a [kagent](https://kagent.dev) agent to inv
 - **Mention invocation**: `@bot` inside a thread runs the agent again, with the A2A session kept per thread.
 - **Policy routing**: `AgentAccessPolicy` objects route channels and alert labels to agents, like Gateway API routes, and decide who may invoke them.
 - **Weighted rollout**: `agentRefs` weights split new threads across Agent versions, like Gateway API `backendRefs`.
+- **Side by side answers**: `agentSelection: All` has every Agent answer the same mention or alert in one thread, for example to compare models.
 - **Cost bounds**: Severity filter, group deduplication, concurrency limits, and task cancellation on deadline.
 - **Observability**: Prometheus metrics for every stage, plus ServiceMonitor and PrometheusRule in the chart.
 - **Small footprint**: Static musl binary on scratch, with outbound Socket Mode only and no inbound Slack endpoint.

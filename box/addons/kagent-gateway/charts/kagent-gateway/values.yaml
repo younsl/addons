@@ -144,6 +144,7 @@ agentAccessPolicies: {}
   # aws-alert-triage-agent:
   #   enabled: true
   #   spec:
+  #     agentSelection: Weighted
   #     agentRefs:
   #       - group: kagent.dev
   #         kind: Agent
