@@ -44,10 +44,11 @@ enum Segment {
 }
 
 /// Returns the blocks for `text`, or `None` when it holds no table Slack can
-/// render, in which case the caller posts the plain text as before. Slack
-/// allows one table per message, so only the first table that fits becomes a
-/// table block and any other is shown as an aligned code block.
-pub fn render(text: &str) -> Option<Vec<Value>> {
+/// render and has no `footer`, in which case the caller posts plain text.
+/// Slack allows one table per message, so only the first table that fits
+/// becomes a table block and any other is shown as an aligned code block. A
+/// `footer` closes the message as a context block, small and grey.
+pub fn render(text: &str, footer: &str) -> Option<Vec<Value>> {
     let mut blocks = Vec::new();
     let mut pending = String::new();
     let mut rendered = false;
@@ -63,10 +64,16 @@ pub fn render(text: &str) -> Option<Vec<Value>> {
             Segment::Table(table) => push_line(&mut pending, &table.code_block()),
         }
     }
-    if !rendered {
+    if !rendered && footer.is_empty() {
         return None;
     }
     sections(&pending, &mut blocks);
+    if !footer.is_empty() {
+        blocks.push(json!({
+            "type": "context",
+            "elements": [{"type": "plain_text", "text": footer, "emoji": false}],
+        }));
+    }
     (blocks.len() <= MAX_BLOCKS).then_some(blocks)
 }
 
@@ -449,14 +456,27 @@ mod tests {
     const REPLY: &str = "*Summary* - two pods restart.\n\n| Pod | Restarts | Status |\n|:----|----:|:---:|\n| api-0 | 12 | `CrashLoopBackOff` |\n| api-1 | 3 |\n\n*Confidence* - high.";
 
     #[test]
+    fn footer_closes_the_message_as_a_context_block() {
+        let blocks = render("*Summary* all good", "model-a").unwrap();
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0]["text"]["text"], "*Summary* all good");
+        assert_eq!(blocks[1]["type"], "context");
+        assert_eq!(blocks[1]["elements"][0]["text"], "model-a");
+
+        let blocks = render(REPLY, "model-a").unwrap();
+        assert!(blocks.iter().any(|b| b["type"] == "table"));
+        assert_eq!(blocks.last().unwrap()["type"], "context");
+    }
+
+    #[test]
     fn plain_text_has_no_blocks() {
-        assert_eq!(render("*Summary* - all good.\nno table here"), None);
-        assert_eq!(render("a | b\nnot a delimiter"), None);
+        assert_eq!(render("*Summary* - all good.\nno table here", ""), None);
+        assert_eq!(render("a | b\nnot a delimiter", ""), None);
     }
 
     #[test]
     fn table_becomes_a_table_block_between_sections() {
-        let blocks = render(REPLY).unwrap();
+        let blocks = render(REPLY, "").unwrap();
         assert_eq!(blocks.len(), 3);
         assert_eq!(blocks[0]["type"], "section");
         assert_eq!(blocks[0]["text"]["type"], "mrkdwn");
@@ -487,7 +507,7 @@ mod tests {
 
     #[test]
     fn rows_without_outer_pipes_and_escaped_pipes() {
-        let blocks = render("a | b\n--- | ---\nx \\| y | z").unwrap();
+        let blocks = render("a | b\n--- | ---\nx \\| y | z", "").unwrap();
         let rows = blocks[0]["rows"].as_array().unwrap();
         assert_eq!(rows[1][0]["text"], "x | y");
         assert_eq!(rows[1][1]["text"], "z");
@@ -495,19 +515,19 @@ mod tests {
 
     #[test]
     fn header_and_delimiter_must_agree() {
-        assert_eq!(render("| a | b |\n|---|\n| 1 | 2 |"), None);
-        assert_eq!(render("| a |\n| x |"), None);
+        assert_eq!(render("| a | b |\n|---|\n| 1 | 2 |", ""), None);
+        assert_eq!(render("| a |\n| x |", ""), None);
     }
 
     #[test]
     fn tables_in_code_fences_stay_text() {
-        assert_eq!(render("```\n| a | b |\n|---|---|\n```"), None);
+        assert_eq!(render("```\n| a | b |\n|---|---|\n```", ""), None);
     }
 
     #[test]
     fn second_table_falls_back_to_a_code_block() {
         let text = "| a | b |\n|---|---|\n| 1 | 2 |\n\n| name | v |\n|---|---|\n| long-name | 1 |";
-        let blocks = render(text).unwrap();
+        let blocks = render(text, "").unwrap();
         assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0]["type"], "table");
         assert_eq!(
@@ -524,14 +544,14 @@ mod tests {
             text.push_str(&i.to_string());
             text.push_str(" |\n");
         }
-        assert_eq!(render(&text), None);
+        assert_eq!(render(&text, ""), None);
 
         let wide = format!(
             "{}\n{}",
             "|c".repeat(MAX_COLUMNS + 1) + "|",
             "|-".repeat(MAX_COLUMNS + 1) + "|"
         );
-        assert_eq!(render(&wide), None);
+        assert_eq!(render(&wide, ""), None);
     }
 
     #[test]
@@ -614,7 +634,7 @@ mod tests {
     fn long_text_splits_into_sections() {
         let line = "x".repeat(MAX_SECTION_CHARS + 10);
         let text = format!("{line}\nshort\n| a |\n|---|\n| 1 |");
-        let blocks = render(&text).unwrap();
+        let blocks = render(&text, "").unwrap();
         assert_eq!(blocks.len(), 3);
         assert_eq!(
             blocks[0]["text"]["text"].as_str().unwrap().chars().count(),
@@ -632,6 +652,6 @@ mod tests {
             text.push_str(&filler);
             text.push('\n');
         }
-        assert_eq!(render(&text), None);
+        assert_eq!(render(&text, ""), None);
     }
 }

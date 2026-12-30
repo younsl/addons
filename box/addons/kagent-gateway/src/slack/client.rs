@@ -109,6 +109,8 @@ pub struct Message {
     pub title: String,
     pub color: String,
     pub text: String,
+    /// Small grey line under the text. Empty leaves it out.
+    pub footer: String,
     /// Threads the message under an existing parent when set.
     pub thread_ts: String,
 }
@@ -132,8 +134,8 @@ pub trait SlackClient: Send + Sync {
     /// for any reply that should hang under it.
     async fn post(&self, msg: Message) -> Result<String, Error>;
     /// Rewrites a message the bot posted earlier. `channel` must be a
-    /// conversation ID.
-    async fn update(&self, channel: &str, ts: &str, text: &str) -> Result<(), Error>;
+    /// conversation ID and `footer` works as in [`Message`].
+    async fn update(&self, channel: &str, ts: &str, text: &str, footer: &str) -> Result<(), Error>;
     /// Sends a message only `user` can see, leaving nothing in channel
     /// history.
     async fn post_ephemeral(
@@ -326,22 +328,30 @@ impl Client {
         }
     }
 
-    /// Sends `body` with `text` rendered as blocks when it holds a table, so
-    /// Slack draws the table natively. `text` stays as the notification
-    /// fallback. A refused block payload is sent again as plain text: the
-    /// answer reaching the reader matters more than its layout.
-    async fn write_rich(&self, method: &str, body: Value, text: &str) -> Result<String, Error> {
-        let Some(blocks) = blocks::render(text) else {
+    /// Sends `text` as blocks when it holds a table or has a `footer`. The
+    /// plain `text`, footer included, stays as the notification fallback. A
+    /// refused block payload is sent again as plain text: the answer reaching
+    /// the reader matters more than its layout.
+    async fn write_rich(
+        &self,
+        method: &str,
+        mut body: Value,
+        text: &str,
+        footer: &str,
+    ) -> Result<String, Error> {
+        body["text"] = if footer.is_empty() {
+            json!(text)
+        } else {
+            json!(format!("{text}\n\n_{footer}_"))
+        };
+        let Some(blocks) = blocks::render(text, footer) else {
             return self.write(method, &body).await;
         };
         let mut rich = body.clone();
         rich["blocks"] = Value::Array(blocks);
         match self.write(method, &rich).await {
             Err(Error::Api(code)) => {
-                warn!(
-                    method,
-                    code, "slack refused the table blocks, sending plain text"
-                );
+                warn!(method, code, "slack refused the blocks, sending plain text");
                 self.write(method, &body).await
             }
             out => out,
@@ -633,8 +643,9 @@ impl SlackClient for Client {
             body["thread_ts"] = json!(msg.thread_ts);
         }
         if msg.title.is_empty() && msg.color.is_empty() {
-            body["text"] = json!(msg.text);
-            return self.write_rich("chat.postMessage", body, &msg.text).await;
+            return self
+                .write_rich("chat.postMessage", body, &msg.text, &msg.footer)
+                .await;
         }
         // The title doubles as the notification text: Slack shows the
         // top-level text field in the sidebar and in push notifications,
@@ -646,17 +657,21 @@ impl SlackClient for Client {
             "text": msg.text,
             "mrkdwn_in": ["text"],
         }]);
+        if !msg.footer.is_empty() {
+            body["attachments"][0]["footer"] = json!(msg.footer);
+        }
         self.write("chat.postMessage", &body).await
     }
 
     /// The mention path posts a placeholder and rewrites it as the turn
     /// progresses, instead of filling the thread with one message per state
     /// change.
-    async fn update(&self, channel: &str, ts: &str, text: &str) -> Result<(), Error> {
+    async fn update(&self, channel: &str, ts: &str, text: &str, footer: &str) -> Result<(), Error> {
         self.write_rich(
             "chat.update",
-            json!({"channel": channel, "ts": ts, "text": text}),
+            json!({"channel": channel, "ts": ts}),
             text,
+            footer,
         )
         .await
         .map(|_| ())
@@ -938,7 +953,7 @@ mod tests {
         })
         .await
         .unwrap();
-        c.update("C0000001", "2", TABLE_REPLY).await.unwrap();
+        c.update("C0000001", "2", TABLE_REPLY, "").await.unwrap();
 
         let received = server.received_requests().await.unwrap();
         assert_eq!(received.len(), 2);
@@ -949,6 +964,58 @@ mod tests {
             assert_eq!(body["blocks"][1]["type"], "table");
             assert_eq!(body["blocks"][1]["column_settings"][1]["align"], "right");
         }
+    }
+
+    #[tokio::test]
+    async fn footers_render_small_and_survive_a_block_refusal() {
+        let server = MockServer::start().await;
+        Mock::given(path("/chat.update"))
+            .respond_with(ok_ts("1"))
+            .mount(&server)
+            .await;
+        Mock::given(path("/chat.postMessage"))
+            .and(body_partial_json(json!({"blocks": [{"type": "section"}]})))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"ok": false, "error": "invalid_blocks"})),
+            )
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        Mock::given(path("/chat.postMessage"))
+            .respond_with(ok_ts("2"))
+            .mount(&server)
+            .await;
+        let c = client(&server, Arc::new(Metrics::new()));
+        c.update("C0000001", "1", "all good", "model-a")
+            .await
+            .unwrap();
+        let reply = Message {
+            channel: "C0000001".into(),
+            text: "all good".into(),
+            footer: "model-a".into(),
+            ..Message::default()
+        };
+        c.post(reply.clone()).await.unwrap();
+        c.post(Message {
+            title: "X".into(),
+            color: "danger".into(),
+            ..reply
+        })
+        .await
+        .unwrap();
+
+        let bodies: Vec<Value> = server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| serde_json::from_slice(&r.body).unwrap())
+            .collect();
+        assert_eq!(bodies[0]["blocks"][1]["elements"][0]["text"], "model-a");
+        assert!(bodies[2].get("blocks").is_none());
+        assert_eq!(bodies[2]["text"], "all good\n\n_model-a_");
+        assert_eq!(bodies[3]["attachments"][0]["footer"], "model-a");
     }
 
     #[tokio::test]
@@ -1481,7 +1548,7 @@ mod tests {
             .mount(&server)
             .await;
         let c = client(&server, Arc::new(Metrics::new()));
-        c.update("C0000001", "1.1", "new").await.unwrap();
+        c.update("C0000001", "1.1", "new", "").await.unwrap();
         c.post_ephemeral("C0000001", "2.2", "U1", "hint")
             .await
             .unwrap();
@@ -1501,7 +1568,7 @@ mod tests {
             .mount(&server)
             .await;
         let err = client(&server, Arc::new(Metrics::new()))
-            .update("C0000001", "1", "x")
+            .update("C0000001", "1", "x", "")
             .await
             .unwrap_err();
         assert_eq!(err.to_string(), "slack error: cant_update_message");

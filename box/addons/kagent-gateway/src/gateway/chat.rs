@@ -13,7 +13,7 @@ use tokio::time::{Instant, sleep, timeout, timeout_at};
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, debug, error, info, info_span, warn};
 
-use super::{Gateway, GaugeGuard, korean_duration, signed};
+use super::{Gateway, GaugeGuard, Outcome, korean_duration, signature};
 use crate::a2a::{Progress, Request};
 use crate::access::{self, Backend, Lookup, Selection};
 use crate::config::ChatStatusStyle;
@@ -429,6 +429,7 @@ impl Gateway {
             context_id,
         } = pick;
         let (ev, started, deadline) = (&turn.ev, turn.started, turn.deadline);
+        let sign = |outcome| signature(&agent, turn.answering, outcome, started.elapsed());
 
         // The status message is posted before the slot is taken, so a mention
         // is acknowledged in the thread even while every slot is busy. It is
@@ -453,11 +454,10 @@ impl Gateway {
             self.metrics.chat_turn(&agent, "queue_timeout");
             error!(timeout = ?self.cfg.chat_timeout, "gave up waiting for a chat slot");
             status
-                .finish(&signed(
-                    &agent,
-                    turn.answering,
+                .finish(
                     ":warning: 답변을 시작하지 못했습니다: 대화 슬롯이 모두 사용 중입니다.",
-                ))
+                    &sign(Outcome::Failed),
+                )
                 .await;
             self.metrics
                 .chat_turn_duration
@@ -523,16 +523,18 @@ impl Gateway {
                     chars = reply.text.chars().count(),
                     "chat turn completed"
                 );
-                let answer = signed(&agent, turn.answering, &reply.text);
-                status.finish(&self.truncate("chat", &answer)).await;
+                status
+                    .finish(
+                        &self.truncate("chat", &reply.text),
+                        &sign(Outcome::Completed),
+                    )
+                    .await;
             }
             Err(err) => {
                 self.metrics.chat_turn(&agent, "error");
                 error!(error = %err, duration = ?elapsed, "chat turn failed");
                 let reason = format!(":warning: 답변을 만들지 못했습니다. {}", err.user_message());
-                status
-                    .finish(&signed(&agent, turn.answering, &reason))
-                    .await;
+                status.finish(&reason, &sign(Outcome::Failed)).await;
             }
         }
         self.metrics
@@ -804,7 +806,7 @@ impl StatusMessage {
     /// replace would turn every refresh into a new thread reply.
     async fn set(&self, text: &str) {
         let Some(ts) = self.ts() else { return };
-        if let Err(err) = self.slack.update(&self.channel, &ts, text).await {
+        if let Err(err) = self.slack.update(&self.channel, &ts, text, "").await {
             warn!(error = %err, "failed to update chat status");
         }
     }
@@ -813,12 +815,17 @@ impl StatusMessage {
     /// none: it replaces the status message, or is posted as a reply that
     /// clears the typing indicator. It runs on its own budget: the turn's
     /// deadline is usually what brought it here.
-    async fn finish(&self, text: &str) {
+    async fn finish(&self, text: &str, footer: &str) {
         let deadline = Instant::now() + FINISH_TIMEOUT;
         if !self.native()
             && let Some(ts) = self.ts()
         {
-            match timeout_at(deadline, self.slack.update(&self.channel, &ts, text)).await {
+            match timeout_at(
+                deadline,
+                self.slack.update(&self.channel, &ts, text, footer),
+            )
+            .await
+            {
                 Ok(Ok(())) => {
                     self.metrics.slack_message("chat", "ok");
                     return;
@@ -838,6 +845,7 @@ impl StatusMessage {
             channel: self.channel.clone(),
             thread_ts: self.thread.clone(),
             text: text.to_string(),
+            footer: footer.to_string(),
             ..Message::default()
         };
         match timeout_at(deadline, self.slack.post(msg)).await {
@@ -1610,15 +1618,20 @@ mod tests {
         while g.inflight() > 0 {
             sleep(Duration::from_millis(5)).await;
         }
-        let mut answers = updates(&slack);
+        let mut answers: Vec<_> = slack
+            .calls()
+            .into_iter()
+            .filter_map(|c| match c {
+                Call::Update { text, footer, .. } => {
+                    assert!(footer.contains(" | Completed in "), "{footer}");
+                    Some((footer.split(" | ").next()?.to_string(), text))
+                }
+                _ => None,
+            })
+            .collect();
         answers.sort();
-        assert_eq!(
-            answers,
-            vec![
-                "*model-a*\n\n*Summary* all good",
-                "*model-b*\n\n*Summary* all good"
-            ]
-        );
+        let answer = |agent: &str| (agent.to_string(), "*Summary* all good".to_string());
+        assert_eq!(answers, vec![answer("model-a"), answer("model-b")]);
         let calls = slack.calls();
         let count = |f: fn(&Call) -> bool| calls.iter().filter(|c| f(c)).count();
         assert_eq!(count(|c| matches!(c, Call::AddReaction { .. })), 1);

@@ -68,14 +68,34 @@ fn korean_duration(d: Duration) -> String {
     }
 }
 
-/// Heads a reply with its agent when several answer in one thread. A single
-/// answerer stays unlabelled.
-fn signed(agent: &str, answering: usize, text: &str) -> String {
-    if answering > 1 {
-        format!("*{agent}*\n\n{text}")
-    } else {
-        text.to_string()
+/// Renders a duration for the footer: 11s -> "11s", 66s -> "1m 6s".
+fn short_duration(d: Duration) -> String {
+    let total = Duration::from_millis(500).saturating_add(d).as_secs();
+    match (total / 60, total % 60) {
+        (0, s) => format!("{s}s"),
+        (m, 0) => format!("{m}m"),
+        (m, s) => format!("{m}m {s}s"),
     }
+}
+
+/// How an agent's run ended, as the footer words it.
+#[derive(Clone, Copy)]
+enum Outcome {
+    Completed,
+    Failed,
+}
+
+/// The footer naming a reply's agent and how long it took when several answer
+/// in one thread. A single answerer stays unlabelled.
+fn signature(agent: &str, answering: usize, outcome: Outcome, took: Duration) -> String {
+    if answering <= 1 {
+        return String::new();
+    }
+    let ended = match outcome {
+        Outcome::Completed => "Completed in",
+        Outcome::Failed => "Failed after",
+    };
+    format!("{agent} | {ended} {}", short_duration(took))
 }
 
 /// One alert group under analysis, shared by the agents working on it.
@@ -286,6 +306,7 @@ impl Gateway {
                 color: payload.color().to_string(),
                 text: self.truncate("parent", &payload.slack_text(self.cfg.max_alerts_in_prompt)),
                 thread_ts: String::new(),
+                footer: String::new(),
             };
             match self.slack.post(msg).await {
                 Ok(ts) => {
@@ -377,6 +398,7 @@ impl Gateway {
     #[allow(clippy::significant_drop_tightening)]
     async fn analyze_with(&self, run: &AlertRun, agent: &str) -> bool {
         let queued = Instant::now();
+        let sign = |outcome| signature(agent, run.agents.len(), outcome, queued.elapsed());
         self.metrics.analyses_queued.inc();
         let permit = timeout_at(run.deadline, self.sem.clone().acquire_owned()).await;
         self.metrics.analyses_queued.dec();
@@ -386,9 +408,9 @@ impl Gateway {
             let ts = run.opened.get().map_or(&run.thread_ts, |t| &t.ts);
             self.reply(
                 run,
-                agent,
                 ts,
                 ":warning: Automated analysis was skipped: all analysis slots were busy.",
+                &sign(Outcome::Failed),
             )
             .await;
             return false;
@@ -422,7 +444,8 @@ impl Gateway {
             Ok(reply) => {
                 self.metrics.analysis(agent, "ok");
                 info!(duration = ?elapsed, task_id = reply.task_id, chars = reply.text.chars().count(), "analysis completed");
-                self.reply(run, agent, &thread.ts, &reply.text).await;
+                self.reply(run, &thread.ts, &reply.text, &sign(Outcome::Completed))
+                    .await;
                 true
             }
             Err(err) => {
@@ -432,7 +455,8 @@ impl Gateway {
                     ":warning: Automated analysis failed. {}",
                     err.user_message()
                 );
-                self.reply(run, agent, &thread.ts, &text).await;
+                self.reply(run, &thread.ts, &text, &sign(Outcome::Failed))
+                    .await;
                 false
             }
         }
@@ -508,14 +532,14 @@ impl Gateway {
 
     /// Posts a thread message under the alert. Failures are logged and counted
     /// only: there is nowhere left to report them.
-    async fn reply(&self, run: &AlertRun, agent: &str, thread_ts: &str, text: &str) {
+    async fn reply(&self, run: &AlertRun, thread_ts: &str, text: &str, footer: &str) {
         let (payload, channel) = (&run.payload, run.channel.as_str());
-        let text = signed(agent, run.agents.len(), text);
         let deadline = Instant::now() + REPLY_TIMEOUT;
         let mut msg = Message {
             channel: channel.to_string(),
             thread_ts: thread_ts.to_string(),
-            text: self.truncate("thread", &text),
+            text: self.truncate("thread", text),
+            footer: footer.to_string(),
             ..Message::default()
         };
         if msg.thread_ts.is_empty() {
@@ -859,6 +883,7 @@ pub mod testing {
             channel: String,
             ts: String,
             text: String,
+            footer: String,
         },
         Ephemeral {
             channel: String,
@@ -941,11 +966,18 @@ pub mod testing {
             Ok(format!("{}.0", self.calls.lock().unwrap().len()))
         }
 
-        async fn update(&self, channel: &str, ts: &str, text: &str) -> Result<(), slack::Error> {
+        async fn update(
+            &self,
+            channel: &str,
+            ts: &str,
+            text: &str,
+            footer: &str,
+        ) -> Result<(), slack::Error> {
             self.record(Call::Update {
                 channel: channel.into(),
                 ts: ts.into(),
                 text: text.into(),
+                footer: footer.into(),
             });
             let failure = self.update_error.lock().unwrap().clone();
             if let Some(err) = failure {
@@ -1350,6 +1382,26 @@ mod tests {
     }
 
     #[test]
+    fn signature_names_the_agent_and_its_response_time() {
+        let sign = |answering, outcome, ms| {
+            signature("model-a", answering, outcome, Duration::from_millis(ms))
+        };
+        assert_eq!(sign(1, Outcome::Completed, 11_000), "");
+        assert_eq!(
+            sign(2, Outcome::Completed, 10_863),
+            "model-a | Completed in 11s"
+        );
+        assert_eq!(
+            sign(2, Outcome::Completed, 65_960),
+            "model-a | Completed in 1m 6s"
+        );
+        assert_eq!(
+            sign(2, Outcome::Failed, 300_000),
+            "model-a | Failed after 5m"
+        );
+    }
+
+    #[test]
     fn investigating_message_reads_korean_durations() {
         assert_eq!(korean_duration(Duration::from_secs(300)), "5분");
         assert_eq!(korean_duration(Duration::from_secs(90)), "1분 30초");
@@ -1535,14 +1587,21 @@ mod tests {
         while g.inflight() > 0 {
             sleep(Duration::from_millis(5)).await;
         }
-        let texts: Vec<String> = slack.posts().into_iter().map(|m| m.text).collect();
-        assert_eq!(texts.len(), 3, "{texts:?}");
-        assert!(texts[0].contains("model-a, model-b"));
-        assert!(texts.contains(&"*model-a*\n\n*Summary* all good".to_string()));
+        let posts = slack.posts();
+        assert_eq!(posts.len(), 3, "{posts:?}");
+        assert!(posts[0].text.contains("model-a, model-b"));
+        assert_eq!(posts[0].footer, "");
         assert!(
-            texts
+            posts
                 .iter()
-                .any(|t| t.starts_with("*model-b*\n\n:warning:"))
+                .any(|m| m.footer.starts_with("model-a | Completed in ")
+                    && m.text == "*Summary* all good")
+        );
+        assert!(
+            posts
+                .iter()
+                .any(|m| m.footer.starts_with("model-b | Failed after ")
+                    && m.text.starts_with(":warning:"))
         );
         assert!(slack.posts().iter().all(|m| m.thread_ts == "1700.1"));
         assert_eq!(

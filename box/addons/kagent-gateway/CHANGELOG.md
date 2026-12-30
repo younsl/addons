@@ -2,6 +2,15 @@
 
 Notable changes to the kagent-gateway app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.6.1 (2026-12-30)
+
+Side by side replies carry their Agent name in a small footer instead of a heading.
+
+### Changed
+
+- With `agentSelection: All`, each reply ends with a Slack context block such as `triage-b | Completed in 1m 6s`, or `Failed after 5m` when the run failed. The time runs from the mention or alert to the answer, waiting for a slot included. Notifications now preview the answer instead of the Agent name.
+- Replies are sent as Block Kit blocks when they have a footer. If Slack refuses the blocks, the reply goes out as plain text with the footer as its last line. Replies from a single Agent are unchanged.
+
 ## 0.6.0 (2026-12-30)
 
 One mention or alert can be answered by several Agents side by side.
