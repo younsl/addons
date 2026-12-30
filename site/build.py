@@ -140,7 +140,7 @@ class Stager:
             self.links[page].append(target)
             link = relpath(staged_name(target), dirname(page) or ".")
             return (re.sub(r"\.md$", ".html", link) if raw_html else link) + fragment
-        if "/docs/assets/" in target and target in self.files and not target.endswith(".md"):
+        if "/docs/assets/" in f"/{target}" and target in self.files and not target.endswith(".md"):
             self.assets.add(target)
             return url
         if target in self.dirs:
