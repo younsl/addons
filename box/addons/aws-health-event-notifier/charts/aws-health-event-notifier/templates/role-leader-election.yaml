@@ -38,20 +38,4 @@ rules:
     verbs:
       - get
       - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: {{ include "ahen.fullname" . }}-leader-election
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "ahen.labels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ include "ahen.fullname" . }}-leader-election
-subjects:
-  - kind: ServiceAccount
-    name: {{ include "ahen.serviceAccountName" . }}
-    namespace: {{ .Release.Namespace }}
 {{- end }}
