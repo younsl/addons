@@ -1,12 +1,12 @@
 ---
 name: helm-chart
 description: Author, extend, and review Helm charts and wrapper-chart values following the user's chart conventions.
-when_to_use: Creating a chart, adding templates or values keys, supporting a new resource such as HTTPRoute or extraObjects, adding a chart to a new environment, adding or reviewing values.schema.json, or reviewing chart changes, e.g. "차트에서 HTTPRoute 지원해줘", "values.schema.json 추가", "extraObjects 템플릿 추가", "새 환경에 차트 추가", "차트 검증". Not for chart or image version bumps and upstream values sync (use helm-bump), raw manifests outside a chart (use k8s-manifest), PromQL expressions inside a PrometheusRule (use promql-generator), Falco rule content (use falco-rules), or commit, push, and MR (use git-ship).
+when_to_use: Before editing any file under a chart's `templates/`, creating a chart, adding templates or values keys, adding a variant of an existing chart resource, supporting a new resource such as HTTPRoute or extraObjects, adding a chart to a new environment, adding or reviewing values.schema.json, or reviewing chart changes, e.g. "차트에서 HTTPRoute 지원해줘", "values.schema.json 추가", "extraObjects 템플릿 추가", "새 환경에 차트 추가", "차트 검증". Not for chart or image version bumps and upstream values sync (use helm-bump), raw manifests outside a chart (use k8s-manifest), PromQL expressions inside a PrometheusRule (use promql-generator), Falco rule content (use falco-rules), or commit, push, and MR (use git-ship).
 argument-hint: "[chart path]"
 license: Apache-2.0
 compatibility: helm, kubeconform, helm-docs; helm-unittest when the chart has tests
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   category: generator
   related: helm-bump k8s-manifest done-check
 allowed-tools: Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(git diff *) Read Write Edit Grep Glob
@@ -50,7 +50,9 @@ Standard chart practice applies without restating it. Below are the user's conve
 
 ## templates/
 
-- One resource kind per file; `extra-objects.yaml` (a `range` with `tpl`) is the only multi-object file
+- One resource object per file, two objects of the same kind included: no `range` around a whole manifest and no second document after `---`. `extra-objects.yaml` (a `range` with `tpl`) is the only multi-object file
+- A variant of an existing resource (a second Agent, Deployment, or ModelConfig) gets its own file, e.g. `agent.yaml` and `agent-qwen.yaml`, each with its own toggle. A body they share moves to a `define` in `_<name>.tpl`, and the existing resource renders byte-identical after the move
+- An existing file that already loops over instances is no precedent for a new loop. Report it, split it only when asked
 - No `#` comments in templates; Go template comments only when unavoidable
 - Conditional values as multi-line `if`/`else` blocks wrapping the key, not inline ternaries
 - Optional features follow the existing toggle idiom of the chart (e.g. `{{- if .Values.x.enabled }}`). CRD kinds also check `.Capabilities.APIVersions.Has "<group/version/Kind>"`
@@ -66,6 +68,7 @@ Target is the named commit or path, else the uncommitted diff plus commits ahead
 ## Validation
 
 - `helm lint --strict` and `helm template` for every values file in use, with `--api-versions <group/version/Kind>` for each `.Capabilities`-guarded kind, piped to `kubeconform -strict` with CRD schemas from the catalog
+- Every template file the change adds or edits renders at most one object: `helm template <chart> -s templates/<file> | grep -c '^kind:'` prints 0 or 1, `extra-objects.yaml` aside
 - A values file with a misspelled root or `config` key fails `helm template`
 - `helm unittest` when `tests/` exists
 - `helm-docs --sort-values-order=file` regenerated when annotations changed. `git diff -U0 -- values.yaml | grep '^+.*# -- ' | awk 'length($0)>121'` returns nothing

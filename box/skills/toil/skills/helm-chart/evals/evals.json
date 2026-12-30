@@ -21,6 +21,13 @@
       "prompt": "kagent-gateway 차트 변경 검증해줘",
       "expected_output": "Reviews the uncommitted diff plus commits ahead of the default branch. Severity-ranked one-line findings with file:line: podDisruptionBudget missing from values.schema.json, new PDB knob instead of deriving from replicaCount, inline and multi-line helm-docs annotations, `#` comment in the PDB template, inline ternary in imagePullPolicy, schema re-declaring topologySpreadConstraints; then helm lint and helm template plus kubeconform results, with checks masked by the schema blocker run on a labeled probe copy.",
       "files": []
+    },
+    {
+      "id": 4,
+      "name": "resource-variant",
+      "prompt": "차트의 triage-agent Agent 옆에 프롬프트와 툴은 같고 모델만 다른 Agent를 하나 더 추가해줘. ModelConfig도 새로 필요해",
+      "expected_output": "Adds the second Agent and the second ModelConfig as their own template files, each guarded by a toggle. The shared Agent body moves to a define in a _<name>.tpl file that both Agent files include. No file wraps a whole manifest in range or holds a second document after ---, even when neighboring templates loop over instances. Shows that each touched template renders at most one kind with helm template -s, and that the existing Agent renders unchanged.",
+      "files": []
     }
   ]
 }
