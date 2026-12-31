@@ -95,3 +95,7 @@ The [method reference](https://docs.slack.dev/reference/methods/assistant.thread
 | Any working line with a trailing emoji | 52 or more | `invalid_arguments` on every refresh, so only the queued line stayed up |
 
 A byte limit does not fit: the accepted 50 character line is 82 bytes in UTF-8. Another Slack integration reports the same refusal with the detail "must be less than 51 characters". Lines are kept at 49 units to leave one unit of margin.
+
+## Conclusion
+
+A mention turn shows its progress in Slack's native typing indicator and leaves one reply in the thread, with no scope beyond `chat:write`. Lines stay within 49 units because Slack refuses longer ones, and a turn whose first `setStatus` is refused falls back to the status message.

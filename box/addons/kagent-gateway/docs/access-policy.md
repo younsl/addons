@@ -4,6 +4,10 @@ This guide shows how to route Slack mentions and alerts to kagent Agents and dec
 
 ## Policy
 
+A policy matches a mention by its channel or an alert by its label, checks who asked, and an Agent picked by weight answers over A2A in the same thread. Anything no policy matches is dropped.
+
+![Mention flow](assets/mention-flow.svg)
+
 Set `CHAT_ACCESS_POLICIES=true` (chart: `chat.accessPolicies.enabled`) and every routing decision moves into `AgentAccessPolicy` objects in `KAGENT_NAMESPACE`, the way Gateway API keeps matches and backends in routes. One policy is one route:
 
 ```yaml
@@ -135,6 +139,8 @@ The gateway watches policies, so a change applies without a restart. Each policy
 ```bash
 kubectl get agentaccesspolicies -n kagent
 ```
+
+A policy can read `Ready` while the gateway's routing cache is still unsynced, and every mention and alert is refused until it syncs. Watch `kagent_gateway_access_policies_synced` for that. [Readiness wakeup](designs/agent-access-policy.md#readiness-wakeup) shows how the cache syncs and what keeps it from stalling.
 
 Enabling the feature creates a Role and RoleBinding in `kagent.namespace` (read policies, patch their status, get Agents) and mounts the ServiceAccount token into the Pod. The CRD ships with the chart (`crds.install`) and is kept on uninstall (`crds.keep`).
 
