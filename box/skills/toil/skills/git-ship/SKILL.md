@@ -58,6 +58,7 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 - Public OSS PRs link claims about repo code to commit-SHA permalinks with line anchors. When the contribution guide asks for an issue first, the issue exists before the PR
 - If the user states context in the request ("~하는 작업이야", "기타사항에 ~ 언급"), it goes verbatim in meaning into 진행배경 or 기타사항
 - Follow-up MR spawned by another MR: 진행배경 opens with that MR's link and why it ships now
+- Every upstream PR and issue named in the body is a markdown link to its page, `[<owner>/<repo>#1234](https://github.com/<owner>/<repo>/pull/1234)`, never a bare `#1234` that the internal host resolves to its own PR
 - `writing-style` rules apply
 
 ## MR Update Rules

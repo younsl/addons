@@ -97,7 +97,8 @@ Shipping follows the `git-ship` skill (load it) for branch policy, pathspec comm
 - Bullets under each version start with a meaning prefix (operator/app, 이미지, 서브차트, 신규 옵션, 수정); renovate dependency tables become the 이미지 and 서브차트 bullets
 - A release whose entries are all dropped by the filter below keeps its subheading with a single `- 이 차트 변경 없음` bullet, so the range stays visibly complete
 - Drop CI, docs, release tooling, first-contribution lines, and entries for sibling charts in the same monorepo
-- PR references as plain `(#1234)` text; no links to release pages, tags, or github.com
+- Every upstream PR and issue reference, in the block and anywhere else in the MR/PR body, is a markdown link to its own page: `[#1234](https://github.com/<owner>/<repo>/pull/1234)`, or `/issues/1234` for an issue. A reference to another repo shows its name: `[<owner>/<repo>#1234](...)`. Bare `#1234` is never left, since the internal host resolves it to its own PR
+- Release pages and tags are not linked
 - When environments start from different old versions, list every release from the oldest start and append the environments a release applies to when it is not all of them, e.g. `**92.12.0** (dev, stg)`
 
 ```markdown
@@ -105,16 +106,16 @@ Shipping follows the `git-ship` skill (load it) for branch policy, pathspec comm
 
 **92.12.0**
 
-- 신규 옵션: ServiceMonitor 별 `serviceMonitor.scrapeClass` 추가 (#7337)
+- 신규 옵션: ServiceMonitor 별 `serviceMonitor.scrapeClass` 추가 ([#7337](https://github.com/prometheus-community/helm-charts/pull/7337))
 
 **92.13.0**
 
-- 신규 옵션: admission webhook 인증서 Secret 을 `kubernetes.io/tls` 로 생성하는 `secretType` 추가 (#7373)
+- 신규 옵션: admission webhook 인증서 Secret 을 `kubernetes.io/tls` 로 생성하는 `secretType` 추가 ([#7373](https://github.com/prometheus-community/helm-charts/pull/7373))
 
 **92.14.0**
 
-- operator: prometheus-operator v0.94.1 에서 v0.94.2 로 변경 (#7435)
-- 이미지: prometheus v3.15.1 (#7435)
+- operator: prometheus-operator v0.94.1 에서 v0.94.2 로 변경 ([#7435](https://github.com/prometheus-community/helm-charts/pull/7435))
+- 이미지: prometheus v3.15.1 ([#7435](https://github.com/prometheus-community/helm-charts/pull/7435))
 
 </details>
 ```
