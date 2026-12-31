@@ -172,11 +172,14 @@ canaryGate:
   argocd:
     # -- (string) Namespace holding the Application resources. Denial Events are written here
     namespace: argocd
+    # -- (list) `spec.destination.name` values that mean the cluster the gate runs in. Rollouts there are read directly, every other cluster is judged by Application health
+    localClusterNames:
+      - in-cluster
 
   rollouts:
-    # -- (string) Label tying a Rollout to its Application. Argo CD stamps its tracking label on every managed resource with the Application name as the value
+    # -- (string) Label tying a Rollout to its Application under label tracking. The `argocd.argoproj.io/tracking-id` annotation is always recognised next to it
     trackingLabel: argocd.argoproj.io/instance
-    # -- (list) Rollout strategies the gate watches: `canary`, `blueGreen`
+    # -- (list) Rollout strategies the gate watches: `canary`, `blueGreen`. Applies to the cluster the gate runs in
     strategies:
       - canary
 

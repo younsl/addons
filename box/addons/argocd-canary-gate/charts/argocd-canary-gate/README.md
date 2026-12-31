@@ -1,6 +1,6 @@
 # argocd-canary-gate
 
-![Version: 0.3.2](https://img.shields.io/badge/Version-0.3.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.2.0](https://img.shields.io/badge/AppVersion-0.2.0-informational?style=flat-square)
+![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0](https://img.shields.io/badge/AppVersion-0.3.0-informational?style=flat-square)
 
 Admission gate that blocks an Argo CD Application sync while an Argo Rollouts canary is still in progress
 
@@ -43,7 +43,7 @@ helm install argocd-canary-gate oci://ghcr.io/younsl/charts/argocd-canary-gate -
 Install a specific version:
 
 ```console
-helm install argocd-canary-gate oci://ghcr.io/younsl/charts/argocd-canary-gate --version 0.3.2
+helm install argocd-canary-gate oci://ghcr.io/younsl/charts/argocd-canary-gate --version 0.4.0
 ```
 
 ### Install from local chart
@@ -51,7 +51,7 @@ helm install argocd-canary-gate oci://ghcr.io/younsl/charts/argocd-canary-gate -
 Download argocd-canary-gate chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/argocd-canary-gate --untar --version 0.3.2
+helm pull oci://ghcr.io/younsl/charts/argocd-canary-gate --untar --version 0.4.0
 helm install argocd-canary-gate ./argocd-canary-gate
 ```
 
@@ -134,8 +134,9 @@ The following table lists the configurable parameters and their default values.
 | canaryGate.mode | string | `"enforce"` | `enforce` denies a sync while a watched Rollout has an update in flight. `warn` lets it through with a warning |
 | canaryGate.onError | string | `"deny"` | Verdict when the Rollout list itself fails: `allow` or `deny` |
 | canaryGate.argocd.namespace | string | `"argocd"` | Namespace holding the Application resources. Denial Events are written here |
-| canaryGate.rollouts.trackingLabel | string | `"argocd.argoproj.io/instance"` | Label tying a Rollout to its Application. Argo CD stamps its tracking label on every managed resource with the Application name as the value |
-| canaryGate.rollouts.strategies | list | `["canary"]` | Rollout strategies the gate watches: `canary`, `blueGreen` |
+| canaryGate.argocd.localClusterNames | list | `["in-cluster"]` | `spec.destination.name` values that mean the cluster the gate runs in. Rollouts there are read directly, every other cluster is judged by Application health |
+| canaryGate.rollouts.trackingLabel | string | `"argocd.argoproj.io/instance"` | Label tying a Rollout to its Application under label tracking. The `argocd.argoproj.io/tracking-id` annotation is always recognised next to it |
+| canaryGate.rollouts.strategies | list | `["canary"]` | Rollout strategies the gate watches: `canary`, `blueGreen`. Applies to the cluster the gate runs in |
 | canaryGate.exempt.usernames | list | `["system:serviceaccount:argocd:argocd-application-controller"]` | Principals whose sync requests bypass the gate. Keep the application controller listed |
 | canaryGate.exempt.automated | bool | `true` | Bypass the gate when Argo CD marks the operation automated |
 | canaryGate.exempt.annotation | string | `"canary-gate.younsl.github.io/skip"` | Application annotation that opts one app out when set to `"true"` |

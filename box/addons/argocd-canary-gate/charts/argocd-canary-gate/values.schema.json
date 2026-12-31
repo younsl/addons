@@ -108,6 +108,13 @@
           "properties": {
             "namespace": {
               "$ref": "#/definitions/nonEmptyString"
+            },
+            "localClusterNames": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/definitions/nonEmptyString"
+              }
             }
           }
         },

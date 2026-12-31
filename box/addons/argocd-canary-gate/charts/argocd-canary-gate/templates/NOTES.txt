@@ -2,7 +2,7 @@ argocd-canary-gate {{ .Chart.AppVersion }} is installed.
 
 Mode:             {{ .Values.canaryGate.mode }}
 On lookup error:  {{ .Values.canaryGate.onError }}
-Tracking label:   {{ .Values.canaryGate.rollouts.trackingLabel }}
+Other clusters:   judged by Application health
 Watched:          {{ join ", " .Values.canaryGate.rollouts.strategies }}
 
 The webhook is live now. A sync of an Application whose Rollout has an update

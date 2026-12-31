@@ -3,8 +3,8 @@ name: argocd-canary-gate
 description: Admission gate that blocks an Argo CD Application sync while an Argo Rollouts canary is still in progress
 type: application
 deprecated: false
-version: 0.3.2
-appVersion: "0.2.0"
+version: 0.4.0
+appVersion: "0.3.0"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/younsl/addons
 sources:
@@ -24,8 +24,12 @@ keywords:
   - deployment-gate
 annotations:
   artifacthub.io/changes: |
-    - kind: changed
-      description: "appVersion 0.2.0, whose UI extension shows the deployment strategy, the rollout state, and how long the rollout has been in it"
+    - kind: added
+      description: "Applications on other clusters are judged by the health Argo CD reports for them (appVersion 0.3.0)"
+    - kind: added
+      description: "canaryGate.argocd.localClusterNames names the destinations that mean the cluster the gate runs in"
     - kind: fixed
-      description: "The denial message for a paused Rollout without steps reads as a sentence (appVersion 0.2.0)"
+      description: "Rollouts Argo CD tracks by annotation only are recognised (appVersion 0.3.0)"
+    - kind: changed
+      description: "The UI tile reads Not applicable for an Application without Rollouts, next to how its workloads update (appVersion 0.3.0)"
   artifacthub.io/license: Apache-2.0
