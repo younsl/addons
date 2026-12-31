@@ -4,16 +4,32 @@ An optional Argo CD UI extension renders the verdict as a CANARY GATE tile in th
 
 ## Tile
 
-The tile uses Argo CD's own panel classes, so it sits indistinguishably next to SYNC STATUS and HEALTH. Clicking it opens a flyout with the full message and a per-Rollout table.
+The tile uses Argo CD's own panel classes, so it sits indistinguishably next to SYNC STATUS and HEALTH. Clicking it opens a flyout with the full message and a table of every Rollout with its strategy, whether the gate watches it, its phase, and its state.
+
+![CANARY GATE tile in the Application status panel](assets/ui-tile.png)
+
+![Flyout with the verdict message and the Rollout table](assets/ui-flyout.png)
 
 | Label | Meaning |
 | --- | --- |
 | `Ready` | Every watched Rollout is settled |
-| `Canary running` | A sync would be denied. Shown in red with the Rollout and its step |
-| `Canary running (warn)` | A canary is in progress, but `warn` mode lets the sync through |
-| `No rollouts` | The Application manages no watched Rollout |
+| `Canary running` | A sync would be denied. Shown in red with the strategy and the current step |
+| `Blue-green running` | The same, for a Rollout using the blueGreen strategy |
+| `Rollouts running` | The same, for in-progress Rollouts using different strategies |
+| `... running (warn)` | An update is in progress, but `warn` mode lets the sync through |
+| `Not watched` | The Application manages Rollouts, but none uses a watched strategy |
+| `No rollouts` | The Application manages no Rollout |
 | `Exempt` | The Application carries the skip annotation |
 | `Unknown` | The Rollout list failed |
+
+### Strategy and state
+
+Two rows sit under the label. Rollout names are in the flyout.
+
+- STRATEGY is the deployment strategy, `Canary` or `Blue-green`, read from `spec.strategy` on each Rollout.
+- STATE is where the update stands, such as `paused at step 1/4`, or how many Rollouts are in progress when there are several.
+
+A Rollout whose strategy is outside `canaryGate.rollouts.strategies` never affects the verdict, and the flyout marks it as not watched. An exempt Application shows no strategy, because its Rollouts are not looked up.
 
 ## Wiring
 
@@ -37,6 +53,8 @@ kubectl -n argocd port-forward svc/argocd-canary-gate 8080
 curl -s 'localhost:8080/api/v1/gate?app=<name>'
 ```
 
+Each entry in `rollouts` carries `strategy` (`canary`, `blueGreen`, or empty) and `watched`.
+
 ## Conclusion
 
-The tile shows the verdict before anyone presses Sync, and the webhook enforces it either way. Install the gate first, then wire the four pieces into argocd-server.
+The tile shows the verdict and the deployment strategy before anyone presses Sync, and the webhook enforces it either way. Install the gate first, then wire the four pieces into argocd-server.

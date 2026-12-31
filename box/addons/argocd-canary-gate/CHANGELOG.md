@@ -2,6 +2,26 @@
 
 Notable changes to the argocd-canary-gate app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.2.0 (2026-12-31)
+
+Shows the deployment strategy in the Argo CD UI extension. Which syncs are allowed or denied does not change.
+
+### Added
+
+- The CANARY GATE tile has a STRATEGY row naming the deployment strategy of the Rollouts, `Canary` or `Blue-green`.
+- Rollouts using an unwatched strategy are visible. The tile reads `Not watched` instead of `No rollouts` when an Application manages only such Rollouts, and the flyout table has a Watched column.
+- Entries in `rollouts` from `GET /api/v1/gate` carry `watched`. The list now holds every Rollout found, watched ones first, where it used to hold the watched ones only.
+
+### Changed
+
+- The tile label follows the strategy: `Canary running`, `Blue-green running`, or `Rollouts running` when in-progress Rollouts use different strategies.
+- One STATE row replaces the row per Rollout name. With several Rollouts in progress it shows how many. Rollout names are in the flyout.
+- The verdict message and the `rollouts` log field mention the Rollouts the gate ignored.
+
+### Fixed
+
+- The denial message for a paused Rollout without steps reads `update in progress, paused` instead of `update in progress at paused`.
+
 ## 0.1.1 (2026-11-19)
 
 Dependency update for RUSTSEC advisories. No behavior change.

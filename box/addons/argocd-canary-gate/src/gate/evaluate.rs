@@ -65,37 +65,42 @@ pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> 
         return verdict;
     }
 
-    let watched: Vec<&RolloutSnapshot> = rollouts
+    let mut states: Vec<RolloutState> = rollouts
         .iter()
-        .filter(|r| cfg.watches_strategy(&r.strategy))
+        .map(|r| RolloutState::of(r, cfg.watches_strategy(&r.strategy)))
         .collect();
+    // Watched and in-progress ones first, so the log line and the message lead
+    // with what blocked the sync.
+    states.sort_by_key(|s| (!s.watched, !s.in_progress, s.name.clone()));
+    let watched = states.iter().filter(|s| s.watched).count();
 
-    if watched.is_empty() {
+    if watched == 0 {
         verdict.code = Code::NoRollouts;
         verdict.message = format!(
             "Sync of {} is allowed. No Rollout using a watched strategy \
-             ({}) carries the label {}={}{}.",
+             ({}) carries the label {}={}{}.{}",
             app.name,
             cfg.rollouts.strategies.join(", "),
             cfg.rollouts.tracking_label,
             app.name,
-            where_clause(&app.dest_namespace)
+            where_clause(&app.dest_namespace),
+            ignored_clause(&states)
         );
+        verdict.rollouts = states;
         return verdict;
     }
 
-    let mut states: Vec<RolloutState> = watched.iter().map(|r| RolloutState::of(r)).collect();
-    // In-progress ones first, so the log line and the message lead with what
-    // blocked the sync.
-    states.sort_by_key(|s| (!s.in_progress, s.name.clone()));
-    let active: Vec<&RolloutState> = states.iter().filter(|s| s.in_progress).collect();
+    let active: Vec<&RolloutState> = states
+        .iter()
+        .filter(|s| s.watched && s.in_progress)
+        .collect();
 
     if active.is_empty() {
         verdict.message = format!(
             "Sync of {} is allowed. {} Rollout{} checked, none has an update in progress.",
             app.name,
-            states.len(),
-            plural(states.len())
+            watched,
+            plural(watched)
         );
         verdict.rollouts = states;
         return verdict;
@@ -135,22 +140,20 @@ pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> 
 
 /// One in-flight Rollout as a sentence.
 fn describe(state: &RolloutState) -> String {
-    let mut condition = Vec::new();
-    if !state.step.is_empty() {
-        condition.push(state.step.clone());
-    }
-    if state.aborted {
-        condition.push("aborting back to stable".to_string());
-    } else if state.paused {
-        condition.push("paused".to_string());
-    }
-    let condition = if condition.is_empty() {
+    let step = if state.step.is_empty() {
         String::new()
     } else {
-        format!(" at {}", condition.join(", "))
+        format!(" at {}", state.step)
+    };
+    let condition = if state.aborted {
+        ", aborting back to stable"
+    } else if state.paused {
+        ", paused"
+    } else {
+        ""
     };
     format!(
-        "Rollout {} in namespace {} has a {} update in progress{condition}.",
+        "Rollout {} in namespace {} has a {} update in progress{step}{condition}.",
         state.name, state.namespace, state.strategy
     )
 }
@@ -161,6 +164,29 @@ fn where_clause(namespace: &str) -> String {
     } else {
         format!(" in namespace {namespace}")
     }
+}
+
+/// Names the strategies of the Rollouts the gate found but does not judge.
+fn ignored_clause(states: &[RolloutState]) -> String {
+    let mut strategies: Vec<&str> = states
+        .iter()
+        .filter(|s| !s.watched)
+        .map(|s| match s.strategy.as_str() {
+            "" => "unknown",
+            strategy => strategy,
+        })
+        .collect();
+    let count = strategies.len();
+    if count == 0 {
+        return String::new();
+    }
+    strategies.sort_unstable();
+    strategies.dedup();
+    format!(
+        " {count} Rollout{} using another strategy ({}) ignored.",
+        plural(count),
+        strategies.join(", ")
+    )
 }
 
 const fn plural(count: usize) -> &'static str {
@@ -221,6 +247,20 @@ mod tests {
             &cfg,
         );
         assert_eq!(verdict.code, Code::NoRollouts);
+        assert!(verdict.allowed);
+        assert!(
+            verdict
+                .message
+                .contains("1 Rollout using another strategy (blueGreen) ignored."),
+            "{}",
+            verdict.message
+        );
+        assert_eq!(verdict.rollouts.len(), 1);
+        assert_eq!(verdict.rollouts[0].strategy, "blueGreen");
+        assert!(!verdict.rollouts[0].watched);
+
+        let verdict = decide(&app("prd-api"), &[rollout("api", "", "a", "a")], &cfg);
+        assert!(verdict.message.contains("(unknown) ignored"));
 
         let mut cluster_wide = app("prd-api");
         cluster_wide.dest_namespace = String::new();
@@ -299,8 +339,29 @@ mod tests {
         aborting.aborted = true;
         let verdict = decide(&app("prd-api"), &[aborting], &cfg);
         assert!(!verdict.allowed);
-        assert!(verdict.message.contains("aborting back to stable"));
+        assert!(
+            verdict
+                .message
+                .contains("update in progress, aborting back to stable."),
+            "{}",
+            verdict.message
+        );
         assert!(!verdict.message.contains("at step"));
+    }
+
+    #[test]
+    fn a_pause_without_steps_reads_as_a_sentence() {
+        let cfg = Config::parse("rollouts:\n  strategies: [blueGreen]\n").unwrap();
+        let mut paused = rollout("api", "blueGreen", "a", "b");
+        paused.paused = true;
+        let verdict = decide(&app("prd-api"), &[paused], &cfg);
+        assert!(
+            verdict
+                .message
+                .contains("blueGreen update in progress, paused."),
+            "{}",
+            verdict.message
+        );
     }
 
     #[test]
@@ -326,8 +387,33 @@ mod tests {
             &cfg,
         );
         assert!(!verdict.allowed);
-        assert_eq!(verdict.rollouts.len(), 1, "the canary one is not watched");
         assert!(verdict.message.contains("blueGreen update"));
+        assert!(!verdict.message.contains("legacy"), "{}", verdict.message);
+        assert_eq!(verdict.rollouts.len(), 2);
+        assert_eq!(verdict.rollouts[0].name, "api", "watched sorts first");
+        assert!(verdict.rollouts[0].watched);
+        assert!(!verdict.rollouts[1].watched);
+    }
+
+    #[test]
+    fn an_unwatched_update_never_blocks() {
+        let cfg = Config::default();
+        let verdict = decide(
+            &app("prd-api"),
+            &[
+                rollout("preview", "blueGreen", "a", "b"),
+                rollout("worker", "canary", "c", "c"),
+            ],
+            &cfg,
+        );
+        assert_eq!(verdict.code, Code::Passed);
+        assert!(verdict.allowed);
+        assert!(
+            verdict.message.contains("1 Rollout checked"),
+            "{}",
+            verdict.message
+        );
+        assert_eq!(verdict.rollouts[0].name, "worker", "watched sorts first");
     }
 
     #[test]

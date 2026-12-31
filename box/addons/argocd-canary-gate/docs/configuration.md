@@ -13,7 +13,7 @@ To roll the gate out gradually, start with `warn`, watch `argocd_canary_gate_dec
 
 ## Watched strategies
 
-`canaryGate.rollouts.strategies` lists the Rollout strategies the gate judges. The default is `canary`, and `blueGreen` is opt-in. A Rollout using any other strategy is ignored.
+`canaryGate.rollouts.strategies` lists the Rollout strategies the gate judges. The default is `canary`, and `blueGreen` is opt-in. A Rollout using any other strategy never affects the verdict, and the [UI extension](ui-extension.md) lists it as not watched.
 
 ## Exemptions
 

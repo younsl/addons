@@ -73,6 +73,7 @@ impl RolloutSnapshot {
 /// rendered by the UI extension.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(clippy::struct_excessive_bools)]
 pub struct RolloutState {
     pub name: String,
     pub namespace: String,
@@ -83,12 +84,15 @@ pub struct RolloutState {
     pub paused: bool,
     pub aborted: bool,
     pub in_progress: bool,
+    /// False when the gate ignores this Rollout's strategy, in which case it
+    /// never affects the verdict.
+    pub watched: bool,
 }
 
 impl RolloutState {
     /// Reduces a snapshot to what the verdict keeps.
     #[must_use]
-    pub fn of(rollout: &RolloutSnapshot) -> Self {
+    pub fn of(rollout: &RolloutSnapshot, watched: bool) -> Self {
         Self {
             name: rollout.name.clone(),
             namespace: rollout.namespace.clone(),
@@ -98,6 +102,7 @@ impl RolloutState {
             paused: rollout.paused,
             aborted: rollout.aborted,
             in_progress: rollout.in_progress(),
+            watched,
         }
     }
 }
@@ -150,7 +155,7 @@ pub struct Decision {
     pub message: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
-    /// The watched Rollouts, in-progress ones first.
+    /// Every Rollout found, watched ones first, then in-progress ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rollouts: Vec<RolloutState>,
 }
@@ -208,13 +213,14 @@ mod tests {
         r.total_steps = 4;
         r.phase = "Paused".into();
         r.paused = true;
-        let state = RolloutState::of(&r);
+        let state = RolloutState::of(&r, true);
         assert_eq!(state.name, "payment-api");
         assert_eq!(state.namespace, "payments");
         assert_eq!(state.step, "step 2/4");
         assert!(state.paused);
         assert!(!state.aborted);
         assert!(state.in_progress);
+        assert!(state.watched);
         assert_eq!(state.phase, "Paused");
         assert_eq!(state.strategy, "canary");
     }
@@ -231,7 +237,7 @@ mod tests {
             code: Code::CanaryInProgress,
             message: "blocked".into(),
             warnings: Vec::new(),
-            rollouts: vec![RolloutState::of(&r)],
+            rollouts: vec![RolloutState::of(&r, true)],
         };
         let json = serde_json::to_value(&verdict).unwrap();
         assert_eq!(json["code"], "CanaryInProgress");
@@ -239,6 +245,8 @@ mod tests {
         assert!(json.get("warnings").is_none());
         assert_eq!(json["rollouts"][0]["inProgress"], true);
         assert_eq!(json["rollouts"][0]["step"], "step 1/4");
+        assert_eq!(json["rollouts"][0]["strategy"], "canary");
+        assert_eq!(json["rollouts"][0]["watched"], true);
 
         let empty = Decision {
             app: String::new(),

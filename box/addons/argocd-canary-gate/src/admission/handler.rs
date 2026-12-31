@@ -250,6 +250,9 @@ fn rollout_summary(rollouts: &[RolloutState]) -> String {
         .iter()
         .map(|r| {
             let mut flags = Vec::new();
+            if !r.watched {
+                flags.push("unwatched");
+            }
             if r.in_progress {
                 flags.push("in-progress");
             }
@@ -570,6 +573,7 @@ mod tests {
                 paused: true,
                 aborted: false,
                 in_progress: true,
+                watched: true,
             },
             RolloutState {
                 name: "worker".into(),
@@ -580,11 +584,23 @@ mod tests {
                 paused: false,
                 aborted: false,
                 in_progress: false,
+                watched: true,
+            },
+            RolloutState {
+                name: "preview".into(),
+                namespace: "payments".into(),
+                strategy: "blueGreen".into(),
+                phase: "Progressing".into(),
+                step: String::new(),
+                paused: false,
+                aborted: false,
+                in_progress: true,
+                watched: false,
             },
         ];
         assert_eq!(
             rollout_summary(&states),
-            "api=in-progress+paused step 3/8 worker=settled"
+            "api=in-progress+paused step 3/8 worker=settled preview=unwatched+in-progress"
         );
         assert_eq!(rollout_summary(&[]), "");
     }

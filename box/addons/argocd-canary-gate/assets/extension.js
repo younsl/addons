@@ -62,9 +62,9 @@
   // reader needs them in. Long enough to answer why a sync is blocked and short
   // enough to finish reading while hovering.
   const HELP =
-    'Blocks this sync while an Argo Rollouts canary managed by this application is still in ' +
-    'progress: paused at a step, mid traffic shift, or aborting back to stable. An application ' +
-    'with no in-flight rollout syncs freely.';
+    'Blocks this sync while an Argo Rollouts update managed by this application is still in ' +
+    'progress: paused at a step, mid traffic shift, or aborting back to stable. Only rollouts ' +
+    'using a watched strategy count. An application with no in-flight rollout syncs freely.';
 
   // Argo CD's help tooltips are tippy v5 instances, and tippy is bundled rather
   // than exposed, so an extension cannot create one. What it can do is emit the
@@ -163,9 +163,24 @@
     LookupFailed: {label: 'Unknown', tone: 'warn', icon: 'fa fa-question-circle'},
   };
 
-  // At most this many detail rows, so an app with many Rollouts cannot make
-  // the tile taller than the panel.
-  const MAX_ROWS = 3;
+  // Keyed by the spec.strategy field names Argo Rollouts uses.
+  const STRATEGIES = {
+    canary: 'Canary',
+    blueGreen: 'Blue-green',
+  };
+
+  function strategyName(rollout) {
+    return STRATEGIES[rollout.strategy] || rollout.strategy || 'Unknown';
+  }
+
+  function strategyNames(rollouts) {
+    return Array.from(new Set(rollouts.map(strategyName))).join(', ');
+  }
+
+  // An update under a strategy the gate does not watch never blocks a sync.
+  function isBlocking(rollout) {
+    return rollout.watched && rollout.inProgress;
+  }
 
   function entry(verdict) {
     return CODES[verdict.code] || null;
@@ -184,15 +199,30 @@
     return found.tone;
   }
 
+  // The verdict code says CanaryInProgress for every strategy, so the name of
+  // what is running has to come from the Rollouts themselves.
+  function baseLabel(verdict, found) {
+    const rollouts = verdict.rollouts || [];
+    if (verdict.code === 'NoRollouts' && rollouts.length > 0) {
+      return 'Not watched';
+    }
+    if (verdict.code === 'CanaryInProgress') {
+      const running = Array.from(new Set(rollouts.filter(isBlocking).map(strategyName)));
+      return (running.length === 1 ? running[0] : 'Rollouts') + ' running';
+    }
+    return found.label;
+  }
+
   function label(verdict) {
     const found = entry(verdict);
     if (!found) {
       return verdict.allowed ? 'Ready' : 'Blocked';
     }
+    const base = baseLabel(verdict, found);
     if (verdict.allowed && found.tone === 'blocked') {
-      return found.label + ' (warn)';
+      return base + ' (warn)';
     }
-    return found.label;
+    return base;
   }
 
   function icon(verdict) {
@@ -216,22 +246,25 @@
     return 'settled';
   }
 
-  // The values behind the label. A tile that says only "Blocked" makes the
-  // reader open something else to learn anything at all, so what they need in
-  // order to act goes on the tile: which Rollout, and where it stands.
+  // One line however many Rollouts there are. The flyout names each of them.
+  function blockingState(rollouts) {
+    return rollouts.length === 1 ? stateOf(rollouts[0]) : rollouts.length + ' rollouts in progress';
+  }
+
+  // Fixed keys rather than Rollout names, so the tile reads the same for every
+  // application and a long name cannot wrap it.
   function rows(verdict) {
     const rollouts = verdict.rollouts || [];
-    const active = rollouts.filter(rollout => rollout.inProgress);
+    const blocking = rollouts.filter(isBlocking);
+    const detail = (shown, state) => [['STRATEGY', strategyNames(shown)], ['STATE', state]];
 
     switch (verdict.code) {
       case 'CanaryInProgress':
-        return active.slice(0, MAX_ROWS).map(rollout => [rollout.name, stateOf(rollout)]);
+        return detail(blocking, blockingState(blocking));
       case 'Passed':
-        return rollouts
-          .slice(0, MAX_ROWS)
-          .map(rollout => [rollout.name, 'settled']);
+        return detail(rollouts, 'settled');
       case 'NoRollouts':
-        return [['STATE', 'no watched rollouts']];
+        return rollouts.length > 0 ? detail(rollouts, 'sync is not gated') : [['STATE', 'no rollouts found']];
       case 'Exempt':
         return [['STATE', 'skip annotation is set']];
       case 'LookupFailed':
@@ -390,6 +423,13 @@
     hint: {fontSize: '12px', opacity: 0.75},
   };
 
+  function stateColour(rollout) {
+    if (!rollout.watched) {
+      return undefined;
+    }
+    return rollout.inProgress ? TONES.blocked : TONES.ok;
+  }
+
   function RolloutTable(props) {
     const rollouts = props.rollouts || [];
     if (rollouts.length === 0) {
@@ -410,6 +450,7 @@
             null,
             React.createElement('th', {style: flyoutStyles.th}, 'Rollout'),
             React.createElement('th', {style: flyoutStyles.th}, 'Strategy'),
+            React.createElement('th', {style: flyoutStyles.th}, 'Watched'),
             React.createElement('th', {style: flyoutStyles.th}, 'Phase'),
             React.createElement('th', {style: flyoutStyles.th}, 'State'),
           ),
@@ -422,11 +463,12 @@
               'tr',
               {key: index},
               React.createElement('td', {style: flyoutStyles.cell}, rollout.name),
-              React.createElement('td', {style: flyoutStyles.cell}, rollout.strategy || 'unknown'),
+              React.createElement('td', {style: flyoutStyles.cell}, strategyName(rollout)),
+              React.createElement('td', {style: flyoutStyles.cell}, rollout.watched ? 'yes' : 'no'),
               React.createElement('td', {style: flyoutStyles.cell}, rollout.phase || 'Unknown'),
               React.createElement(
                 'td',
-                {style: {...flyoutStyles.cell, color: rollout.inProgress ? TONES.blocked : TONES.ok}},
+                {style: {...flyoutStyles.cell, color: stateColour(rollout)}},
                 stateOf(rollout),
               ),
             ),
