@@ -119,7 +119,7 @@ The following table lists the configurable parameters and their default values.
 | prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace. |
 | prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by. |
 | prometheusRule.annotations | object | `{}` | PrometheusRule annotations. |
-| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule. |
+| prometheusRule.groups | list | `[]` | Rule groups as written. Empty creates no rule. |
 | slack.webhookUrl | string | `""` | Slack Incoming Webhook URL. Required when slack.existingSecret is empty. |
 | slack.existingSecret | string | `""` | Name of an existing Secret with the webhook URL. Takes precedence over webhookUrl when set. |
 | slack.existingSecretKey | string | `"webhook-url"` | Key inside the existing Secret that holds the URL. |

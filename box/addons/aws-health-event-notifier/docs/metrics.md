@@ -44,13 +44,58 @@ The daemon exposes metrics at `GET /metrics` on the admin port
 
 ## Alerts
 
-The chart ships alert rules as a PrometheusRule, off by default. It needs `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
+The chart creates a PrometheusRule from `prometheusRule.groups`, off and empty by default. The values below are a starting point. They need `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
 
 ```yaml
 prometheusRule:
   enabled: true
   additionalLabels:
     release: kube-prometheus-stack
+  groups:
+    - name: aws-health-event-notifier
+      rules:
+        - alert: AWSHealthEventNotifierDown
+          expr: |-
+            absent(aws_health_event_leader == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: AWS Health event notifier is not running
+            description: '[{{ $externalLabels.cluster }}] No aws-health-event-notifier replica is active, so AWS Health events are not delivered. Check the Pods, the leader Lease, and the scrape target.'
+        - alert: AWSHealthEventNotifierPollFailing
+          expr: |-
+            (
+              sum by (cluster, namespace, job) (increase({__name__=~"aws_health_event_poll_cycles_total(_total)?", outcome="ok"}[15m]))
+              or
+              sum by (cluster, namespace, job) (aws_health_event_leader == 1) * 0
+            ) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: AWS Health API polling is failing
+            description: '[{{ $externalLabels.cluster }}] {{ $labels.namespace }}/{{ $labels.job }} has no successful AWS Health API poll, so new events are missed. Check the IAM role, the AWS Support plan, and egress to the API.'
+        - alert: AWSHealthEventNotifierSlackFailing
+          expr: |-
+            sum by (cluster, namespace, job) (increase({__name__=~"aws_health_event_slack_posts_total(_total)?", outcome="error"}[15m])) > 0
+            unless
+            sum by (cluster, namespace, job) (increase({__name__=~"aws_health_event_slack_posts_total(_total)?", outcome="ok"}[15m])) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: AWS Health events do not reach Slack
+            description: '[{{ $externalLabels.cluster }}] Every Slack post of {{ $labels.namespace }}/{{ $labels.job }} fails. Check the Slack webhook URL, the channel, and egress to Slack.'
+        - alert: AWSHealthEventNotifierDeliveryUnknown
+          expr: |-
+            sum by (cluster, namespace, job) (increase(aws_health_event_delivery_unknown_total[1h])) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: An AWS Health event may be missing in Slack
+            description: '[{{ $externalLabels.cluster }}] The Slack outcome of an event sent by {{ $labels.namespace }}/{{ $labels.job }} is unknown and it is not sent again. Find its ARN in the DeliveryUnknown Kubernetes Event and check the channel.'
 ```
 
 | Alert | Severity | Fires when |
@@ -60,7 +105,6 @@ prometheusRule:
 | `AWSHealthEventNotifierSlackFailing` | critical | Slack posts fail and none succeeds |
 | `AWSHealthEventNotifierDeliveryUnknown` | warning | A send has an unknown outcome and is not retried |
 
-- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
 - With `poller.intervalSeconds` above 300, widen the 15 minute window of `AWSHealthEventNotifierPollFailing`.
 
 ## Example queries
