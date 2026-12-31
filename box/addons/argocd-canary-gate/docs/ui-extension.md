@@ -9,11 +9,14 @@ An optional Argo CD UI extension that shows the gate verdict in the Application 
 | Label | Sync |
 | --- | --- |
 | `Canary running`, `Blue-green running`, `Rollouts running` | Denied, or allowed with a warning when marked `(warn)` |
-| `Ready` | Allowed, every watched Rollout is settled |
+| `Progressing`, `Suspended` | Same, for an Application on another cluster whose Rollouts are not what is in progress |
+| `Ready` | Allowed, no update is in progress |
 | `Not watched` | Allowed, no Rollout uses a strategy in `canaryGate.rollouts.strategies` |
-| `No rollouts` | Allowed, the Application manages no Rollout |
+| `Not applicable` | Allowed, the Application manages no Rollout. STRATEGY shows how its workloads update, such as `Rolling update` |
 | `Exempt` | Allowed by the skip annotation |
-| `Unknown` | The Rollout list failed, so `canaryGate.onError` decides |
+| `Unknown` | The state of the Rollouts could not be read, so `canaryGate.onError` decides |
+
+For an Application on another cluster, the browser reads the strategy and step from Argo CD with the permissions of whoever is looking. The verdict still comes from the gate, which goes by [Application health](how-it-works.md#application-health).
 
 ## Flyout
 

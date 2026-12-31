@@ -62,7 +62,10 @@ pub async fn run(cli: Cli, mut shutdown: watch::Receiver<bool>) -> anyhow::Resul
 
     let client = kube_client(&cli.kubeconfig).await?;
     let metrics = Arc::new(Metrics::new());
-    let reader: Arc<dyn RolloutReader> = Arc::new(KubeRolloutReader::new(client.clone()));
+    let reader: Arc<dyn RolloutReader> = Arc::new(KubeRolloutReader::new(
+        client.clone(),
+        &cfg.rollouts.tracking_label,
+    ));
 
     let recorder = Arc::new(Recorder::new(
         Arc::new(KubeSink::new(client.clone(), &cfg.argocd.namespace)),
@@ -77,11 +80,7 @@ pub async fn run(cli: Cli, mut shutdown: watch::Receiver<bool>) -> anyhow::Resul
         "kubernetes event recording started"
     );
 
-    let app_reader: Arc<dyn AppReader> = Arc::new(KubeAppReader::new(
-        client,
-        &cfg.argocd.namespace,
-        &cfg.exempt.annotation,
-    ));
+    let app_reader: Arc<dyn AppReader> = Arc::new(KubeAppReader::new(client, cfg.clone()));
     let engine = Arc::new(Engine::new(cfg, reader, Arc::clone(&metrics)));
 
     // Loaded eagerly so a broken pair fails startup here rather than at the
@@ -295,6 +294,13 @@ fn log_gate_config(cfg: &Config) {
         tracking_label = %cfg.rollouts.tracking_label,
         strategies = ?cfg.rollouts.strategies,
         "gate policy"
+    );
+
+    tracing::info!(
+        local_cluster_names = ?cfg.argocd.local_cluster_names,
+        local_clusters = "judged by Rollout status",
+        other_clusters = "judged by Application health",
+        "destination clusters"
     );
 
     tracing::info!(

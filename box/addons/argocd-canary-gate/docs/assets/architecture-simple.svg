@@ -52,7 +52,7 @@
 
   <line x1="775" y1="190" x2="775" y2="276" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
   <text x="660" y="228" font-size="11.5" fill="#6b6b6b">3. reads live status</text>
-  <text x="660" y="243" font-size="11.5" fill="#6b6b6b">by tracking label</text>
+  <text x="660" y="243" font-size="11.5" fill="#6b6b6b">by tracking metadata</text>
 
   <!-- cert-manager keeps the webhook's TLS trust working: the serving pair
        lands in a Secret the gate mounts, the caBundle lands in the webhook

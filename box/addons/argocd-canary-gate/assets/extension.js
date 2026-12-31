@@ -157,7 +157,7 @@
   // Suspended health state carries.
   const CODES = {
     Passed: {label: 'Ready', tone: 'ok', icon: 'fa fa-check-circle'},
-    NoRollouts: {label: 'No rollouts', tone: 'muted', icon: 'fa fa-check-circle'},
+    NoRollouts: {label: 'Not applicable', tone: 'muted', icon: 'fa fa-minus-circle'},
     Exempt: {label: 'Exempt', tone: 'muted', icon: 'fa fa-check-circle'},
     CanaryInProgress: {label: 'Canary running', tone: 'blocked', icon: 'fa fa-pause-circle'},
     LookupFailed: {label: 'Unknown', tone: 'warn', icon: 'fa fa-question-circle'},
@@ -168,6 +168,15 @@
     canary: 'Canary',
     blueGreen: 'Blue-green',
   };
+
+  // The update strategies of the built-in workloads, which the gate never
+  // judges. They tell a rolling update apart from a Rollout it failed to find.
+  const WORKLOAD_STRATEGIES = {
+    RollingUpdate: 'Rolling update',
+    Recreate: 'Recreate',
+    OnDelete: 'On delete',
+  };
+  const WORKLOAD_KINDS = ['Deployment', 'StatefulSet', 'DaemonSet'];
 
   function strategyName(rollout) {
     return STRATEGIES[rollout.strategy] || rollout.strategy || 'Unknown';
@@ -208,6 +217,9 @@
     }
     if (verdict.code === 'CanaryInProgress') {
       const running = Array.from(new Set(rollouts.filter(isBlocking).map(strategyName)));
+      if (running.length === 0) {
+        return verdict.health || 'In progress';
+      }
       return (running.length === 1 ? running[0] : 'Rollouts') + ' running';
     }
     return found.label;
@@ -256,7 +268,16 @@
   function rows(verdict) {
     const rollouts = verdict.rollouts || [];
     const blocking = rollouts.filter(isBlocking);
-    const detail = (shown, state) => [['STRATEGY', strategyNames(shown)], ['STATE', state]];
+    const detail = (shown, state) =>
+      (shown.length > 0 ? [['STRATEGY', strategyNames(shown)]] : []).concat([['STATE', state]]);
+
+    // A verdict resting on health can differ from the Rollouts, because another
+    // resource may be what is progressing. The tile then says what decided it.
+    if (verdict.health && verdict.code !== 'LookupFailed') {
+      const agrees = blocking.length > 0 || (verdict.code === 'Passed' && rollouts.length > 0);
+      const state = blocking.length > 0 ? blockingState(blocking) : 'settled';
+      return detail(blocking.length > 0 ? blocking : rollouts, agrees ? state : 'application is ' + verdict.health);
+    }
 
     switch (verdict.code) {
       case 'CanaryInProgress':
@@ -264,7 +285,10 @@
       case 'Passed':
         return detail(rollouts, 'settled');
       case 'NoRollouts':
-        return rollouts.length > 0 ? detail(rollouts, 'sync is not gated') : [['STATE', 'no rollouts found']];
+        if (rollouts.length > 0) {
+          return detail(rollouts, 'sync is not gated');
+        }
+        return (verdict.workloads ? [['STRATEGY', verdict.workloads]] : []).concat([['STATE', 'no rollouts to gate']]);
       case 'Exempt':
         return [['STATE', 'skip annotation is set']];
       case 'LookupFailed':
@@ -291,6 +315,95 @@
       headers['Argocd-Project-Name'] = spec.project;
     }
     return headers;
+  }
+
+  function argoCd(application, path, params) {
+    const metadata = application.metadata || {};
+    const query = new URLSearchParams({appNamespace: metadata.namespace || '', ...params});
+    const url = '/api/v1/applications/' + encodeURIComponent(metadata.name) + '/' + path + '?' + query;
+    return fetch(url).then(response => (response.ok ? response.json() : Promise.reject(response.status)));
+  }
+
+  function managed(application, group, kinds) {
+    const resources = (application.status && application.status.resources) || [];
+    return resources.filter(resource => resource.group === group && kinds.includes(resource.kind));
+  }
+
+  // The same reading of a Rollout the gate does in src/k8s/rollout.rs, for the
+  // clusters the gate itself cannot reach.
+  function rolloutFrom(manifest) {
+    const metadata = manifest.metadata || {};
+    const strategy = (manifest.spec && manifest.spec.strategy) || {};
+    const status = manifest.status || {};
+    const steps = (strategy.canary && strategy.canary.steps) || [];
+    const pauses = status.pauseConditions || [];
+    const aborted = status.abort === true;
+    const splitting =
+      Boolean(status.stableRS && status.currentPodHash) && status.stableRS !== status.currentPodHash;
+
+    let since = '';
+    if (aborted) {
+      since = status.abortedAt;
+    } else if (pauses.length > 0) {
+      since = pauses.map(pause => pause.startTime || '').sort()[0];
+    } else {
+      since = (status.conditions || [])
+        .filter(c => (c.type === 'Completed' || c.type === 'Paused') && c.status === 'False')
+        .map(c => c.lastTransitionTime || '')
+        .sort()
+        .pop();
+    }
+    const inProgress = splitting || pauses.length > 0 || aborted;
+    return {
+      name: metadata.name,
+      strategy: strategy.canary ? 'canary' : strategy.blueGreen ? 'blueGreen' : '',
+      phase: status.phase || '',
+      step:
+        steps.length > 0 && Number.isInteger(status.currentStepIndex)
+          ? 'step ' + status.currentStepIndex + '/' + steps.length
+          : '',
+      paused: pauses.length > 0,
+      aborted,
+      inProgress,
+      watched: true,
+      since: inProgress ? since : undefined,
+    };
+  }
+
+  function workloadStrategy(item) {
+    const spec = JSON.parse(item.liveState || item.targetState || '{}').spec || {};
+    const type = (spec.strategy || spec.updateStrategy || {}).type || 'RollingUpdate';
+    return WORKLOAD_STRATEGIES[type] || type;
+  }
+
+  // Fills in what the gate cannot know, asked from Argo CD with the permissions
+  // of whoever is looking at the page. It only adds detail. The verdict stands
+  // as the gate gave it, and without an answer the detail is left out.
+  function describe(application, verdict) {
+    if (verdict.health) {
+      const reads = managed(application, 'argoproj.io', ['Rollout']).map(resource =>
+        argoCd(application, 'resource', {
+          namespace: resource.namespace || '',
+          resourceName: resource.name,
+          version: resource.version,
+          group: resource.group,
+          kind: resource.kind,
+        }).then(found => rolloutFrom(JSON.parse(found.manifest))),
+      );
+      return Promise.all(reads)
+        .then(rollouts => ({...verdict, rollouts}))
+        .catch(() => verdict);
+    }
+    if (verdict.code === 'NoRollouts' && !(verdict.rollouts || []).length) {
+      const kinds = Array.from(new Set(managed(application, 'apps', WORKLOAD_KINDS).map(r => r.kind)));
+      return Promise.all(kinds.map(kind => argoCd(application, 'managed-resources', {group: 'apps', kind})))
+        .then(lists => {
+          const found = lists.flatMap(list => list.items || []).map(workloadStrategy);
+          return {...verdict, workloads: Array.from(new Set(found)).join(', ')};
+        })
+        .catch(() => verdict);
+    }
+    return Promise.resolve(verdict);
   }
 
   function useGate(application) {
@@ -328,7 +441,11 @@
             });
             return;
           }
-          setState({status: STATE.READY, verdict: parsed});
+          return describe(application, parsed).then(verdict => {
+            if (!cancelled) {
+              setState({status: STATE.READY, verdict});
+            }
+          });
         })
         .catch(error => {
           if (!cancelled) {

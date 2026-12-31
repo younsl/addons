@@ -244,6 +244,8 @@ mod tests {
         let verdict = Decision {
             app: "prd-api".into(),
             namespace: "payments".into(),
+            cluster: String::new(),
+            health: None,
             allowed: false,
             code: Code::CanaryInProgress,
             message: String::new(),

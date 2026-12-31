@@ -35,30 +35,34 @@ impl Engine {
 
     /// Lists this Application's Rollouts, then returns the verdict.
     pub async fn evaluate(&self, app: AppSnapshot) -> Decision {
-        // An exempt Application never costs a Rollout list.
+        let verdict = self.judge(&app).await;
+        self.metrics.record_decision(&verdict, self.cfg.mode);
+        verdict
+    }
+
+    async fn judge(&self, app: &AppSnapshot) -> Decision {
+        // An exempt Application never costs a lookup.
         if app.skip_requested {
-            let verdict = gate::decide(&app, &[], &self.cfg);
-            self.metrics.record_decision(&verdict, self.cfg.mode);
-            return verdict;
+            return gate::decide(app, &[], &self.cfg);
+        }
+        if !app.local {
+            return gate::decide_by_health(app, &self.cfg);
         }
 
-        let selector = format!("{}={}", self.cfg.rollouts.tracking_label, app.name);
         let started = Instant::now();
-        let lookup = self.reader.list(&app.dest_namespace, &selector).await;
+        let lookup = self.reader.list(app).await;
         let result = if lookup.is_ok() { "ok" } else { "error" };
         self.metrics
             .observe_rollout_lookup(result, started.elapsed());
 
-        let verdict = match lookup {
-            Ok(rollouts) => gate::decide(&app, &rollouts, &self.cfg),
+        match lookup {
+            Ok(rollouts) => gate::decide(app, &rollouts, &self.cfg),
             Err(err) => {
-                tracing::warn!(app = %app.name, selector = %selector, error = %err, "rollout listing failed");
+                tracing::warn!(app = %app.name, cluster = %app.cluster, error = %err, "rollout lookup failed");
                 self.metrics.record_lookup_failure("rollouts");
-                gate::lookup_failed(&app, &err.to_string(), &self.cfg)
+                gate::lookup_failed(app, &err.to_string(), &self.cfg)
             }
-        };
-        self.metrics.record_decision(&verdict, self.cfg.mode);
-        verdict
+        }
     }
 }
 
@@ -70,16 +74,16 @@ pub mod testing {
 
     use async_trait::async_trait;
 
-    use crate::gate::RolloutSnapshot;
+    use crate::gate::{AppSnapshot, RolloutSnapshot};
     use crate::k8s::{ReadError, RolloutReader};
 
     /// A [`RolloutReader`] over a fixed set of snapshots, optionally failing.
-    /// It records the namespace and selector of every call.
+    /// It records the Application of every call.
     #[derive(Default)]
     pub struct FakeReader {
         pub rollouts: Vec<RolloutSnapshot>,
         pub fail: bool,
-        pub calls: Mutex<Vec<(String, String)>>,
+        pub calls: Mutex<Vec<String>>,
     }
 
     impl FakeReader {
@@ -93,18 +97,11 @@ pub mod testing {
 
     #[async_trait]
     impl RolloutReader for FakeReader {
-        async fn list(
-            &self,
-            namespace: &str,
-            label_selector: &str,
-        ) -> Result<Vec<RolloutSnapshot>, ReadError> {
-            self.calls
-                .lock()
-                .unwrap()
-                .push((namespace.to_string(), label_selector.to_string()));
+        async fn list(&self, app: &AppSnapshot) -> Result<Vec<RolloutSnapshot>, ReadError> {
+            self.calls.lock().unwrap().push(app.name.clone());
             if self.fail {
                 return Err(ReadError::List {
-                    selector: label_selector.to_string(),
+                    namespace: app.dest_namespace.clone(),
                     source: kube::Error::Api(Box::new(kube::core::Status::failure(
                         "forbidden",
                         "Forbidden",
@@ -126,11 +123,12 @@ pub mod testing {
         }
     }
 
-    pub fn app(name: &str) -> crate::gate::AppSnapshot {
-        crate::gate::AppSnapshot {
+    pub fn app(name: &str) -> AppSnapshot {
+        AppSnapshot {
             name: name.to_string(),
             dest_namespace: "payments".to_string(),
-            skip_requested: false,
+            local: true,
+            ..AppSnapshot::default()
         }
     }
 }
@@ -177,17 +175,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lists_with_the_tracking_label_in_the_destination_namespace() {
-        let (eng, reader, _) = engine("{}", FakeReader::with(vec![rollout("api", "a", "a")]));
-        let verdict = eng.evaluate(app("prd-api")).await;
-        assert_eq!(verdict.code, Code::Passed);
-        let calls = reader.calls.lock().unwrap();
-        assert_eq!(
-            calls.as_slice(),
-            &[(
-                "payments".to_string(),
-                "argocd.argoproj.io/instance=prd-api".to_string()
-            )]
+    async fn a_remote_destination_is_judged_by_health_without_a_lookup() {
+        let (eng, reader, metrics) = engine("{}", FakeReader::default());
+        let mut remote = app("prd-api");
+        remote.local = false;
+        remote.cluster = "prd".to_string();
+        remote.rollouts = vec!["api".to_string()];
+        remote.health = "Suspended".to_string();
+
+        let verdict = eng.evaluate(remote).await;
+        assert_eq!(verdict.code, Code::CanaryInProgress);
+        assert!(!verdict.allowed);
+        assert!(reader.calls.lock().unwrap().is_empty());
+        assert!(
+            metrics
+                .encode()
+                .unwrap()
+                .contains(r#"code="CanaryInProgress""#)
         );
     }
 

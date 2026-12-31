@@ -15,6 +15,14 @@ To roll the gate out gradually, start with `warn`, watch `argocd_canary_gate_dec
 
 `canaryGate.rollouts.strategies` lists the Rollout strategies the gate judges. The default is `canary`, and `blueGreen` is opt-in. A Rollout using any other strategy never affects the verdict, and the [UI extension](ui-extension.md) lists it as not watched.
 
+This applies to the cluster the gate runs in. Elsewhere the gate goes by [Application health](how-it-works.md#application-health), which does not name a strategy.
+
+## Local cluster names
+
+> Available since app version 0.3.0.
+
+The gate reads Rollouts directly when the Application deploys to `https://kubernetes.default.svc` or to a cluster named in `canaryGate.argocd.localClusterNames`, by default `in-cluster`. Add the name if Argo CD knows that cluster by another one.
+
 ## Exemptions
 
 Exemptions mirror how Argo CD itself operates. Denying a reconcile loop only produces retries, so the first two are on by default.
@@ -35,7 +43,7 @@ The annotation stays in effect until it is removed.
 
 ## Lookup errors
 
-`canaryGate.onError` decides the verdict when the Rollout list fails. See [Failure modes](failure-modes.md).
+`canaryGate.onError` decides the verdict when the state of the Rollouts cannot be read. See [Failure modes](failure-modes.md).
 
 ## Conclusion
 

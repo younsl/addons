@@ -5,7 +5,7 @@ What happens to a sync when the gate, or something it depends on, fails.
 | Failure | Result | Controlled by |
 | --- | --- | --- |
 | The gate is unreachable | Gated syncs are blocked | `webhook.failurePolicy`, `Fail` by default |
-| The Rollout list fails | The sync is denied | `canaryGate.onError`, `deny` by default |
+| The Rollout list fails, or Argo CD reports the health of an Application on another cluster as `Unknown` | The sync is denied | `canaryGate.onError`, `deny` by default |
 | The AdmissionReview is malformed | The sync is allowed with a warning | Not configurable |
 | The Event write fails | The verdict stands and the failure is logged | Not configurable |
 
@@ -15,4 +15,4 @@ A malformed AdmissionReview fails open, because the gate cannot judge what it ca
 
 ## Conclusion
 
-The gate fails closed when it is down or cannot list Rollouts, and fails open only on a request it cannot read. Availability of the gate is availability of syncs, so run more than one replica.
+The gate fails closed when it is down or cannot tell the state of the Rollouts, and fails open only on a request it cannot read. Availability of the gate is availability of syncs, so run more than one replica.

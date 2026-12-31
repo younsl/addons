@@ -12,7 +12,11 @@ use kube::api::{Api, ApiResource, DynamicObject, GroupVersionKind};
 use serde_json::Value;
 use thiserror::Error;
 
+use crate::config::{ArgoCd, Config};
 use crate::gate::AppSnapshot;
+
+/// How Argo CD addresses the cluster it runs in.
+const LOCAL_SERVER: &str = "https://kubernetes.default.svc";
 
 /// Why an Application document could not be reduced to a snapshot.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -55,16 +59,16 @@ pub fn application_resource() -> ApiResource {
 /// The Kubernetes-backed [`AppReader`].
 pub struct KubeAppReader {
     api: Api<DynamicObject>,
-    skip_annotation: String,
+    cfg: Config,
 }
 
 impl KubeAppReader {
     /// Scopes a reader to the namespace holding the Applications.
     #[must_use]
-    pub fn new(client: kube::Client, namespace: &str, skip_annotation: &str) -> Self {
+    pub fn new(client: kube::Client, cfg: Config) -> Self {
         Self {
-            api: Api::namespaced_with(client, namespace, &application_resource()),
-            skip_annotation: skip_annotation.to_string(),
+            api: Api::namespaced_with(client, &cfg.argocd.namespace, &application_resource()),
+            cfg,
         }
     }
 }
@@ -75,7 +79,7 @@ impl AppReader for KubeAppReader {
         match self.api.get(name).await {
             Ok(obj) => {
                 let value = serde_json::to_value(&obj).unwrap_or(Value::Null);
-                Ok(Some(snapshot_from_value(&value, &self.skip_annotation)?))
+                Ok(Some(snapshot_from_value(&value, &self.cfg)?))
             }
             Err(kube::Error::Api(status)) if status.code == 404 => Ok(None),
             Err(source) => Err(AppReadError::Get {
@@ -87,20 +91,46 @@ impl AppReader for KubeAppReader {
 }
 
 /// Reduces an Application document to a snapshot.
-pub fn snapshot_from_value(
-    obj: &Value,
-    skip_annotation: &str,
-) -> Result<AppSnapshot, SnapshotError> {
+pub fn snapshot_from_value(obj: &Value, cfg: &Config) -> Result<AppSnapshot, SnapshotError> {
     let name = nested_str(obj, &["metadata", "name"]);
     if name.is_empty() {
         return Err(SnapshotError::MissingName);
     }
 
+    let server = nested_str(obj, &["spec", "destination", "server"]);
+    let cluster = match nested_str(obj, &["spec", "destination", "name"]) {
+        "" => server,
+        name => name,
+    };
     Ok(AppSnapshot {
         name: name.to_string(),
         dest_namespace: nested_str(obj, &["spec", "destination", "namespace"]).to_string(),
-        skip_requested: skip_requested(obj, skip_annotation),
+        cluster: cluster.to_string(),
+        local: is_local(cluster, &cfg.argocd),
+        rollouts: managed_rollouts(obj),
+        health: nested_str(obj, &["status", "health", "status"]).to_string(),
+        skip_requested: skip_requested(obj, &cfg.exempt.annotation),
     })
+}
+
+fn is_local(cluster: &str, argocd: &ArgoCd) -> bool {
+    cluster.is_empty()
+        || cluster.trim_end_matches('/') == LOCAL_SERVER
+        || argocd.local_cluster_names.iter().any(|n| n == cluster)
+}
+
+/// The names of the Rollouts in `status.resources`, which Argo CD fills in whichever
+/// tracking method it uses.
+fn managed_rollouts(obj: &Value) -> Vec<String> {
+    nested(obj, &["status", "resources"])
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|r| {
+            nested_str(r, &["group"]) == "argoproj.io" && nested_str(r, &["kind"]) == "Rollout"
+        })
+        .map(|r| nested_str(r, &["name"]).to_string())
+        .collect()
 }
 
 fn skip_requested(obj: &Value, annotation: &str) -> bool {
@@ -133,25 +163,53 @@ mod tests {
     fn snapshot_reads_every_field() {
         let obj = json!({
             "metadata": {"name": "prd-api", "annotations": {SKIP: " TRUE "}},
-            "spec": {"destination": {"namespace": "payments"}}
+            "spec": {"destination": {"namespace": "payments", "name": "prd"}},
+            "status": {"health": {"status": "Suspended"}, "resources": [
+                {"group": "argoproj.io", "kind": "Rollout", "version": "v1alpha1",
+                 "namespace": "payments", "name": "api"},
+                {"group": "apps", "kind": "Deployment", "name": "worker"},
+                {"group": "argoproj.io", "kind": "AnalysisTemplate", "name": "smoke"},
+            ]}
         });
-        let snap = snapshot_from_value(&obj, SKIP).unwrap();
+        let snap = snapshot_from_value(&obj, &Config::default()).unwrap();
         assert_eq!(snap.name, "prd-api");
+        assert_eq!(snap.cluster, "prd");
+        assert!(!snap.local);
+        assert_eq!(snap.rollouts, ["api"]);
+        assert_eq!(snap.health, "Suspended");
         assert_eq!(snap.dest_namespace, "payments");
         assert!(snap.skip_requested);
     }
 
     #[test]
+    fn local_destinations_are_recognised() {
+        let cfg = Config::parse("argocd:\n  localClusterNames: [in-cluster, hub]\n").unwrap();
+        let local = |destination: Value| {
+            let obj = json!({"metadata": {"name": "a"}, "spec": {"destination": destination}});
+            snapshot_from_value(&obj, &cfg).unwrap().local
+        };
+        assert!(local(json!({})));
+        assert!(local(json!({"server": "https://kubernetes.default.svc"})));
+        assert!(local(json!({"server": "https://kubernetes.default.svc/"})));
+        assert!(local(json!({"name": "in-cluster"})));
+        assert!(local(json!({"name": "hub"})));
+        assert!(!local(json!({"name": "prd"})));
+        assert!(!local(json!({"server": "https://10.0.0.1"})));
+    }
+
+    #[test]
     fn snapshot_defaults_and_errors() {
-        let err = snapshot_from_value(&json!({"spec": {}}), SKIP).unwrap_err();
+        let cfg = Config::default();
+        let err = snapshot_from_value(&json!({"spec": {}}), &cfg).unwrap_err();
         assert_eq!(err, SnapshotError::MissingName);
 
-        let snap = snapshot_from_value(&json!({"metadata": {"name": "api"}}), SKIP).unwrap();
+        let snap = snapshot_from_value(&json!({"metadata": {"name": "api"}}), &cfg).unwrap();
         assert_eq!(snap.dest_namespace, "");
         assert!(!snap.skip_requested);
 
         let obj = json!({"metadata": {"name": "api", "annotations": {SKIP: "yes"}}});
-        assert!(!snapshot_from_value(&obj, SKIP).unwrap().skip_requested);
+        assert!(!snapshot_from_value(&obj, &cfg).unwrap().skip_requested);
+        assert!(snap.rollouts.is_empty(), "{:?}", snap.rollouts);
     }
 
     #[test]

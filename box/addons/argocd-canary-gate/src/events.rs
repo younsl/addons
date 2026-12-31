@@ -322,6 +322,8 @@ mod tests {
         Decision {
             app: "prd-api".into(),
             namespace: "payments".into(),
+            cluster: String::new(),
+            health: None,
             allowed,
             code: if allowed {
                 Code::Passed

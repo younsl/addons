@@ -5,12 +5,21 @@ use serde::Serialize;
 /// One Argo CD Application reduced to the fields the gate reasons about.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppSnapshot {
-    /// `metadata.name`, which is also the value Argo CD stamps into its
-    /// tracking label on every resource it manages.
+    /// `metadata.name`, which is also how Argo CD names the owner in the
+    /// tracking metadata of every resource it manages.
     pub name: String,
     /// `spec.destination.namespace`, where the Application's Rollouts live.
     /// Empty widens the Rollout search to the whole cluster.
     pub dest_namespace: String,
+    /// The destination cluster as the Application names it, by name or URL.
+    pub cluster: String,
+    /// True when the destination is the cluster the gate runs in.
+    pub local: bool,
+    /// The names of the Rollouts `status.resources` says this Application
+    /// manages.
+    pub rollouts: Vec<String>,
+    /// `status.health.status` as Argo CD last assessed it.
+    pub health: String,
     /// True when the app carries the skip annotation.
     pub skip_requested: bool,
 }
@@ -119,11 +128,11 @@ impl RolloutState {
 pub enum Code {
     /// The Application opted out through the skip annotation.
     Exempt,
-    /// No watched Rollout carries this Application's tracking label.
+    /// No watched Rollout belongs to this Application.
     NoRollouts,
     /// At least one Rollout owned by this Application is mid-update.
     CanaryInProgress,
-    /// The Rollout list itself failed.
+    /// The state of the Rollouts could not be read.
     LookupFailed,
     /// Every watched Rollout is settled.
     Passed,
@@ -157,6 +166,12 @@ pub struct Decision {
     pub app: String,
     /// The namespace the Rollouts were searched in. Empty means cluster-wide.
     pub namespace: String,
+    /// The destination cluster as the Application names it, by name or URL.
+    pub cluster: String,
+    /// The Application health the verdict rests on. Set only for a cluster the
+    /// gate does not run in, where it cannot read the Rollouts themselves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub health: Option<String>,
     pub allowed: bool,
     pub code: Code,
     pub message: String,
@@ -250,6 +265,8 @@ mod tests {
         let verdict = Decision {
             app: "prd-api".into(),
             namespace: "payments".into(),
+            cluster: "prd".into(),
+            health: None,
             allowed: false,
             code: Code::CanaryInProgress,
             message: "blocked".into(),
@@ -268,6 +285,8 @@ mod tests {
         let empty = Decision {
             app: String::new(),
             namespace: String::new(),
+            cluster: String::new(),
+            health: None,
             allowed: true,
             code: Code::NoRollouts,
             message: String::new(),

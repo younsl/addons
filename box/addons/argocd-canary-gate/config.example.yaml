@@ -11,10 +11,14 @@ onError: deny
 argocd:
   # Namespace holding the Application resources. Denial Events are written here.
   namespace: argocd
+  # spec.destination.name values that mean the cluster the gate runs in. Every
+  # other cluster is judged by Application health.
+  localClusterNames:
+    - in-cluster
 
 rollouts:
-  # Label tying a Rollout to its Application. Argo CD stamps its tracking label
-  # on every managed resource with the Application name as the value.
+  # Label tying a Rollout to its Application under label tracking. The tracking
+  # annotation is always recognised next to it.
   trackingLabel: argocd.argoproj.io/instance
   # Strategies the gate watches: canary, blueGreen.
   strategies:

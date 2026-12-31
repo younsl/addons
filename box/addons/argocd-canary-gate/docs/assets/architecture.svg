@@ -124,7 +124,7 @@
 
   <!-- gate reads rollouts -->
   <polyline points="374,504 620,504 620,320 646,320" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="398" y="524" font-size="11.5" fill="#6b6b6b">3. list Rollouts by tracking label, via kube-apiserver</text>
+  <text x="398" y="524" font-size="11.5" fill="#6b6b6b">3. list Rollouts by tracking metadata, via kube-apiserver</text>
 
   <!-- legend -->
   <text x="60" y="744" font-size="11.5" fill="#6b6b6b">The gate never reads what the sync would deploy. It reads live Rollout status: while an update is in flight, the sync is refused.</text>

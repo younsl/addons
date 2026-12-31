@@ -10,31 +10,30 @@ use serde_json::Value;
 use thiserror::Error;
 
 use super::application::{nested, nested_str};
-use crate::gate::RolloutSnapshot;
+use crate::gate::{AppSnapshot, RolloutSnapshot};
+
+/// Argo CD's tracking annotation, `<app>:<group>/<kind>:<namespace>/<name>`.
+/// Its key is fixed, unlike the label's.
+const TRACKING_ANNOTATION: &str = "argocd.argoproj.io/tracking-id";
 
 /// Why a read against the Kubernetes API failed.
 #[derive(Debug, Error)]
 pub enum ReadError {
-    #[error("list rollouts with selector {selector}: {source}")]
+    #[error("list rollouts in namespace {namespace:?}: {source}")]
     List {
-        selector: String,
+        namespace: String,
         #[source]
         source: kube::Error,
     },
 }
 
-/// Lists Rollout snapshots. The Kubernetes implementation is the only one in
-/// production. The trait exists so the engine and the HTTP handler can be
-/// exercised without a cluster.
+/// Lists the Rollouts of one Application on the cluster the gate runs in. The
+/// Kubernetes implementation is the only one in production. The trait exists
+/// so the engine and the HTTP handler can be exercised without a cluster.
 #[async_trait]
 pub trait RolloutReader: Send + Sync {
-    /// Returns every Rollout matching `label_selector`. An empty `namespace`
-    /// searches the whole cluster.
-    async fn list(
-        &self,
-        namespace: &str,
-        label_selector: &str,
-    ) -> Result<Vec<RolloutSnapshot>, ReadError>;
+    /// Returns every Rollout belonging to `app`.
+    async fn list(&self, app: &AppSnapshot) -> Result<Vec<RolloutSnapshot>, ReadError>;
 }
 
 /// The Argo Rollout resource.
@@ -49,41 +48,65 @@ pub fn rollout_resource() -> ApiResource {
 /// The Kubernetes-backed [`RolloutReader`].
 pub struct KubeRolloutReader {
     client: kube::Client,
+    tracking_label: String,
 }
 
 impl KubeRolloutReader {
     #[must_use]
-    pub const fn new(client: kube::Client) -> Self {
-        Self { client }
+    pub fn new(client: kube::Client, tracking_label: &str) -> Self {
+        Self {
+            client,
+            tracking_label: tracking_label.to_string(),
+        }
     }
 }
 
 #[async_trait]
 impl RolloutReader for KubeRolloutReader {
-    async fn list(
-        &self,
-        namespace: &str,
-        label_selector: &str,
-    ) -> Result<Vec<RolloutSnapshot>, ReadError> {
+    async fn list(&self, app: &AppSnapshot) -> Result<Vec<RolloutSnapshot>, ReadError> {
+        let namespace = app.dest_namespace.as_str();
         let api: Api<DynamicObject> = if namespace.is_empty() {
             Api::all_with(self.client.clone(), &rollout_resource())
         } else {
             Api::namespaced_with(self.client.clone(), namespace, &rollout_resource())
         };
-        let params = ListParams::default().labels(label_selector);
-        let list = api.list(&params).await.map_err(|source| ReadError::List {
-            selector: label_selector.to_string(),
-            source,
-        })?;
+        // No selector, because an annotation cannot be selected on.
+        let list = api
+            .list(&ListParams::default())
+            .await
+            .map_err(|source| ReadError::List {
+                namespace: namespace.to_string(),
+                source,
+            })?;
         Ok(list
             .items
             .iter()
             .filter_map(|obj| {
                 let value = serde_json::to_value(obj).ok()?;
+                if !belongs_to(&value, &app.name, &self.tracking_label) {
+                    return None;
+                }
                 // One malformed Rollout must not hide the rest.
                 rollout_from_value(&value)
             })
             .collect())
+    }
+}
+
+/// Reports whether Argo CD tracks this Rollout as part of the named
+/// Application.
+///
+/// The annotation decides when it describes this very object. One copied from
+/// another object is ignored, as Argo CD does, and the label is what is left.
+fn belongs_to(obj: &Value, app: &str, tracking_label: &str) -> bool {
+    let object = format!(
+        "argoproj.io/Rollout:{}/{}",
+        nested_str(obj, &["metadata", "namespace"]),
+        nested_str(obj, &["metadata", "name"])
+    );
+    match nested_str(obj, &["metadata", "annotations", TRACKING_ANNOTATION]).split_once(':') {
+        Some((owner, tracked)) if tracked == object => owner == app,
+        _ => nested_str(obj, &["metadata", "labels", tracking_label]) == app,
     }
 }
 
@@ -280,14 +303,42 @@ mod tests {
     }
 
     #[test]
-    fn read_error_names_the_selector() {
+    fn ownership_prefers_the_annotation_over_the_label() {
+        const LABEL: &str = "argocd.argoproj.io/instance";
+        let owned = |annotation: Value, label: Value| {
+            let obj = json!({"metadata": {
+                "name": "api", "namespace": "payments",
+                "annotations": {TRACKING_ANNOTATION: annotation},
+                "labels": {LABEL: label},
+            }});
+            belongs_to(&obj, "prd-api", LABEL)
+        };
+        let ours = json!("prd-api:argoproj.io/Rollout:payments/api");
+        let theirs = json!("other:argoproj.io/Rollout:payments/api");
+        let copied = json!("prd-api:argoproj.io/Rollout:payments/web");
+
+        assert!(owned(ours, Value::Null));
+        assert!(owned(Value::Null, json!("prd-api")));
+        assert!(owned(copied.clone(), json!("prd-api")));
+        assert!(!owned(theirs, json!("prd-api")));
+        assert!(!owned(copied, Value::Null));
+        assert!(!owned(Value::Null, Value::Null));
+        assert!(!belongs_to(
+            &json!({"metadata": {"name": "api"}}),
+            "prd-api",
+            LABEL
+        ));
+    }
+
+    #[test]
+    fn read_error_names_the_namespace() {
         let err = ReadError::List {
-            selector: "argocd.argoproj.io/instance=prd-api".to_string(),
+            namespace: "payments".to_string(),
             source: kube::Error::Api(Box::new(kube::core::Status::failure(
                 "forbidden",
                 "Forbidden",
             ))),
         };
-        assert!(err.to_string().contains("instance=prd-api"));
+        assert!(err.to_string().contains("payments"));
     }
 }

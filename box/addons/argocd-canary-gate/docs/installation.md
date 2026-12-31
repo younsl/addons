@@ -29,7 +29,7 @@ A renderer without cluster access, such as Argo CD, cannot look up that certific
 
 ## RBAC
 
-No Argo CD API token is needed. Everything the verdict depends on is read from the Kubernetes API.
+No Argo CD API token is needed. Everything the verdict depends on is in the admission request or read from the Kubernetes API of the cluster the gate runs in.
 
 | Scope | Resource | Verbs | Used for |
 | --- | --- | --- | --- |

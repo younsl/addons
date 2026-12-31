@@ -165,7 +165,8 @@ mod tests {
         AppSnapshot {
             name: name.to_string(),
             dest_namespace: "payments".to_string(),
-            skip_requested: false,
+            local: true,
+            ..AppSnapshot::default()
         }
     }
 

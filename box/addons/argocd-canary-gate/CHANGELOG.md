@@ -2,6 +2,26 @@
 
 Notable changes to the argocd-canary-gate app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.3.0 (2026-12-31)
+
+Recognises Rollouts the gate used to miss. Syncs that passed as `NoRollouts` can now be denied in `enforce` mode, so check the verdicts in `warn` mode first.
+
+### Added
+
+- Applications on other clusters are judged by the health Argo CD reports for them. One that manages a Rollout is blocked while `Suspended` or `Progressing`. No token or credentials are needed.
+- `argocd.localClusterNames` lists the destination names that mean the cluster the gate runs in, where Rollouts are read directly.
+- `cluster` and `health` in the response of `GET /api/v1/gate` and in the admission log line. `health` is set when the verdict rests on it.
+- The tile and flyout show the strategy, step, and duration of Rollouts on other clusters, read by the browser from Argo CD.
+- The tile shows how the workloads of an Application without Rollouts update, such as `Rolling update` or `Recreate`.
+
+### Changed
+
+- The tile reads `Not applicable` instead of `No rollouts`.
+
+### Fixed
+
+- A Rollout that Argo CD tracks by the `argocd.argoproj.io/tracking-id` annotation alone, the default since Argo CD v3, is recognised. Only the tracking label was read before.
+
 ## 0.2.0 (2026-12-31)
 
 Shows the deployment strategy in the Argo CD UI extension. Which syncs are allowed or denied does not change.

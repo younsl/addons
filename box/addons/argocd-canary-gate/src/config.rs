@@ -80,12 +80,15 @@ impl Default for Exempt {
 pub struct ArgoCd {
     /// Holds the Application resources. Denial Events are written here.
     pub namespace: String,
+    /// `spec.destination.name` values that mean the cluster the gate runs in.
+    pub local_cluster_names: Vec<String>,
 }
 
 impl Default for ArgoCd {
     fn default() -> Self {
         Self {
             namespace: "argocd".to_string(),
+            local_cluster_names: vec!["in-cluster".to_string()],
         }
     }
 }
@@ -94,9 +97,8 @@ impl Default for ArgoCd {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default, rename_all = "camelCase")]
 pub struct Rollouts {
-    /// The label tying a Rollout to its Application. Argo CD stamps every
-    /// managed resource with its tracking label, whose value is the
-    /// Application name.
+    /// The label tying a Rollout to its Application under label tracking. The
+    /// tracking annotation is always recognised next to it.
     pub tracking_label: String,
     /// The strategies the gate watches. A Rollout using any other strategy is
     /// ignored.
@@ -241,6 +243,7 @@ mod tests {
         assert_eq!(cfg.rollouts.tracking_label, "argocd.argoproj.io/instance");
         assert_eq!(cfg.rollouts.strategies, vec!["canary"]);
         assert_eq!(cfg.argocd.namespace, "argocd");
+        assert_eq!(cfg.argocd.local_cluster_names, vec!["in-cluster"]);
         assert_eq!(cfg.exempt.usernames.len(), 1);
         assert!(cfg.exempt.automated);
         assert_eq!(cfg.exempt.annotation, "canary-gate.younsl.github.io/skip");

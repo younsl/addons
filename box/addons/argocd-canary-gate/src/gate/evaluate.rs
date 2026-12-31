@@ -7,7 +7,7 @@
 use crate::config::{Config, Mode, OnError};
 use crate::gate::types::{AppSnapshot, Code, Decision, RolloutSnapshot, RolloutState};
 
-/// The verdict when the Rollout list itself failed.
+/// The verdict when the state of the Rollouts could not be read.
 ///
 /// Reporting a failed read as "no Rollouts" would silently open the gate, so
 /// the failure stays visible and the `onError` policy decides.
@@ -20,9 +20,9 @@ pub fn lookup_failed(app: &AppSnapshot, error: &str, cfg: &Config) -> Decision {
         "blocked because onError is set to deny"
     };
     let message = format!(
-        "Sync of {} is {outcome}. The gate could not list the Argo Rollouts \
-         this Application manages, so it cannot tell whether a canary is in \
-         progress: {error}",
+        "Sync of {} is {outcome}. The gate could not read the state of the \
+         Argo Rollouts this Application manages, so it cannot tell whether a \
+         canary is in progress: {error}",
         app.name
     );
     let warnings = if allowed {
@@ -33,6 +33,8 @@ pub fn lookup_failed(app: &AppSnapshot, error: &str, cfg: &Config) -> Decision {
     Decision {
         app: app.name.clone(),
         namespace: app.dest_namespace.clone(),
+        cluster: app.cluster.clone(),
+        health: None,
         allowed,
         code: Code::LookupFailed,
         message,
@@ -41,19 +43,95 @@ pub fn lookup_failed(app: &AppSnapshot, error: &str, cfg: &Config) -> Decision {
     }
 }
 
-/// The verdict for one Application given the Rollouts found under its
-/// tracking label.
+/// The verdict for an Application on another cluster, whose Rollouts the gate
+/// cannot read.
+///
+/// Argo CD folds Rollout health into the Application: a paused update reads
+/// `Suspended` and a running one `Progressing`. Health does not name a
+/// strategy, so `rollouts.strategies` does not apply. `Degraded` passes,
+/// because an aborted update looks the same as an outage and the sync may be
+/// the fix.
 #[must_use]
-pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> Decision {
-    let mut verdict = Decision {
+pub fn decide_by_health(app: &AppSnapshot, cfg: &Config) -> Decision {
+    if app.rollouts.is_empty() {
+        return decide(app, &[], cfg);
+    }
+    let mut verdict = match app.health.as_str() {
+        "Suspended" | "Progressing" => {
+            let detail = format!(
+                "Argo CD reports the Application as {} and it manages Rollout {} on \
+                 cluster {}, so an update counts as in progress.",
+                app.health,
+                app.rollouts.join(", "),
+                app.cluster
+            );
+            in_progress(app, &detail, cfg)
+        }
+        "" | "Unknown" => {
+            let error = format!(
+                "Argo CD does not know the health of the Application on cluster {}",
+                app.cluster
+            );
+            lookup_failed(app, &error, cfg)
+        }
+        health => Decision {
+            message: format!(
+                "Sync of {} is allowed. Argo CD reports the Application as {health} on \
+                 cluster {}, so no update counts as in progress.",
+                app.name, app.cluster
+            ),
+            ..passed(app)
+        },
+    };
+    verdict.health = Some(app.health.clone());
+    verdict
+}
+
+fn passed(app: &AppSnapshot) -> Decision {
+    Decision {
         app: app.name.clone(),
         namespace: app.dest_namespace.clone(),
+        cluster: app.cluster.clone(),
+        health: None,
         allowed: true,
         code: Code::Passed,
         message: String::new(),
         warnings: Vec::new(),
         rollouts: Vec::new(),
-    };
+    }
+}
+
+/// The verdict while an update is in flight, denied or warned by `mode`.
+fn in_progress(app: &AppSnapshot, detail: &str, cfg: &Config) -> Decision {
+    let advice = format!(
+        "Wait for the rollout to finish, promote it, or abort it, then sync. \
+         To bypass this gate once, annotate the Application with {}=true.",
+        cfg.exempt.annotation
+    );
+    let mut verdict = passed(app);
+    verdict.code = Code::CanaryInProgress;
+    if cfg.mode == Mode::Enforce {
+        verdict.allowed = false;
+        verdict.message = format!(
+            "Sync of {} is blocked. {detail} Syncing now would hand the Rollout \
+             new desired state mid-update and restart the progression. {advice}",
+            app.name
+        );
+    } else {
+        verdict.message = format!(
+            "Sync of {} proceeded while an update was in progress because mode \
+             is set to warn. {detail} {advice}",
+            app.name
+        );
+        verdict.warnings.push(verdict.message.clone());
+    }
+    verdict
+}
+
+/// The verdict for one Application given the Rollouts it manages.
+#[must_use]
+pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> Decision {
+    let mut verdict = passed(app);
 
     if app.skip_requested {
         verdict.code = Code::Exempt;
@@ -78,12 +156,10 @@ pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> 
         verdict.code = Code::NoRollouts;
         verdict.message = format!(
             "Sync of {} is allowed. No Rollout using a watched strategy \
-             ({}) carries the label {}={}{}.{}",
+             ({}) belongs to it{}.{}",
             app.name,
             cfg.rollouts.strategies.join(", "),
-            cfg.rollouts.tracking_label,
-            app.name,
-            where_clause(&app.dest_namespace),
+            where_clause(app),
             ignored_clause(&states)
         );
         verdict.rollouts = states;
@@ -111,31 +187,10 @@ pub fn decide(app: &AppSnapshot, rollouts: &[RolloutSnapshot], cfg: &Config) -> 
         .map(|s| describe(s))
         .collect::<Vec<_>>()
         .join(" ");
-    let advice = format!(
-        "Wait for the rollout to finish, promote it, or abort it, then sync. \
-         To bypass this gate once, annotate the Application with {}=true.",
-        cfg.exempt.annotation
-    );
-
-    verdict.code = Code::CanaryInProgress;
-    if cfg.mode == Mode::Enforce {
-        verdict.allowed = false;
-        verdict.message = format!(
-            "Sync of {} is blocked. {detail} Syncing now would hand the Rollout \
-             new desired state mid-update and restart the progression. {advice}",
-            app.name
-        );
-    } else {
-        verdict.allowed = true;
-        verdict.message = format!(
-            "Sync of {} proceeded while an update was in progress because mode \
-             is set to warn. {detail} {advice}",
-            app.name
-        );
-        verdict.warnings.push(verdict.message.clone());
+    Decision {
+        rollouts: states,
+        ..in_progress(app, &detail, cfg)
     }
-    verdict.rollouts = states;
-    verdict
 }
 
 /// One in-flight Rollout as a sentence.
@@ -158,11 +213,16 @@ fn describe(state: &RolloutState) -> String {
     )
 }
 
-fn where_clause(namespace: &str) -> String {
-    if namespace.is_empty() {
+fn where_clause(app: &AppSnapshot) -> String {
+    let namespace = if app.dest_namespace.is_empty() {
         " in any namespace".to_string()
     } else {
-        format!(" in namespace {namespace}")
+        format!(" in namespace {}", app.dest_namespace)
+    };
+    if app.local {
+        namespace
+    } else {
+        format!("{namespace} on cluster {}", app.cluster)
     }
 }
 
@@ -201,7 +261,8 @@ mod tests {
         AppSnapshot {
             name: name.to_string(),
             dest_namespace: "payments".to_string(),
-            skip_requested: false,
+            local: true,
+            ..AppSnapshot::default()
         }
     }
 
@@ -265,7 +326,80 @@ mod tests {
         let mut cluster_wide = app("prd-api");
         cluster_wide.dest_namespace = String::new();
         let verdict = decide(&cluster_wide, &[], &cfg);
-        assert!(verdict.message.contains("in any namespace"));
+        assert!(verdict.message.contains("in any namespace."));
+
+        let mut remote = app("prd-api");
+        remote.local = false;
+        remote.cluster = "prd".to_string();
+        let verdict = decide(&remote, &[], &cfg);
+        assert!(
+            verdict
+                .message
+                .contains("in namespace payments on cluster prd."),
+            "{}",
+            verdict.message
+        );
+        assert_eq!(verdict.cluster, "prd");
+    }
+
+    #[test]
+    fn a_remote_application_is_judged_by_health() {
+        let deny = Config::default();
+        let judge = |health: &str, cfg: &Config| {
+            let remote = AppSnapshot {
+                local: false,
+                cluster: "prd".to_string(),
+                rollouts: vec!["api".to_string()],
+                health: health.to_string(),
+                ..app("prd-api")
+            };
+            decide_by_health(&remote, cfg)
+        };
+
+        for health in ["Suspended", "Progressing"] {
+            let verdict = judge(health, &deny);
+            assert_eq!(verdict.code, Code::CanaryInProgress);
+            assert!(!verdict.allowed);
+            assert_eq!(verdict.health.as_deref(), Some(health));
+            assert!(
+                verdict.message.contains(&format!(
+                    "as {health} and it manages Rollout api on cluster prd"
+                )),
+                "{}",
+                verdict.message
+            );
+        }
+        for health in ["Healthy", "Degraded", "Missing"] {
+            let verdict = judge(health, &deny);
+            assert_eq!(verdict.code, Code::Passed, "{health}");
+            assert!(verdict.allowed);
+            assert!(verdict.message.contains(health), "{}", verdict.message);
+        }
+        for health in ["", "Unknown"] {
+            let verdict = judge(health, &deny);
+            assert_eq!(verdict.code, Code::LookupFailed, "{health:?}");
+            assert!(!verdict.allowed);
+        }
+
+        let warn = Config::parse("mode: warn\nonError: allow\n").unwrap();
+        let verdict = judge("Suspended", &warn);
+        assert!(verdict.allowed);
+        assert_eq!(verdict.warnings.len(), 1);
+        assert!(judge("Unknown", &warn).allowed);
+    }
+
+    #[test]
+    fn a_remote_application_without_rollouts_syncs_mid_update() {
+        let remote = AppSnapshot {
+            local: false,
+            cluster: "prd".to_string(),
+            health: "Progressing".to_string(),
+            ..app("prd-api")
+        };
+        let verdict = decide_by_health(&remote, &Config::default());
+        assert_eq!(verdict.code, Code::NoRollouts);
+        assert!(verdict.allowed);
+        assert_eq!(verdict.health, None);
     }
 
     #[test]

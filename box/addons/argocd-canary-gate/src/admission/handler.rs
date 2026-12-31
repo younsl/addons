@@ -171,7 +171,7 @@ async fn decide(state: &AdmissionState, request: &Request) -> Outcome {
         };
     };
 
-    let snapshot = match snapshot_from_value(object, &cfg.exempt.annotation) {
+    let snapshot = match snapshot_from_value(object, cfg) {
         Ok(snapshot) => snapshot,
         Err(err) => {
             return Outcome {
@@ -226,6 +226,8 @@ fn log(request: &Request, result: &Outcome, duration_ms: u128) {
                 principal = %request.username(),
                 duration_ms,
                 initiated_by = %request.initiated_by(),
+                cluster = v.map_or("", |v| v.cluster.as_str()),
+                health = v.and_then(|v| v.health.as_deref()).unwrap_or_default(),
                 rollout_namespace = v.map_or("", |v| v.namespace.as_str()),
                 code = v.map_or("", |v| v.code.as_str()),
                 allowed = v.map(|v| v.allowed),
