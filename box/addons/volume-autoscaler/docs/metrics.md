@@ -670,13 +670,72 @@ sum by (reason) (
 
 ## Alert rules
 
-The chart ships alert rules over these metrics as a PrometheusRule, off by default. It needs `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
+The chart creates a PrometheusRule from `prometheusRule.groups`, off and empty by default. The values below are a starting point. They need `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
 
 ```yaml
 prometheusRule:
   enabled: true
   additionalLabels:
     release: kube-prometheus-stack
+  groups:
+    - name: volume-autoscaler
+      rules:
+        - alert: VolumeAutoscalerDown
+          expr: |-
+            absent(volume_autoscaler_leader == 1)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: volume-autoscaler is not running
+            description: '[{{ $externalLabels.cluster }}] No volume-autoscaler replica is active, so no volume or claim grows. Check the Pods, the leader Lease, and the scrape target.'
+        - alert: VolumeAutoscalerReconcileStalled
+          expr: |-
+            sum by (cluster, namespace, job) (increase(volume_autoscaler_reconcile_total[30m])) == 0
+            and
+            sum by (cluster, namespace, job) (volume_autoscaler_reconcile_total) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: volume-autoscaler stopped reconciling instances
+            description: '[{{ $externalLabels.cluster }}] {{ $labels.namespace }}/{{ $labels.job }} started no reconcile pass, so root volumes do not grow. Check the controller logs and restart it if the loop hangs.'
+        - alert: VolumeAutoscalerResizeFailing
+          expr: |-
+            sum by (cluster, namespace, policy) (increase(volume_autoscaler_resize_total{result="failure"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Root volume resize is failing
+            description: '[{{ $externalLabels.cluster }}] Resizes of InstanceVolumeAutoscaler {{ $labels.policy }} fail. Check the controller logs for the failed stage, then the IAM policy, the EBS modification state, or the SSM Agent.'
+        - alert: VolumeAutoscalerClaimResizeFailing
+          expr: |-
+            sum by (cluster, namespace, exported_namespace, autoscaler) (increase(volume_autoscaler_claim_resize_total{result="failure"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: PersistentVolumeClaim resize is failing
+            description: '[{{ $externalLabels.cluster }}] Resizes of PersistentVolumeClaimAutoscaler {{ $labels.exported_namespace }}/{{ $labels.autoscaler }} are rejected. Check its status, the RBAC of the controller, and the StorageClass.'
+        - alert: VolumeAutoscalerInstanceMaxCapacity
+          expr: |-
+            sum by (cluster, namespace, policy) (increase(volume_autoscaler_skip_total{reason="max_size"}[30m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Root volume cannot grow past maxCapacity
+            description: '[{{ $externalLabels.cluster }}] An instance of InstanceVolumeAutoscaler {{ $labels.policy }} is over its target and already at maxCapacity. Raise maxCapacity or free disk space.'
+        - alert: VolumeAutoscalerClaimMaxCapacity
+          expr: |-
+            sum by (cluster, namespace, exported_namespace, autoscaler) (increase(volume_autoscaler_claim_skip_total{reason="MaxCapacityReached"}[30m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: PersistentVolumeClaim cannot grow past maxCapacity
+            description: '[{{ $externalLabels.cluster }}] A claim of PersistentVolumeClaimAutoscaler {{ $labels.exported_namespace }}/{{ $labels.autoscaler }} is over its target and already at maxCapacity. Raise maxCapacity or free space.'
 ```
 
 | Alert | Severity | Fires when |
@@ -688,7 +747,6 @@ prometheusRule:
 | `VolumeAutoscalerInstanceMaxCapacity` | warning | An instance is over its target at `maxCapacity` |
 | `VolumeAutoscalerClaimMaxCapacity` | warning | A claim is over its target at `maxCapacity` |
 
-- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
 - With `config.reconcileInterval` above 10 minutes, widen the 30 minute window of `VolumeAutoscalerReconcileStalled`.
 - The claim rules read the namespace of the claim from `exported_namespace`, the name Prometheus gives it with the default `honorLabels: false`.
 - The [push alerts](alerting.md) also report a failed resize when `config.alertmanager.notifyOn` includes failures. Keep one of the two.

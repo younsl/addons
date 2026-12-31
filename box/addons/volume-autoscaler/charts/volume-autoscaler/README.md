@@ -165,7 +165,7 @@ The following table lists the configurable parameters and their default values.
 | prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace |
 | prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by |
 | prometheusRule.annotations | object | `{}` | PrometheusRule annotations |
-| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule |
+| prometheusRule.groups | list | `[]` | Rule groups as written. Empty creates no rule |
 | resources | object | `{"limits":{"memory":"128Mi"},"requests":{"cpu":"25m","memory":"64Mi"}}` | Pod resources |
 | resizePolicy | list | `[{"resourceName":"cpu","restartPolicy":"NotRequired"},{"resourceName":"memory","restartPolicy":"NotRequired"}]` | Container resize policy, empty omits |
 | podAnnotations | object | `{}` | Extra Pod annotations |
