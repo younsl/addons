@@ -85,12 +85,8 @@ enum Outcome {
     Failed,
 }
 
-/// The footer naming a reply's agent and how long it took when several answer
-/// in one thread. A single answerer stays unlabelled.
-fn signature(agent: &str, answering: usize, outcome: Outcome, took: Duration) -> String {
-    if answering <= 1 {
-        return String::new();
-    }
+/// The footer naming a reply's agent and how long it took.
+fn signature(agent: &str, outcome: Outcome, took: Duration) -> String {
     let ended = match outcome {
         Outcome::Completed => "Completed in",
         Outcome::Failed => "Failed after",
@@ -398,7 +394,7 @@ impl Gateway {
     #[allow(clippy::significant_drop_tightening)]
     async fn analyze_with(&self, run: &AlertRun, agent: &str) -> bool {
         let queued = Instant::now();
-        let sign = |outcome| signature(agent, run.agents.len(), outcome, queued.elapsed());
+        let sign = |outcome| signature(agent, outcome, queued.elapsed());
         self.metrics.analyses_queued.inc();
         let permit = timeout_at(run.deadline, self.sem.clone().acquire_owned()).await;
         self.metrics.analyses_queued.dec();
@@ -1291,6 +1287,11 @@ mod tests {
         assert!(posts[0].text.contains("*Summary:* something broke"));
         assert_eq!(posts[1].thread_ts, "1.0");
         assert_eq!(posts[1].text, "*Summary* all good");
+        assert!(
+            posts[1]
+                .footer
+                .starts_with("alert-triage-agent | Completed in ")
+        );
         assert!(posts[1].title.is_empty(), "{:?}", posts[1].title);
 
         let reqs = agent.requests();
@@ -1383,22 +1384,16 @@ mod tests {
 
     #[test]
     fn signature_names_the_agent_and_its_response_time() {
-        let sign = |answering, outcome, ms| {
-            signature("model-a", answering, outcome, Duration::from_millis(ms))
-        };
-        assert_eq!(sign(1, Outcome::Completed, 11_000), "");
+        let sign = |outcome, ms| signature("model-a", outcome, Duration::from_millis(ms));
         assert_eq!(
-            sign(2, Outcome::Completed, 10_863),
+            sign(Outcome::Completed, 10_863),
             "model-a | Completed in 11s"
         );
         assert_eq!(
-            sign(2, Outcome::Completed, 65_960),
+            sign(Outcome::Completed, 65_960),
             "model-a | Completed in 1m 6s"
         );
-        assert_eq!(
-            sign(2, Outcome::Failed, 300_000),
-            "model-a | Failed after 5m"
-        );
+        assert_eq!(sign(Outcome::Failed, 300_000), "model-a | Failed after 5m");
     }
 
     #[test]

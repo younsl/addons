@@ -63,7 +63,7 @@ spec:
 
 > Available since app version 0.6.0.
 
-`agentSelection: All` sends one mention or alert to every Agent with a weight above `0` at once, and each posts its own reply in the thread, with its Agent name and response time in small grey text at the bottom, such as `triage-b | Completed in 1m 6s`. The time runs from the mention or alert to the answer, waiting for a slot included. Use it to compare two models on the same input. The default, `Weighted`, draws one Agent as described above.
+`agentSelection: All` sends one mention or alert to every Agent with a weight above `0` at once, and each posts its own reply in the thread, told apart by the Agent name in the [reply footer](how-it-works.md#reply-footer). Use it to compare two models on the same input. The default, `Weighted`, draws one Agent as described above.
 
 ```yaml
 spec:

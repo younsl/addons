@@ -408,7 +408,8 @@ fn markup(s: &str) -> Option<(Inline, usize)> {
 }
 
 /// Appends `text` as mrkdwn section blocks, split on line boundaries so no
-/// block passes the section limit.
+/// block passes the section limit. `expand` keeps Slack from folding a long
+/// answer behind "See more".
 fn sections(text: &str, blocks: &mut Vec<Value>) {
     let text = text.trim_matches('\n');
     if text.trim().is_empty() {
@@ -420,6 +421,7 @@ fn sections(text: &str, blocks: &mut Vec<Value>) {
             blocks.push(json!({
                 "type": "section",
                 "text": {"type": "mrkdwn", "text": std::mem::take(chunk)},
+                "expand": true,
             }));
         }
         chunk.clear();
@@ -460,6 +462,7 @@ mod tests {
         let blocks = render("*Summary* all good", "model-a").unwrap();
         assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0]["text"]["text"], "*Summary* all good");
+        assert_eq!(blocks[0]["expand"], true);
         assert_eq!(blocks[1]["type"], "context");
         assert_eq!(blocks[1]["elements"][0]["text"], "model-a");
 

@@ -156,8 +156,6 @@ struct Pick {
 struct Turn {
     ev: Event,
     text: String,
-    /// How many agents answer, which decides whether replies are labelled.
-    answering: usize,
     started: Instant,
     deadline: Instant,
     /// Set once the working reaction was attempted.
@@ -389,7 +387,6 @@ impl Gateway {
         let turn = Turn {
             ev,
             text,
-            answering: picks.len(),
             started,
             deadline: started + self.cfg.chat_timeout,
             reacted: OnceCell::new(),
@@ -429,7 +426,7 @@ impl Gateway {
             context_id,
         } = pick;
         let (ev, started, deadline) = (&turn.ev, turn.started, turn.deadline);
-        let sign = |outcome| signature(&agent, turn.answering, outcome, started.elapsed());
+        let sign = |outcome| signature(&agent, outcome, started.elapsed());
 
         // The status message is posted before the slot is taken, so a mention
         // is acknowledged in the thread even while every slot is busy. It is
@@ -1187,7 +1184,9 @@ mod tests {
             matches!(&calls[2], Call::ThreadParent { channel, thread_ts } if channel == "C1" && thread_ts == "1.0")
         );
         assert!(
-            matches!(&calls[3], Call::Update { ts, text, .. } if ts == "1.0" && text == "*Summary* all good")
+            matches!(&calls[3], Call::Update { ts, text, footer, .. } if ts == "1.0"
+                && text == "*Summary* all good"
+                && footer.starts_with("alert-triage-agent | Completed in "))
         );
         assert!(matches!(&calls[4], Call::RemoveReaction { name, .. } if name == "eyes"));
 

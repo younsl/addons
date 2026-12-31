@@ -35,6 +35,10 @@ Setting `SLACK_PARENT_MODE=post` inverts the arrangement: the gateway publishes 
 
 Only the alert group's first analysis is paid for: a group stays deduplicated for `DEDUPE_TTL`, which should cover the Alertmanager `repeat_interval`. A run that fails is not suppressed, so the next resend retries it.
 
+## Reply footer
+
+Every answer, to an alert or a mention, from one Agent or several, ends with the Agent name and response time in small grey text, such as `triage-b | Completed in 1m 6s`, or `Failed after 5m` when the run failed. The time runs from the mention or alert to the answer, waiting for a slot included.
+
 ## Prompt assembly
 
 The gateway owns only the user half of the prompt: the rendered alert payload with `ANALYSIS_INSTRUCTIONS` appended, sent over A2A as a `role: user` message. The system half lives on the Agent CR as `spec.declarative.systemMessage`, which the kagent controller translates into the agent config's `Instruction` and the ADK runtime sends as the model's system prompt. Editing the CR therefore takes effect without touching the gateway, while changing `ANALYSIS_INSTRUCTIONS` requires a restart: it is read from the environment once at boot.
