@@ -113,7 +113,37 @@ pub fn rollout_from_value(obj: &Value) -> Option<RolloutSnapshot> {
         aborted: nested(obj, &["status", "abort"])
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        since: since(obj),
     })
+}
+
+/// When the Rollout entered its current state.
+///
+/// The controller stamps an abort and a pause but not a step, so a running
+/// update counts from the later of its start and the end of its last pause.
+fn since(obj: &Value) -> Option<String> {
+    let items = |field: &str| {
+        nested(obj, &["status", field])
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+    };
+    let pauses = items("pauseConditions");
+    // Timestamps are RFC 3339 in UTC, so they order as strings.
+    let since = if nested(obj, &["status", "abort"]) == Some(&Value::Bool(true)) {
+        Some(nested_str(obj, &["status", "abortedAt"]))
+    } else if pauses.is_empty() {
+        items("conditions")
+            .iter()
+            .filter(|c| {
+                matches!(nested_str(c, &["type"]), "Completed" | "Paused")
+                    && nested_str(c, &["status"]) == "False"
+            })
+            .map(|c| nested_str(c, &["lastTransitionTime"]))
+            .max()
+    } else {
+        pauses.iter().map(|p| nested_str(p, &["startTime"])).min()
+    };
+    since.filter(|s| !s.is_empty()).map(ToString::to_string)
 }
 
 /// The strategy name and, for a canary, how many steps it declares.
@@ -165,6 +195,48 @@ mod tests {
         assert!(snap.paused);
         assert!(!snap.aborted);
         assert!(snap.in_progress());
+    }
+
+    #[test]
+    fn since_follows_the_current_state() {
+        let started = "2026-01-01T00:00:00Z";
+        let resumed = "2026-01-01T01:00:00Z";
+        let paused = "2026-01-01T02:00:00Z";
+        let aborted = "2026-01-01T03:00:00Z";
+        let since = |status: Value| {
+            rollout_from_value(&json!({"metadata": {"name": "r"}, "status": status}))
+                .unwrap()
+                .since
+        };
+        let first_step = json!([
+            {"type": "Completed", "status": "False", "lastTransitionTime": started},
+            {"type": "Available", "status": "False", "lastTransitionTime": aborted},
+        ]);
+        let after_pause = json!([
+            {"type": "Completed", "status": "False", "lastTransitionTime": started},
+            {"type": "Paused", "status": "False", "lastTransitionTime": resumed},
+        ]);
+        let pause = json!([{"reason": "CanaryPauseStep", "startTime": paused}]);
+
+        assert_eq!(
+            since(json!({"conditions": first_step})).as_deref(),
+            Some(started)
+        );
+        assert_eq!(
+            since(json!({"conditions": after_pause})).as_deref(),
+            Some(resumed)
+        );
+        assert_eq!(
+            since(json!({"conditions": after_pause, "pauseConditions": pause})).as_deref(),
+            Some(paused)
+        );
+        assert_eq!(
+            since(json!({"pauseConditions": pause, "abort": true, "abortedAt": aborted}))
+                .as_deref(),
+            Some(aborted)
+        );
+        assert_eq!(since(json!({"abort": true})), None);
+        assert_eq!(since(json!({})), None);
     }
 
     #[test]

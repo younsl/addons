@@ -11,6 +11,7 @@ Shows the deployment strategy in the Argo CD UI extension. Which syncs are allow
 - The CANARY GATE tile has a STRATEGY row naming the deployment strategy of the Rollouts, `Canary` or `Blue-green`.
 - Rollouts using an unwatched strategy are visible. The tile reads `Not watched` instead of `No rollouts` when an Application manages only such Rollouts, and the flyout table has a Watched column.
 - Entries in `rollouts` from `GET /api/v1/gate` carry `watched`. The list now holds every Rollout found, watched ones first, where it used to hold the watched ones only.
+- The flyout table has a Duration column with the time an in-progress Rollout has spent in its current state, such as `1h 48m`. The API carries the start time as `since`. Added after the first build of this version, so the image is rebuilt at the same version.
 
 ### Changed
 

@@ -412,6 +412,30 @@
     return React.createElement('div', {className: 'application-status-panel__item'}, children);
   }
 
+  // The two largest units, so the value stays readable at any age.
+  function duration(since) {
+    const started = Date.parse(since || '');
+    if (Number.isNaN(started)) {
+      return '-';
+    }
+    const total = Math.max(0, Math.floor((Date.now() - started) / 1000));
+    const parts = [
+      [Math.floor(total / 86400), 'd'],
+      [Math.floor(total / 3600) % 24, 'h'],
+      [Math.floor(total / 60) % 60, 'm'],
+      [total % 60, 's'],
+    ];
+    const first = parts.findIndex(part => part[0] > 0);
+    if (first === -1) {
+      return '0s';
+    }
+    return parts
+      .slice(first, first + 2)
+      .filter(part => part[0] > 0)
+      .map(part => part.join(''))
+      .join(' ');
+  }
+
   const flyoutStyles = {
     body: {padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px'},
     heading: {fontSize: '13px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em'},
@@ -453,6 +477,7 @@
             React.createElement('th', {style: flyoutStyles.th}, 'Watched'),
             React.createElement('th', {style: flyoutStyles.th}, 'Phase'),
             React.createElement('th', {style: flyoutStyles.th}, 'State'),
+            React.createElement('th', {style: flyoutStyles.th}, 'Duration'),
           ),
         ),
         React.createElement(
@@ -471,6 +496,7 @@
                 {style: {...flyoutStyles.cell, color: stateColour(rollout)}},
                 stateOf(rollout),
               ),
+              React.createElement('td', {style: flyoutStyles.cell}, duration(rollout.since)),
             ),
           ),
         ),

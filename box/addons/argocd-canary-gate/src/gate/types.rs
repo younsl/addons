@@ -39,6 +39,9 @@ pub struct RolloutSnapshot {
     /// True when `status.abort` is set: the update is being rolled back to
     /// stable and has not arrived yet.
     pub aborted: bool,
+    /// When the update entered its current state, as RFC 3339. `None` when
+    /// nothing is in flight or the controller recorded no time.
+    pub since: Option<String>,
 }
 
 impl RolloutSnapshot {
@@ -87,6 +90,9 @@ pub struct RolloutState {
     /// False when the gate ignores this Rollout's strategy, in which case it
     /// never affects the verdict.
     pub watched: bool,
+    /// When the update entered its current state, as RFC 3339.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
 }
 
 impl RolloutState {
@@ -103,6 +109,7 @@ impl RolloutState {
             aborted: rollout.aborted,
             in_progress: rollout.in_progress(),
             watched,
+            since: rollout.since.clone().filter(|_| rollout.in_progress()),
         }
     }
 }
@@ -221,8 +228,18 @@ mod tests {
         assert!(!state.aborted);
         assert!(state.in_progress);
         assert!(state.watched);
+        assert_eq!(state.since, None);
         assert_eq!(state.phase, "Paused");
         assert_eq!(state.strategy, "canary");
+    }
+
+    #[test]
+    fn since_is_kept_only_while_in_progress() {
+        let mut r = rollout("a", "b");
+        r.since = Some("2026-01-01T00:00:00Z".into());
+        assert_eq!(RolloutState::of(&r, true).since, r.since);
+        r.current_hash = "a".into();
+        assert_eq!(RolloutState::of(&r, true).since, None);
     }
 
     #[test]

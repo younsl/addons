@@ -574,6 +574,7 @@ mod tests {
                 aborted: false,
                 in_progress: true,
                 watched: true,
+                since: None,
             },
             RolloutState {
                 name: "worker".into(),
@@ -585,6 +586,7 @@ mod tests {
                 aborted: false,
                 in_progress: false,
                 watched: true,
+                since: None,
             },
             RolloutState {
                 name: "preview".into(),
@@ -596,6 +598,7 @@ mod tests {
                 aborted: false,
                 in_progress: true,
                 watched: false,
+                since: None,
             },
         ];
         assert_eq!(
