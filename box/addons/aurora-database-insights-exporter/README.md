@@ -31,7 +31,7 @@ Focused on **DB Load analysis**: which wait events cause bottlenecks, which SQL 
 - [Configuration](docs/configuration.md): Config file, CLI flags
 - [Collection](docs/collection.md): Collection cycle, PI calls per instance, SQL text cache, stability
 - [Metrics](docs/metrics.md): Metric list, label structure, cardinality estimate
-- [Comparison](docs/comparison.md): Differences from mysqld_exporter
+- [Comparison](docs/comparison.md): Differences from the [awslabs exporter](https://github.com/awslabs/prometheus-cloudwatch-database-insights-exporter) and [mysqld_exporter](https://github.com/prometheus/mysqld_exporter)
 - [Development](docs/development.md): Build targets and AWS Emulator tests
 
 ## Development
