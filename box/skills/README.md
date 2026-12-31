@@ -1,6 +1,6 @@
 # skills
 
-[Claude Code](https://code.claude.com/docs/en/overview) plugin marketplace with one plugin, [toil](toil), a set of SRE skills.
+[Claude Code](https://code.claude.com/docs/en/overview) plugin marketplace with one plugin, [toil](toil), a set of Site Reliability Engineering (SRE) skills.
 
 ## Install
 

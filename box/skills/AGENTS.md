@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Claude Code plugin marketplace. The `toil` plugin holds the conventions, verification gates, and guarded workflows for SRE work, one skill per file type or workflow.
+Claude Code plugin marketplace. The `toil` plugin holds the conventions, verification gates, and guarded workflows for Site Reliability Engineering (SRE) work, one skill per file type or workflow.
 
 ## Layout
 

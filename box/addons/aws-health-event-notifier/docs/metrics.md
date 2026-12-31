@@ -4,7 +4,7 @@
 
 This document is the reference for every Prometheus metric the daemon exports:
 its name, labels, meaning, and the queries that turn them into alerts and
-dashboards. It is written for **operators and SREs** running the service,
+dashboards. It is written for **operators and Site Reliability Engineers (SREs)** running the service,
 those building Grafana panels, writing alert rules, or debugging delivery
 issues. Familiarity with PromQL is assumed.
 
