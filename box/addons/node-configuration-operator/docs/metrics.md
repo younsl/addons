@@ -164,15 +164,28 @@ The queries below assume the `node` label of the agent PodMonitor.
 
 Rollout state is in the status of the resources, not in a metric. Watch the `Progressing` condition for `ProgressDeadlineExceeded`, see [Rollout](rollout.md#watching-a-rollout).
 
-## Alert ideas
+## Alerts
 
-| Condition | Expression | Note |
+The chart ships alert rules as a PrometheusRule, off by default. It needs `agent.podMonitor.enabled` and the PrometheusRule CRD in the cluster.
+
+```yaml
+prometheusRule:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+```
+
+| Alert | Severity | Fires when |
 | --- | --- | --- |
-| No controller replica leads | `sum(node_configuration_controller_leader) < 1` | Hold it for a few minutes so a handover does not fire |
-| A node has failing rules | `node_configuration_agent_last_run_failed_rules > 0` | The agent retries a failed rule every 60 seconds |
-| An agent stopped running | `time() - node_configuration_agent_last_run_timestamp_seconds > 3600` | Set the threshold to a few times the longest `intervalSeconds` |
-| Repeated drift on a node | `increase(node_configuration_agent_rule_outcomes_total{outcome="changed"}[1h]) > 5` | Something else rewrites what a rule manages |
-| The controller keeps failing | `increase(node_configuration_reconcile_total{result="error"}[15m]) > 5` | Usually an RBAC or API server problem |
+| `NodeConfigurationRulesFailing` | warning | Rules of a configuration fail on a node for 15 minutes |
+| `NodeConfigurationAgentStalled` | warning | An agent ran no configuration for an hour |
+| `NodeConfigurationReconcileErrors` | warning | Reconciles of a controller or agent pod keep failing |
+| `NodeConfigurationControllerNoLeader` | warning | No controller replica leads for 10 minutes |
+
+- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
+- With `intervalSeconds` above 1800, raise the 3600 second threshold of `NodeConfigurationAgentStalled`.
+- `NodeConfigurationControllerNoLeader` needs the controller scraped too, see [Controller](#controller). It stays silent without it.
+- For repeated drift, add a rule on `increase(node_configuration_agent_rule_outcomes_total{outcome="changed"}[1h])`. How much drift is normal depends on the node, so no default covers it.
 
 ## Conclusion
 

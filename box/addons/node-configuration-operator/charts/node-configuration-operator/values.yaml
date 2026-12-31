@@ -209,6 +209,61 @@ agent:
     # -- (list) Relabelings of the scraped samples.
     metricRelabelings: []
 
+prometheusRule:
+  # -- (bool) Create a PrometheusRule. Needs the metrics scraped, see `agent.podMonitor`.
+  enabled: false
+  # -- (string) PrometheusRule namespace. Empty uses the release namespace.
+  namespace: ""
+  # -- (object) Extra PrometheusRule labels, e.g. the one Prometheus selects rules by.
+  additionalLabels: {}
+  # -- (object) PrometheusRule annotations.
+  annotations: {}
+  # -- (list) Rule groups as written. Setting it replaces every default rule.
+  # @default -- See `values.yaml`
+  groups:
+    - name: node-configuration-operator
+      rules:
+        - alert: NodeConfigurationRulesFailing
+          expr: |-
+            max by (cluster, namespace, pod, node, configuration) (
+              node_configuration_agent_last_run_failed_rules > 0
+              and
+              time() - node_configuration_agent_last_run_timestamp_seconds < 3600
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration rules are failing
+            description: '[{{ $externalLabels.cluster }}] {{ $value }} rules of NodeConfiguration {{ $labels.configuration }} fail on node {{ $labels.node }}. Find the reason in the status of its NodeConfigurationBinding and fix the rule or the node.'
+        - alert: NodeConfigurationAgentStalled
+          expr: |-
+            time() - max by (cluster, namespace, pod, node) (node_configuration_agent_last_run_timestamp_seconds) > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration agent stopped running
+            description: '[{{ $externalLabels.cluster }}] The agent {{ $labels.pod }} on node {{ $labels.node }} last ran {{ $value | humanizeDuration }} ago, so drift is not corrected. Check the agent logs and restart the Pod if it hangs.'
+        - alert: NodeConfigurationReconcileErrors
+          expr: |-
+            sum by (cluster, namespace, pod) (increase(node_configuration_reconcile_total{result="error"}[15m])) > 5
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration reconciles are failing
+            description: '[{{ $externalLabels.cluster }}] Reconciles of {{ $labels.pod }} keep failing. Check its logs, then its RBAC and the API server.'
+        - alert: NodeConfigurationControllerNoLeader
+          expr: |-
+            sum by (cluster, namespace) (node_configuration_controller_leader) < 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: No node configuration controller leads
+            description: '[{{ $externalLabels.cluster }}] No controller replica in {{ $labels.namespace }} holds the leader Lease, so rollouts and new nodes wait. Check the controller Pods and the Lease.'
+
 # -- (list) NodeConfiguration custom resources to create. One agent pod per node applies all of them, and a change of the rules of one rolls out under its own strategy.
 nodeConfigurations: []
   # - name: os-hardening

@@ -75,7 +75,7 @@ A complete hardening baseline is in [examples/os-hardening.yaml](examples/os-har
 - [Rules](docs/rules.md): every rule action and its fields
 - [Installation](docs/installation.md): chart values, namespace requirements, and RBAC
 - [Security](docs/security.md): agent privileges and what a resource author can do
-- [Metrics](docs/metrics.md): Prometheus metrics and alert ideas
+- [Metrics](docs/metrics.md): Prometheus metrics and alert rules
 - [Development](docs/development.md): build, test, and release
 - [Changelog](CHANGELOG.md): notable changes by image version
 
