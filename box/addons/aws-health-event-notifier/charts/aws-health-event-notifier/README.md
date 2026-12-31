@@ -1,6 +1,6 @@
 # aws-health-event-notifier
 
-![Version: 0.8.0](https://img.shields.io/badge/Version-0.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.5.0](https://img.shields.io/badge/AppVersion-0.5.0-informational?style=flat-square)
+![Version: 0.9.0](https://img.shields.io/badge/Version-0.9.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.5.0](https://img.shields.io/badge/AppVersion-0.5.0-informational?style=flat-square)
 
 Receives AWS Health events and posts them to Slack
 
@@ -39,7 +39,7 @@ helm install aws-health-event-notifier oci://ghcr.io/younsl/charts/aws-health-ev
 Install a specific version:
 
 ```console
-helm install aws-health-event-notifier oci://ghcr.io/younsl/charts/aws-health-event-notifier --version 0.8.0
+helm install aws-health-event-notifier oci://ghcr.io/younsl/charts/aws-health-event-notifier --version 0.9.0
 ```
 
 ### Install from local chart
@@ -47,7 +47,7 @@ helm install aws-health-event-notifier oci://ghcr.io/younsl/charts/aws-health-ev
 Download aws-health-event-notifier chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/aws-health-event-notifier --untar --version 0.8.0
+helm pull oci://ghcr.io/younsl/charts/aws-health-event-notifier --untar --version 0.9.0
 helm install aws-health-event-notifier ./aws-health-event-notifier
 ```
 
@@ -115,6 +115,11 @@ The following table lists the configurable parameters and their default values.
 | serviceMonitor.interval | string | `"30s"` | Scrape interval. |
 | serviceMonitor.scrapeTimeout | string | `""` | Scrape timeout. Empty uses Prometheus global default. |
 | serviceMonitor.additionalLabels | object | `{}` | Additional labels to add to the ServiceMonitor resource. |
+| prometheusRule.enabled | bool | `false` | Create a PrometheusRule. Needs the metrics scraped, see `serviceMonitor`. |
+| prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace. |
+| prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by. |
+| prometheusRule.annotations | object | `{}` | PrometheusRule annotations. |
+| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule. |
 | slack.webhookUrl | string | `""` | Slack Incoming Webhook URL. Required when slack.existingSecret is empty. |
 | slack.existingSecret | string | `""` | Name of an existing Secret with the webhook URL. Takes precedence over webhookUrl when set. |
 | slack.existingSecretKey | string | `"webhook-url"` | Key inside the existing Secret that holds the URL. |

@@ -42,6 +42,27 @@ The daemon exposes metrics at `GET /metrics` on the admin port
 - `received_total - filtered_total` approximates the events forwarded per poll
   cycle.
 
+## Alerts
+
+The chart ships alert rules as a PrometheusRule, off by default. It needs `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
+
+```yaml
+prometheusRule:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+```
+
+| Alert | Severity | Fires when |
+| --- | --- | --- |
+| `AWSHealthEventNotifierDown` | critical | No replica is active for 5 minutes |
+| `AWSHealthEventNotifierPollFailing` | critical | No AWS Health API poll succeeded in 15 minutes |
+| `AWSHealthEventNotifierSlackFailing` | critical | Slack posts fail and none succeeds |
+| `AWSHealthEventNotifierDeliveryUnknown` | warning | A send has an unknown outcome and is not retried |
+
+- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
+- With `poller.intervalSeconds` above 300, widen the 15 minute window of `AWSHealthEventNotifierPollFailing`.
+
 ## Example queries
 
 **Possibly lost notifications**: sends whose Slack outcome is unknown (5xx or timeout after 3 attempts, or in flight during a leader change). Each one also emits a `DeliveryUnknown` Warning Event naming the ARN, so an operator can check the channel.

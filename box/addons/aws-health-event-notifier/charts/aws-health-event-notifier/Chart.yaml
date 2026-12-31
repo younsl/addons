@@ -3,7 +3,7 @@ name: aws-health-event-notifier
 description: Receives AWS Health events and posts them to Slack
 type: application
 deprecated: false
-version: 0.8.0
+version: 0.9.0
 appVersion: "0.5.0"
 home: https://github.com/younsl/addons
 sources:
@@ -22,9 +22,5 @@ keywords:
 annotations:
   artifacthub.io/changes: |
     - kind: added
-      description: "operationMode value (account or organization), account by default. organization reads events for every account in the AWS organization and requires appVersion 0.5.0"
-    - kind: added
-      description: "filter.allowAccounts and filter.denyAccounts values, accepted only when operationMode is organization"
-    - kind: changed
-      description: "appVersion 0.5.0"
+      description: "prometheusRule value that creates a PrometheusRule with default alert rules, disabled by default"
   artifacthub.io/license: Apache-2.0
