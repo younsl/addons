@@ -668,6 +668,31 @@ sum by (reason) (
 )
 ```
 
+## Alert rules
+
+The chart ships alert rules over these metrics as a PrometheusRule, off by default. It needs `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
+
+```yaml
+prometheusRule:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+```
+
+| Alert | Severity | Fires when |
+| --- | --- | --- |
+| `VolumeAutoscalerDown` | critical | No replica is active for 10 minutes |
+| `VolumeAutoscalerReconcileStalled` | critical | No instance reconcile pass started in 30 minutes |
+| `VolumeAutoscalerResizeFailing` | warning | Root volume resizes fail |
+| `VolumeAutoscalerClaimResizeFailing` | warning | Claim resize requests are rejected |
+| `VolumeAutoscalerInstanceMaxCapacity` | warning | An instance is over its target at `maxCapacity` |
+| `VolumeAutoscalerClaimMaxCapacity` | warning | A claim is over its target at `maxCapacity` |
+
+- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
+- With `config.reconcileInterval` above 10 minutes, widen the 30 minute window of `VolumeAutoscalerReconcileStalled`.
+- The claim rules read the namespace of the claim from `exported_namespace`, the name Prometheus gives it with the default `honorLabels: false`.
+- The [push alerts](alerting.md) also report a failed resize when `config.alertmanager.notifyOn` includes failures. Keep one of the two.
+
 ## Conclusion
 
 The addon exposes fifteen metrics, and together they answer fifteen simple

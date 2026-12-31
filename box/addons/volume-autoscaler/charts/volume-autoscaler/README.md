@@ -1,6 +1,6 @@
 # volume-autoscaler
 
-![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
+![Version: 0.6.0](https://img.shields.io/badge/Version-0.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
 
 Grows EC2 root volumes and Kubernetes PersistentVolumeClaims when usage crosses a threshold
 
@@ -39,7 +39,7 @@ helm install volume-autoscaler oci://ghcr.io/younsl/charts/volume-autoscaler -f 
 Install a specific version:
 
 ```console
-helm install volume-autoscaler oci://ghcr.io/younsl/charts/volume-autoscaler --version 0.5.0
+helm install volume-autoscaler oci://ghcr.io/younsl/charts/volume-autoscaler --version 0.6.0
 ```
 
 ### Install from local chart
@@ -47,7 +47,7 @@ helm install volume-autoscaler oci://ghcr.io/younsl/charts/volume-autoscaler --v
 Download volume-autoscaler chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/volume-autoscaler --untar --version 0.5.0
+helm pull oci://ghcr.io/younsl/charts/volume-autoscaler --untar --version 0.6.0
 helm install volume-autoscaler ./volume-autoscaler
 ```
 
@@ -161,6 +161,11 @@ The following table lists the configurable parameters and their default values.
 | serviceMonitor.interval | string | `"30s"` | Scrape interval |
 | serviceMonitor.scrapeTimeout | string | `"10s"` | Scrape timeout |
 | serviceMonitor.labels | object | `{}` | Extra ServiceMonitor labels |
+| prometheusRule.enabled | bool | `false` | Create a PrometheusRule. Needs the metrics scraped, see `serviceMonitor` |
+| prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace |
+| prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by |
+| prometheusRule.annotations | object | `{}` | PrometheusRule annotations |
+| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule |
 | resources | object | `{"limits":{"memory":"128Mi"},"requests":{"cpu":"25m","memory":"64Mi"}}` | Pod resources |
 | resizePolicy | list | `[{"resourceName":"cpu","restartPolicy":"NotRequired"},{"resourceName":"memory","restartPolicy":"NotRequired"}]` | Container resize policy, empty omits |
 | podAnnotations | object | `{}` | Extra Pod annotations |

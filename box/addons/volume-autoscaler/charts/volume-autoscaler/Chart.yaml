@@ -2,7 +2,7 @@ apiVersion: v2
 name: volume-autoscaler
 description: Grows EC2 root volumes and Kubernetes PersistentVolumeClaims when usage crosses a threshold
 type: application
-version: 0.5.0
+version: 0.6.0
 appVersion: "0.4.0"
 keywords:
   - aws

@@ -279,6 +279,77 @@ serviceMonitor:
   # -- (object) Extra ServiceMonitor labels
   labels: {}
 
+prometheusRule:
+  # -- (bool) Create a PrometheusRule. Needs the metrics scraped, see `serviceMonitor`
+  enabled: false
+  # -- (string) PrometheusRule namespace. Empty uses the release namespace
+  namespace: ""
+  # -- (object) Extra PrometheusRule labels, e.g. the one Prometheus selects rules by
+  additionalLabels: {}
+  # -- (object) PrometheusRule annotations
+  annotations: {}
+  # -- (list) Rule groups as written. Setting it replaces every default rule
+  # @default -- See `values.yaml`
+  groups:
+    - name: volume-autoscaler
+      rules:
+        - alert: VolumeAutoscalerDown
+          expr: |-
+            absent(volume_autoscaler_leader == 1)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: volume-autoscaler is not running
+            description: '[{{ $externalLabels.cluster }}] No volume-autoscaler replica is active, so no volume or claim grows. Check the Pods, the leader Lease, and the scrape target.'
+        - alert: VolumeAutoscalerReconcileStalled
+          expr: |-
+            sum by (cluster, namespace, job) (increase(volume_autoscaler_reconcile_total[30m])) == 0
+            and
+            sum by (cluster, namespace, job) (volume_autoscaler_reconcile_total) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: volume-autoscaler stopped reconciling instances
+            description: '[{{ $externalLabels.cluster }}] {{ $labels.namespace }}/{{ $labels.job }} started no reconcile pass, so root volumes do not grow. Check the controller logs and restart it if the loop hangs.'
+        - alert: VolumeAutoscalerResizeFailing
+          expr: |-
+            sum by (cluster, namespace, policy) (increase(volume_autoscaler_resize_total{result="failure"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Root volume resize is failing
+            description: '[{{ $externalLabels.cluster }}] Resizes of InstanceVolumeAutoscaler {{ $labels.policy }} fail. Check the controller logs for the failed stage, then the IAM policy, the EBS modification state, or the SSM Agent.'
+        - alert: VolumeAutoscalerClaimResizeFailing
+          expr: |-
+            sum by (cluster, namespace, exported_namespace, autoscaler) (increase(volume_autoscaler_claim_resize_total{result="failure"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: PersistentVolumeClaim resize is failing
+            description: '[{{ $externalLabels.cluster }}] Resizes of PersistentVolumeClaimAutoscaler {{ $labels.exported_namespace }}/{{ $labels.autoscaler }} are rejected. Check its status, the RBAC of the controller, and the StorageClass.'
+        - alert: VolumeAutoscalerInstanceMaxCapacity
+          expr: |-
+            sum by (cluster, namespace, policy) (increase(volume_autoscaler_skip_total{reason="max_size"}[30m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Root volume cannot grow past maxCapacity
+            description: '[{{ $externalLabels.cluster }}] An instance of InstanceVolumeAutoscaler {{ $labels.policy }} is over its target and already at maxCapacity. Raise maxCapacity or free disk space.'
+        - alert: VolumeAutoscalerClaimMaxCapacity
+          expr: |-
+            sum by (cluster, namespace, exported_namespace, autoscaler) (increase(volume_autoscaler_claim_skip_total{reason="MaxCapacityReached"}[30m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: PersistentVolumeClaim cannot grow past maxCapacity
+            description: '[{{ $externalLabels.cluster }}] A claim of PersistentVolumeClaimAutoscaler {{ $labels.exported_namespace }}/{{ $labels.autoscaler }} is over its target and already at maxCapacity. Raise maxCapacity or free space.'
+
 # -- (object) Pod resources
 resources:
   requests:
