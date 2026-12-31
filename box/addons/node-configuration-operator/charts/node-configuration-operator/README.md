@@ -148,7 +148,7 @@ The following table lists the configurable parameters and their default values.
 | prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace. |
 | prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by. |
 | prometheusRule.annotations | object | `{}` | PrometheusRule annotations. |
-| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule. |
+| prometheusRule.groups | list | `[]` | Rule groups as written. Empty creates no rule. |
 | nodeConfigurations | list | `[]` | NodeConfiguration custom resources to create. One agent pod per node applies all of them, and a change of the rules of one rolls out under its own strategy. |
 | extraObjects | list | `[]` | Additional Kubernetes resources to create alongside the chart. |
 

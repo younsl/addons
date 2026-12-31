@@ -166,13 +166,56 @@ Rollout state is in the status of the resources, not in a metric. Watch the `Pro
 
 ## Alerts
 
-The chart ships alert rules as a PrometheusRule, off by default. It needs `agent.podMonitor.enabled` and the PrometheusRule CRD in the cluster.
+The chart creates a PrometheusRule from `prometheusRule.groups`, off and empty by default. The values below are a starting point. They need `agent.podMonitor.enabled` and the PrometheusRule CRD in the cluster.
 
 ```yaml
 prometheusRule:
   enabled: true
   additionalLabels:
     release: kube-prometheus-stack
+  groups:
+    - name: node-configuration-operator
+      rules:
+        - alert: NodeConfigurationRulesFailing
+          expr: |-
+            max by (cluster, namespace, pod, node, configuration) (
+              node_configuration_agent_last_run_failed_rules > 0
+              and
+              time() - node_configuration_agent_last_run_timestamp_seconds < 3600
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration rules are failing
+            description: '[{{ $externalLabels.cluster }}] {{ $value }} rules of NodeConfiguration {{ $labels.configuration }} fail on node {{ $labels.node }}. Find the reason in the status of its NodeConfigurationBinding and fix the rule or the node.'
+        - alert: NodeConfigurationAgentStalled
+          expr: |-
+            time() - max by (cluster, namespace, pod, node) (node_configuration_agent_last_run_timestamp_seconds) > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration agent stopped running
+            description: '[{{ $externalLabels.cluster }}] The agent {{ $labels.pod }} on node {{ $labels.node }} last ran {{ $value | humanizeDuration }} ago, so drift is not corrected. Check the agent logs and restart the Pod if it hangs.'
+        - alert: NodeConfigurationReconcileErrors
+          expr: |-
+            sum by (cluster, namespace, pod) (increase(node_configuration_reconcile_total{result="error"}[15m])) > 5
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node configuration reconciles are failing
+            description: '[{{ $externalLabels.cluster }}] Reconciles of {{ $labels.pod }} keep failing. Check its logs, then its RBAC and the API server.'
+        - alert: NodeConfigurationControllerNoLeader
+          expr: |-
+            sum by (cluster, namespace) (node_configuration_controller_leader) < 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: No node configuration controller leads
+            description: '[{{ $externalLabels.cluster }}] No controller replica in {{ $labels.namespace }} holds the leader Lease, so rollouts and new nodes wait. Check the controller Pods and the Lease.'
 ```
 
 | Alert | Severity | Fires when |
@@ -182,10 +225,9 @@ prometheusRule:
 | `NodeConfigurationReconcileErrors` | warning | Reconciles of a controller or agent pod keep failing |
 | `NodeConfigurationControllerNoLeader` | warning | No controller replica leads for 10 minutes |
 
-- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
 - With `intervalSeconds` above 1800, raise the 3600 second threshold of `NodeConfigurationAgentStalled`.
 - `NodeConfigurationControllerNoLeader` needs the controller scraped too, see [Controller](#controller). It stays silent without it.
-- For repeated drift, add a rule on `increase(node_configuration_agent_rule_outcomes_total{outcome="changed"}[1h])`. How much drift is normal depends on the node, so no default covers it.
+- For repeated drift, add a rule on `increase(node_configuration_agent_rule_outcomes_total{outcome="changed"}[1h])`. How much drift is normal depends on the node, so the example leaves it out.
 
 ## Conclusion
 
