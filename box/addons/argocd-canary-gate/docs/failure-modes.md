@@ -15,13 +15,43 @@ A malformed AdmissionReview fails open, because the gate cannot judge what it ca
 
 ## Alerts
 
-The chart ships alert rules for these failures as a PrometheusRule, off by default. It needs `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
+The chart creates a PrometheusRule from `prometheusRule.groups`, off and empty by default. The values below are a starting point for these failures. They need `serviceMonitor.enabled` and the PrometheusRule CRD in the cluster.
 
 ```yaml
 prometheusRule:
   enabled: true
   additionalLabels:
     release: kube-prometheus-stack
+  groups:
+    - name: argocd-canary-gate
+      rules:
+        - alert: ArgoCDCanaryGateDown
+          expr: |-
+            absent(argocd_canary_gate_webhook_certificate_expiry_seconds)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Argo CD canary gate is down
+            description: '[{{ $externalLabels.cluster }}] No argocd-canary-gate replica reports metrics. Gated syncs are blocked while the webhook failurePolicy is Fail. Check the gate Pods and their scrape target.'
+        - alert: ArgoCDCanaryGateCertificateExpiring
+          expr: |-
+            min by (cluster, namespace, job) (argocd_canary_gate_webhook_certificate_expiry_seconds) - time() < 7 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: Argo CD canary gate serving certificate is about to expire
+            description: '[{{ $externalLabels.cluster }}] The serving certificate of {{ $labels.namespace }}/{{ $labels.job }} expires soon or cannot be read. Gated syncs are blocked once it expires. Renew the certificate.'
+        - alert: ArgoCDCanaryGateLookupFailing
+          expr: |-
+            sum by (cluster, namespace, job) (increase(argocd_canary_gate_lookup_failures_total[15m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Argo CD canary gate cannot read Rollouts
+            description: '[{{ $externalLabels.cluster }}] {{ $labels.namespace }}/{{ $labels.job }} fails to list Rollouts, so syncs follow canaryGate.onError instead of the Rollout state. Check the RBAC of the gate and the API server.'
 ```
 
 | Alert | Severity | Fires when |
@@ -29,8 +59,6 @@ prometheusRule:
 | `ArgoCDCanaryGateDown` | critical | No replica reports metrics for 5 minutes |
 | `ArgoCDCanaryGateCertificateExpiring` | critical | The serving certificate expires within 7 days or cannot be read |
 | `ArgoCDCanaryGateLookupFailing` | warning | Rollout lists fail, so `canaryGate.onError` decides |
-
-- `prometheusRule.groups` holds the rules. Setting it replaces all of them, so copy the defaults you keep.
 
 ## Conclusion
 

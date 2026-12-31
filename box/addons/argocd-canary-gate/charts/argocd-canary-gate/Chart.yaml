@@ -25,5 +25,5 @@ keywords:
 annotations:
   artifacthub.io/changes: |
     - kind: added
-      description: "prometheusRule value that creates a PrometheusRule with default alert rules, disabled by default"
+      description: "prometheusRule value that creates a PrometheusRule from the rule groups you set, disabled by default"
   artifacthub.io/license: Apache-2.0

@@ -126,7 +126,7 @@ The following table lists the configurable parameters and their default values.
 | prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace |
 | prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by |
 | prometheusRule.annotations | object | `{}` | PrometheusRule annotations |
-| prometheusRule.groups | list | See `values.yaml` | Rule groups as written. Setting it replaces every default rule |
+| prometheusRule.groups | list | `[]` | Rule groups as written. Empty creates no rule |
 | logging.level | string | `"info"` | Log level: debug, info, warn, error |
 | logging.format | string | `"json"` | Log format: json or text |
 | webhook.failurePolicy | string | `"Fail"` | `Fail` keeps the gate from being bypassed by an outage. `Ignore` trades enforcement for availability |
