@@ -1,320 +1,165 @@
-//! The `storage` subcommands: validate and unused. They need no running
-//! controller and print to stdout.
+use std::path::PathBuf;
 
-use std::io::Write;
-use std::path::Path;
-use std::sync::Arc;
-use std::time::Duration;
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use system_configuration_common::boot::CommonArgs;
+use system_configuration_common::leader::LeaderArgs;
 
-use anyhow::{Context as _, Result};
+use crate::config::DEFAULT_CONFIG_FILE;
+use crate::daemon::Controllers;
 
-use crate::config::{self, Config, Env};
-use crate::humanize::{go_duration, human_bytes, round_duration};
-use crate::pvscan::{self, DiscardRecorder, Finding, KIND_PVC, Scanner};
+#[derive(Parser, Debug)]
+#[command(
+    name = "system-configuration-storage",
+    version,
+    about = "Grows EC2 root volumes and PersistentVolumeClaims and reports unused volumes"
+)]
+pub struct StorageCli {
+    #[command(flatten)]
+    pub common: CommonArgs,
 
-/// Bounds every CLI call that contacts AWS or the Kubernetes API.
-const CLI_TIMEOUT: Duration = Duration::from_mins(1);
+    #[command(flatten)]
+    pub leader: LeaderArgs,
 
-/// Loads the config at `path`, wrapping a failure so the command exits
-/// non-zero with a clear message.
-pub fn load_config(path: &Path, env: &Env) -> Result<Config> {
-    config::load(path, env).with_context(|| format!("invalid config {}", path.display()))
+    #[command(flatten)]
+    pub storage: StorageArgs,
+
+    #[command(subcommand)]
+    pub command: Option<Command>,
 }
 
-/// Loads and validates the config file and reports the outcome. It never
-/// contacts AWS or the Kubernetes API.
-pub fn run_validate(path: &Path, env: &Env, out: &mut impl Write) -> Result<()> {
-    let cfg = load_config(path, env)?;
-    for w in &cfg.warnings {
-        writeln!(out, "warning: {w}")?;
-    }
-    writeln!(
-        out,
-        "config {} is valid: region={}",
-        path.display(),
-        cfg.region
-    )?;
-    Ok(())
+#[derive(Subcommand, Debug, Clone, Copy)]
+pub enum Command {
+    /// Load and validate the config file, then exit.
+    Validate,
+    /// List unused `PersistentVolumeClaims` and `PersistentVolumes`. Reads the
+    /// Kubernetes API and writes nothing.
+    Unused {
+        /// Include objects that have not been unused for the minimum age yet.
+        #[arg(long, env = "UNUSED_ALL")]
+        all: bool,
+    },
 }
 
-/// Lists the `PersistentVolumeClaims` and `PersistentVolumes` no workload is
-/// using, grouped by kind and sorted longest-unused first. It reads the
-/// Kubernetes API and never writes.
-pub async fn run_unused(path: &Path, env: &Env, all: bool, out: &mut impl Write) -> Result<()> {
-    let cfg = load_config(path, env)?;
-    let client = crate::k8s::in_cluster_client()
-        .context("in-cluster Kubernetes access is required to scan volumes")?;
-    let scanner = Scanner::new(
-        cfg.dry_run,
-        Arc::new(pvscan::KubeClient::new(client)),
-        Arc::new(DiscardRecorder),
-        None,
-    );
-    let findings = tokio::time::timeout(CLI_TIMEOUT, scanner.findings())
-        .await
-        .context("read volume inventory: timed out")??;
-    render_unused(&findings, all, out)
+/// A controller the process can run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ControllerName {
+    /// Grow the EC2 root volumes `InstanceVolumeAutoscalers` target.
+    InstanceVolumeAutoscaler,
+    /// Grow the claims `PersistentVolumeClaimAutoscalers` target.
+    PersistentVolumeClaimAutoscaler,
+    /// Report claims and volumes no workload uses.
+    UnusedVolumeScan,
 }
 
-fn render_unused(findings: &[Finding], all: bool, out: &mut impl Write) -> Result<()> {
-    let mut unused: Vec<&Finding> = findings
-        .iter()
-        .filter(|f| f.unused && (all || f.reportable))
-        .collect();
-    unused.sort_by(|a, b| a.kind.cmp(&b.kind).then(b.age.cmp(&a.age)));
+#[derive(Args, Debug, Clone)]
+pub struct StorageArgs {
+    /// Controllers to run, comma separated.
+    #[arg(
+        long,
+        env = "CONTROLLERS",
+        value_enum,
+        value_delimiter = ',',
+        default_value = "instance-volume-autoscaler,persistent-volume-claim-autoscaler,unused-volume-scan"
+    )]
+    pub controllers: Vec<ControllerName>,
 
-    let mut table = Table::new();
-    table.row(
-        [
-            "KIND",
-            "NAMESPACE",
-            "NAME",
-            "REASON",
-            "UNUSED_FOR",
-            "CAPACITY",
-            "STORAGE_CLASS",
-            "EBS_VOLUME",
-            "BOUND_TO",
-        ]
-        .iter()
-        .map(ToString::to_string)
-        .collect(),
-    );
-    let mut total: i64 = 0;
-    for f in &unused {
-        total += f.capacity_bytes;
-        table.row(vec![
-            f.kind.clone(),
-            or_dash(&f.namespace),
-            f.name.clone(),
-            f.reason.clone(),
-            go_duration(round_duration(f.age, Duration::from_mins(1))),
-            human_bytes(f.capacity_bytes),
-            or_dash(&f.storage_class),
-            or_dash(&f.volume_id),
-            or_dash(&f.bound_to()),
-        ]);
-    }
-    if unused.is_empty() {
-        table.row(vec![
-            "(none)".into(),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-        ]);
-    }
-    table.render(out)?;
-    writeln!(
-        out,
-        "\n{} unused {} holding {}, out of {} objects scanned (minUnusedAge {})",
-        unused.len(),
-        pluralize(unused.len(), "object", "objects"),
-        human_bytes(total),
-        findings.len(),
-        go_duration(pvscan::MIN_UNUSED_AGE)
-    )?;
-    let _ = KIND_PVC;
-    Ok(())
+    /// Config file of the controllers.
+    #[arg(
+        long,
+        env = "STORAGE_CONFIG_FILE",
+        default_value = DEFAULT_CONFIG_FILE,
+        global = true
+    )]
+    pub config: PathBuf,
+
+    /// Namespace of this pod, which holds the `Lease`.
+    #[arg(long, env = "POD_NAMESPACE", default_value = "")]
+    pub namespace: String,
 }
 
-/// A left-aligned column table with two spaces of padding, in the style of
-/// Go's `text/tabwriter`: the last cell of a row is not padded.
-struct Table {
-    rows: Vec<Vec<String>>,
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum Error {
+    #[error("--namespace is required by leader election")]
+    Namespace,
 }
 
-impl Table {
-    const fn new() -> Self {
-        Self { rows: Vec::new() }
-    }
-
-    fn row(&mut self, cells: Vec<String>) {
-        self.rows.push(cells);
-    }
-
-    fn render(&self, out: &mut impl Write) -> Result<()> {
-        let columns = self.rows.iter().map(Vec::len).max().unwrap_or(0);
-        let mut widths = vec![0usize; columns];
-        for row in &self.rows {
-            for (i, cell) in row.iter().enumerate() {
-                // The last cell of a row ends the line and is not part of the
-                // column alignment.
-                if i + 1 < row.len() {
-                    widths[i] = widths[i].max(cell.chars().count());
-                }
-            }
+impl StorageArgs {
+    pub fn enabled(&self) -> Controllers {
+        let on = |name| self.controllers.contains(&name);
+        Controllers {
+            instance_volume_autoscaler: on(ControllerName::InstanceVolumeAutoscaler),
+            persistent_volume_claim_autoscaler: on(ControllerName::PersistentVolumeClaimAutoscaler),
+            unused_volume_scan: on(ControllerName::UnusedVolumeScan),
         }
-        for row in &self.rows {
-            let mut line = String::new();
-            for (i, cell) in row.iter().enumerate() {
-                line.push_str(cell);
-                if i + 1 < row.len() {
-                    let pad = widths[i] + 2 - cell.chars().count();
-                    line.extend(std::iter::repeat_n(' ', pad));
-                }
-            }
-            writeln!(out, "{}", line.trim_end())?;
+    }
+
+    pub const fn check(&self, leader: &LeaderArgs) -> Result<(), Error> {
+        if self.namespace.is_empty() && leader.leader_election {
+            return Err(Error::Namespace);
         }
         Ok(())
     }
 }
 
-/// Returns `singular` when `n == 1`, else `plural`.
-const fn pluralize<'a>(n: usize, singular: &'a str, plural: &'a str) -> &'a str {
-    if n == 1 { singular } else { plural }
-}
-
-/// Renders an empty column as a dash, so a blank cell always means "no
-/// value" rather than a rendering slip.
-fn or_dash(s: &str) -> String {
-    if s.is_empty() { "-".into() } else { s.into() }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pvscan::{KIND_PV, REASON_NO_CONSUMER_POD, REASON_RELEASED};
+    use clap::CommandFactory as _;
 
-    fn write_example() -> (tempfile::TempDir, std::path::PathBuf) {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.yaml");
-        std::fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("config.example.yaml"),
-            &path,
-        )
-        .unwrap();
-        (dir, path)
+    fn parse(flags: &[&str]) -> StorageCli {
+        let line = std::iter::once("system-configuration-storage").chain(flags.iter().copied());
+        StorageCli::try_parse_from(line).unwrap()
+    }
+
+    fn check(flags: &[&str]) -> Result<(), Error> {
+        let cli = parse(flags);
+        cli.storage.check(&cli.leader)
     }
 
     #[test]
-    fn validate_prints_summary_and_fails_on_bad_config() {
-        let (_dir, path) = write_example();
-        let mut out = Vec::new();
-        run_validate(&path, &Env::default(), &mut out).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        assert!(
-            text.ends_with("is valid: region=ap-northeast-2\n"),
-            "{text}"
-        );
-
-        let fixed = path.with_file_name("fixed.yaml");
-        std::fs::write(&fixed, "region: r\npolicies: []\n").unwrap();
-        let mut out = Vec::new();
-        run_validate(&fixed, &Env::default(), &mut out).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        assert!(
-            text.starts_with("warning: policies is no longer a config key"),
-            "{text}"
-        );
-        assert!(text.contains("is valid: region=r"), "{text}");
-
-        let bad = path.with_file_name("bad.yaml");
-        std::fs::write(&bad, "dryRun: true\n").unwrap();
-        let err = run_validate(&bad, &Env::default(), &mut Vec::new()).unwrap_err();
-        assert!(format!("{err:#}").contains("invalid config"), "{err:#}");
-        assert!(format!("{err:#}").contains("region is required"), "{err:#}");
-        let err = load_config(&path.with_file_name("missing.yaml"), &Env::default()).unwrap_err();
-        assert!(format!("{err:#}").contains("read config file"));
+    fn definition_is_valid() {
+        StorageCli::command().debug_assert();
     }
 
     #[test]
-    fn unused_table() {
-        let gib = 1024 * 1024 * 1024;
-        let findings = vec![
-            Finding {
-                kind: KIND_PVC.into(),
-                namespace: "legacy".into(),
-                name: "uploads".into(),
-                unused: true,
-                reportable: true,
-                reason: REASON_NO_CONSUMER_POD.into(),
-                age: Duration::from_secs(72 * 3600 + 20),
-                capacity_bytes: 20 * gib,
-                storage_class: "gp3".into(),
-                volume_id: "vol-1".into(),
-                volume_name: "pvc-77c1e004".into(),
-                ..Finding::default()
-            },
-            Finding {
-                kind: KIND_PV.into(),
-                name: "pvc-9f2c1a4b".into(),
-                unused: true,
-                reportable: true,
-                reason: REASON_RELEASED.into(),
-                age: Duration::from_hours(512),
-                capacity_bytes: 100 * gib,
-                storage_class: "gp3".into(),
-                volume_id: "vol-2".into(),
-                claim_namespace: "legacy".into(),
-                claim_name: "reports".into(),
-                ..Finding::default()
-            },
-            Finding {
-                kind: KIND_PVC.into(),
-                namespace: "new".into(),
-                name: "fresh".into(),
-                unused: true,
-                reportable: false,
-                reason: REASON_NO_CONSUMER_POD.into(),
-                age: Duration::from_mins(1),
-                ..Finding::default()
-            },
-            Finding {
-                kind: KIND_PVC.into(),
-                namespace: "app".into(),
-                name: "used".into(),
-                ..Finding::default()
-            },
+    fn every_controller_runs_unless_some_are_named() {
+        let all = parse(&[]).storage.enabled();
+        assert!(all.instance_volume_autoscaler);
+        assert!(all.persistent_volume_claim_autoscaler);
+        assert!(all.unused_volume_scan);
+        let enabled = parse(&[
+            "--controllers",
+            "instance-volume-autoscaler,unused-volume-scan",
+        ])
+        .storage
+        .enabled();
+        assert!(enabled.instance_volume_autoscaler);
+        assert!(enabled.unused_volume_scan);
+        assert!(!enabled.persistent_volume_claim_autoscaler);
+        let node = [
+            "system-configuration-storage",
+            "--controllers",
+            "node-configuration",
         ];
-        let mut out = Vec::new();
-        render_unused(&findings, false, &mut out).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(
-            lines[0],
-            "KIND                   NAMESPACE  NAME          REASON           UNUSED_FOR  CAPACITY  STORAGE_CLASS  EBS_VOLUME  BOUND_TO"
-        );
-        assert_eq!(
-            lines[1],
-            "persistentvolume       -          pvc-9f2c1a4b  released         512h0m0s    100.0Gi   gp3            vol-2       legacy/reports"
-        );
-        assert_eq!(
-            lines[2],
-            "persistentvolumeclaim  legacy     uploads       no_consumer_pod  72h0m0s     20.0Gi    gp3            vol-1       pvc-77c1e004"
-        );
-        assert_eq!(lines[3], "");
-        assert_eq!(
-            lines[4],
-            "2 unused objects holding 120.0Gi, out of 4 objects scanned (minUnusedAge 24h0m0s)"
-        );
-
-        let mut out = Vec::new();
-        render_unused(&findings, true, &mut out).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("new        fresh"), "{text}");
-        assert!(
-            text.contains("1m0s        0B        -              -           -"),
-            "{text}"
-        );
-        assert!(text.contains("3 unused objects"));
-
-        let mut out = Vec::new();
-        render_unused(&[], false, &mut out).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("\n(none)\n"), "{text}");
-        assert!(text.contains("0 unused objects holding 0B, out of 0 objects scanned"));
+        assert!(StorageCli::try_parse_from(node).is_err());
     }
 
     #[test]
-    fn helpers() {
-        assert_eq!(pluralize(1, "a", "b"), "a");
-        assert_eq!(pluralize(2, "a", "b"), "b");
-        assert_eq!(or_dash(""), "-");
-        assert_eq!(or_dash("x"), "x");
+    fn required_flags_are_checked() {
+        assert_eq!(check(&[]), Ok(()));
+        let elected = ["--leader-election", "true"];
+        assert_eq!(check(&elected), Err(Error::Namespace));
+        let placed = [&elected[..], &["--namespace", "kube-system"]].concat();
+        assert_eq!(check(&placed), Ok(()));
+    }
+
+    #[test]
+    fn subcommands_parse_without_controller_flags() {
+        let cli = parse(&["validate", "--config", "c.yaml"]);
+        assert!(matches!(cli.command, Some(Command::Validate)));
+        assert_eq!(cli.storage.config, PathBuf::from("c.yaml"));
+        let cli = parse(&["unused", "--all"]);
+        assert!(matches!(cli.command, Some(Command::Unused { all: true })));
+        assert_eq!(cli.storage.config, PathBuf::from(DEFAULT_CONFIG_FILE));
     }
 }

@@ -1,6 +1,3 @@
-//! The annotations written on each unused `PersistentVolumeClaim` and
-//! `PersistentVolume`.
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -9,25 +6,16 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::types::Finding;
 use crate::annotations;
 
-/// Annotation key suffixes, joined to the shared prefix as
-/// `<prefix>/<suffix>`. Keys are stable identifiers: renaming one orphans the
-/// old key on every object already annotated.
 pub const KEY_UNUSED: &str = "unused";
 pub const KEY_UNUSED_SINCE: &str = "unused-since";
 pub const KEY_UNUSED_REASON: &str = "unused-reason";
 pub const KEY_UNUSED_DAYS: &str = "unused-days";
 pub const KEY_VOLUME_ID: &str = "volume-id";
 pub const KEY_OBSERVED_AT: &str = "unused-observed-at";
-/// When orphan PVC cleanup will delete a scheduled claim. Shown to operators
-/// only: the deadline that counts lives in the controller-owned state.
 pub const KEY_ORPHAN_PVC_DELETE_AFTER: &str = "orphan-pvc-delete-after";
-/// Set by an operator, never by the scanner: any value but `enabled` keeps a
-/// claim out of orphan PVC cleanup.
 pub const KEY_ORPHAN_PVC_CLEANUP: &str = "orphan-pvc-cleanup";
 
-/// Every key except unused-observed-at, in a fixed order. It is excluded
-/// because it changes on every pass and would make every comparison report a
-/// difference, defeating the skip-unchanged check.
+/// Without `unused-observed-at`, which changes every pass and would defeat the skip-unchanged check.
 const DATA_KEYS: [&str; 6] = [
     KEY_UNUSED,
     KEY_UNUSED_SINCE,
@@ -37,7 +25,6 @@ const DATA_KEYS: [&str; 6] = [
     KEY_ORPHAN_PVC_DELETE_AFTER,
 ];
 
-/// The keys 0.1.0 wrote under the legacy prefix.
 pub const LEGACY_KEYS: [&str; 6] = [
     KEY_UNUSED,
     KEY_UNUSED_SINCE,
@@ -47,29 +34,19 @@ pub const LEGACY_KEYS: [&str; 6] = [
     KEY_OBSERVED_AT,
 ];
 
-/// How stale unused-observed-at may get before the annotations are rewritten
-/// even though nothing changed, so an operator can tell a current reading
-/// from a stopped scanner.
 const REFRESH_INTERVAL: Duration = Duration::from_hours(24);
 
-/// Joins the shared prefix and a key suffix.
 #[must_use]
 pub fn key(suffix: &str) -> String {
     annotations::key(suffix)
 }
 
-/// One object's desired annotations: values to write and keys to remove.
-/// Removal is what makes a claim that came back into use stop reading as
-/// unused, which matters more here than for an advisory value: a stale
-/// "unused" mark is an invitation to delete live data.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AnnotationSet {
     pub set: BTreeMap<String, String>,
     pub remove: Vec<String>,
 }
 
-/// Renders one finding into annotation values. An object in use sets nothing
-/// and queues every key for removal.
 #[must_use]
 pub fn build_annotations(f: &Finding) -> AnnotationSet {
     let mut set = BTreeMap::new();
@@ -97,10 +74,7 @@ pub fn build_annotations(f: &Finding) -> AnnotationSet {
         .map(|s| key(s))
         .filter(|k| !set.contains_key(k))
         .collect();
-    // unused-observed-at is not in DATA_KEYS, since it changes every pass. It
-    // still has to be cleared alongside them when the object comes back into
-    // use, or the object would keep a timestamp with nothing left to
-    // timestamp.
+    // Not in DATA_KEYS, so it has to be cleared on its own.
     if !f.unused {
         remove.push(key(KEY_OBSERVED_AT));
     }
@@ -109,10 +83,6 @@ pub fn build_annotations(f: &Finding) -> AnnotationSet {
 }
 
 impl AnnotationSet {
-    /// Reports whether the object has to be patched: any value differs, a key
-    /// queued for removal is still present, or unused-observed-at has gone
-    /// stale past the refresh interval. An in-use object writes nothing, so
-    /// it is patched only to clear a mark left by an earlier pass.
     #[must_use]
     pub fn needs_write(&self, existing: &BTreeMap<String, String>, now: DateTime<Utc>) -> bool {
         let still_present = self.remove.iter().any(|k| existing.contains_key(k));
@@ -129,8 +99,6 @@ impl AnnotationSet {
     }
 }
 
-/// Reports whether a stored RFC 3339 observed-at timestamp is missing,
-/// unparseable, or older than `refresh`.
 pub(crate) fn observed_at_is_stale(
     raw: Option<&String>,
     now: DateTime<Utc>,

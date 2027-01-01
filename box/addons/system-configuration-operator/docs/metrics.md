@@ -1,6 +1,6 @@
 # Metrics
 
-The controller and every agent serve Prometheus metrics at `/metrics` on port 8080 (`http`), next to `/healthz` and `/readyz`. Each role registers the build and reconcile metrics and its own: the controller exposes no `node_configuration_agent_*` series, and the agent no `node_configuration_controller_*` one. The storage controllers add the `volume_autoscaler_*` metrics to the controller, see [Storage metrics](storage/metrics.md).
+The controller and every agent serve Prometheus metrics at `/metrics` on port 8080 (`http`), next to `/healthz` and `/readyz`. Each role registers the build and reconcile metrics and its own: the controller exposes no `node_configuration_agent_*` series, and the agent no `node_configuration_controller_*` one. The storage controllers serve only `volume_autoscaler_*` metrics, see [Storage metrics](storage/metrics.md).
 
 ## Overview
 
@@ -44,7 +44,7 @@ An agent counts a run only when it applies the rules: when the spec of a binding
 
 ### node_configuration_controller_leader
 
-1 on the controller replica that acts, 0 on a standby. Each controller Deployment has a leader of its own, the one of the [storage controllers](storage/overview.md) included. Without leader election the single replica always reports 1. An agent always reports 0.
+1 on the controller replica that acts, 0 on a standby. The storage controllers report theirs as [`volume_autoscaler_leader`](storage/metrics.md#volume_autoscaler_leader). Without leader election the single replica always reports 1. An agent always reports 0.
 
 The sum over the pods of one Deployment is 1 in a healthy release. It is 0 for a moment during a handover and stays 0 when no replica can take the Lease.
 

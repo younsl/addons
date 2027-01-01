@@ -1,7 +1,3 @@
-//! The `NodeConfigurationBinding` custom resource: one revision of one
-//! `NodeConfiguration` assigned to one node, the way a `Pod` is one replica of
-//! a `Deployment`.
-
 use kube::{CustomResource, KubeSchema};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -120,7 +116,6 @@ pub struct RuleStatus {
     pub last_change: Option<String>,
 }
 
-/// The node name as a label value, hashed when it is too long for one.
 pub fn node_key(node_name: &str) -> String {
     if node_name.len() <= 63 {
         node_name.to_string()

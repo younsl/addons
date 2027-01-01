@@ -499,6 +499,13 @@ Claims evaluated without a resize request, by the reasons listed in [PersistentV
 
 PersistentVolumeClaimAutoscaler reconciles. An error is a Kubernetes API failure. A metrics backend failure is a success that reports `FailedGetResourceMetric`.
 
+### volume_autoscaler_build_info
+
+- Type: Info
+- Labels: `version`, `revision`, `rust_version`
+
+Always `1`. The labels identify the image version, the Git commit, and the Rust toolchain of the build that runs in the Pod.
+
 ### volume_autoscaler_leader
 
 - Type: Gauge

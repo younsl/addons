@@ -2,4 +2,5 @@ target/
 **/*.rs.bk
 system-configuration-operator-linux-*
 system-configuration-agent-linux-*
+system-configuration-storage-linux-*
 lcov.info

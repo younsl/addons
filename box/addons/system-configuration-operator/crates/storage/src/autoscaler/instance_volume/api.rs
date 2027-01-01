@@ -1,8 +1,3 @@
-//! Reads `InstanceVolumeAutoscaler` resources and writes their status. The
-//! resize pass lists them once per pass. A `kube::runtime::Controller`
-//! validates each spec as soon as it changes, so a rejected spec shows up in
-//! `kubectl get iva` without waiting for the next pass.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,10 +20,7 @@ use crate::autoscaler::{
     CONDITION_SCALING_ACTIVE, FIELD_MANAGER, STATUS_FALSE, STATUS_UNKNOWN, condition, set_condition,
 };
 
-/// The `ScalingActive` reason for a spec the controller rejects.
 pub const REASON_INVALID_SPEC: &str = "InvalidSpec";
-/// The `ScalingActive` reason for a valid spec the resize pass has not yet
-/// evaluated.
 pub const REASON_AWAITING_PASS: &str = "AwaitingReconcile";
 
 #[derive(Debug, Error)]
@@ -37,7 +29,6 @@ pub enum AutoscalerError {
     Kube(#[from] kube::Error),
 }
 
-/// What the resizer needs from the autoscaler resources.
 #[async_trait]
 pub trait AutoscalerApi: Send + Sync {
     async fn list(&self) -> Result<Vec<InstanceVolumeAutoscaler>, String>;
@@ -48,7 +39,6 @@ pub trait AutoscalerApi: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// The kube-backed implementation.
 pub struct KubeAutoscalers(Api<InstanceVolumeAutoscaler>);
 
 impl KubeAutoscalers {
@@ -86,11 +76,6 @@ impl AutoscalerApi for KubeAutoscalers {
     }
 }
 
-/// The status the validator wants for `iva`, or `None` when it has nothing
-/// to change. A rejected spec turns `ScalingActive` false. A valid spec the
-/// resize pass has not evaluated yet (new, or rejected before) turns it
-/// unknown. Either way the one-line `kubectl get` fields are filled in right
-/// away instead of after the next pass.
 #[must_use]
 pub fn validation_status(iva: &InstanceVolumeAutoscaler) -> Option<InstanceVolumeAutoscalerStatus> {
     let generation = iva.metadata.generation;
@@ -159,8 +144,6 @@ fn error_policy(_: Arc<InstanceVolumeAutoscaler>, err: &AutoscalerError, _: Arc<
     Action::requeue(Duration::from_mins(1))
 }
 
-/// Runs the spec validator until `shutdown` fires. Leader-only, like every
-/// other status writer.
 pub async fn run_validator(client: Client, shutdown: CancellationToken) {
     let ctx = Arc::new(Ctx {
         api: Arc::new(KubeAutoscalers::new(client.clone())),

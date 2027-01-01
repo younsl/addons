@@ -1,6 +1,3 @@
-//! Checks the API server schema cannot express, run by the controller and the
-//! agent on every reconcile.
-
 use regex::Regex;
 
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
@@ -12,8 +9,6 @@ use super::{
     NodeConfigurationSpec, RuleAction, ScriptRule,
 };
 
-/// Every binding carries a copy of the rules and has to stay well below the
-/// object size limit of the API server.
 pub const MAX_PAYLOAD_BYTES: usize = 900 * 1024;
 
 fn valid_max_unavailable(value: &IntOrString) -> bool {
@@ -26,7 +21,6 @@ fn valid_max_unavailable(value: &IntOrString) -> bool {
     }
 }
 
-/// The name is used as a label value on the bindings.
 pub const MAX_NAME_LEN: usize = 63;
 
 pub fn parse_mode(mode: &str) -> Option<u32> {
@@ -41,8 +35,6 @@ fn wildcard_before_last_segment(path: &str) -> bool {
         .is_some_and(|(dir, _)| dir.contains(['*', '?']))
 }
 
-/// Every problem found, empty when the resource is usable. The schema checks
-/// are repeated for resources stored before a CRD upgrade.
 pub fn problems(name: &str, spec: &NodeConfigurationSpec) -> Vec<String> {
     let mut out = Vec::new();
     if name.len() > MAX_NAME_LEN {
@@ -161,7 +153,6 @@ fn script_problems(at: &str, rule: &ScriptRule, out: &mut Vec<String>) {
     }
 }
 
-/// The rule checks alone, which the agent repeats on the revision it is given.
 pub fn rule_problems(rules: &[NamedRule]) -> Vec<String> {
     let mut out = Vec::new();
     let mut names = BTreeSet::new();

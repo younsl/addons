@@ -1,11 +1,3 @@
-//! Applies and lifts the protective cordon: `spec.unschedulable` on a Node
-//! whose root filesystem is filling up, so the scheduler stops placing new
-//! Pods on it while the volume grows. The addon marks every cordon it applies
-//! with an annotation and only ever lifts a cordon carrying that mark, so a
-//! cordon set by an operator, a drain, or another controller is never undone.
-//! The mark is mirrored as the `ProtectiveCordon` Node condition, so the state
-//! shows in `kubectl describe node` next to the kubelet's own conditions.
-
 use std::collections::HashMap;
 
 use async_trait::async_trait;
@@ -15,28 +7,19 @@ use kube::api::{ListParams, Patch, PatchParams};
 
 use super::nodes::{PAGE_SIZE, instance_id_from_provider_id};
 
-/// The annotation suffix that marks a cordon as the addon's own. Its value is
-/// the RFC 3339 instant the cordon was applied.
 pub const ANNOTATION_SUFFIX: &str = "protective-cordon";
 
-/// The Node condition type that mirrors the protective cordon mark.
 pub const CONDITION_TYPE: &str = "ProtectiveCordon";
 
-/// The cordon state of one EC2-backed Node.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CordonNode {
     pub name: String,
     pub uid: String,
-    /// `spec.unschedulable`, whoever set it.
     pub unschedulable: bool,
-    /// The Node carries the addon's protective cordon mark.
     pub protective: bool,
-    /// The status of the `ProtectiveCordon` condition, `None` when the Node
-    /// has never carried it.
     pub condition: Option<bool>,
 }
 
-/// One write of the `ProtectiveCordon` condition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Condition {
     pub status: bool,
@@ -45,24 +28,15 @@ pub struct Condition {
     pub at: DateTime<Utc>,
 }
 
-/// The subset of Node operations the protective cordon depends on.
 #[async_trait]
 pub trait CordonApi: Send + Sync {
-    /// Lists every EC2-backed Node keyed by its instance ID.
     async fn list(&self) -> Result<HashMap<String, CordonNode>, String>;
-    /// Marks the Node unschedulable and records the protective mark.
     async fn cordon(&self, name: &str, at: DateTime<Utc>) -> Result<(), String>;
-    /// Makes the Node schedulable again and drops the protective mark.
     async fn uncordon(&self, name: &str) -> Result<(), String>;
-    /// Drops the protective mark only, for a Node someone else already
-    /// uncordoned.
     async fn forget(&self, name: &str) -> Result<(), String>;
-    /// Writes the `ProtectiveCordon` condition, leaving every other condition
-    /// as it is.
     async fn set_condition(&self, name: &str, condition: &Condition) -> Result<(), String>;
 }
 
-/// The kube-backed protective cordon client.
 pub struct KubeCordon(kube::Api<K8sNode>);
 
 impl KubeCordon {
@@ -124,14 +98,12 @@ impl CordonApi for KubeCordon {
     }
 }
 
-/// The full annotation key of the protective cordon mark.
 #[must_use]
 pub fn annotation_key() -> String {
     crate::annotations::key(ANNOTATION_SUFFIX)
 }
 
-/// The key 0.1.0 marked its cordons with. A Node carrying it is still the
-/// addon's own cordon, or it would never be uncordoned after an upgrade.
+/// volume-autoscaler 0.1.0 wrote this key, and its cordons must still be lifted.
 fn legacy_annotation_key() -> String {
     crate::annotations::legacy_key(ANNOTATION_SUFFIX)
 }
@@ -157,8 +129,7 @@ fn forget_patch() -> serde_json::Value {
     serde_json::json!({"metadata": {"annotations": {annotation_key(): null, legacy_annotation_key(): null}}})
 }
 
-/// A strategic merge patch merges `status.conditions` by `type`, so the
-/// kubelet's conditions are never overwritten.
+/// Merges conditions by `type`, so those of the kubelet are never overwritten.
 fn condition_patch(c: &Condition) -> serde_json::Value {
     let at = c.at.to_rfc3339_opts(SecondsFormat::Secs, true);
     serde_json::json!({
@@ -173,8 +144,6 @@ fn condition_patch(c: &Condition) -> serde_json::Value {
     })
 }
 
-/// Reduces a Node to its cordon state, or `None` when it is not EC2-backed
-/// and so can never match a discovered instance.
 fn from_k8s_node(n: &K8sNode) -> Option<(String, CordonNode)> {
     let spec = n.spec.as_ref();
     let instance_id = instance_id_from_provider_id(

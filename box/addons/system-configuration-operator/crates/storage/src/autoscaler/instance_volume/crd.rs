@@ -1,9 +1,3 @@
-//! The `InstanceVolumeAutoscaler` custom resource. It is modeled on the
-//! `HorizontalPodAutoscaler` (`autoscaling/v2`): a `scaleTargetRef` names what
-//! to scale, `metrics` sets the utilization target, `maxCapacity` caps growth,
-//! and `behavior.scaleUp` holds the step policies. The scaled quantity is the
-//! root EBS volume capacity of standalone EC2 instances, which only grows.
-
 use std::collections::BTreeMap;
 
 use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
@@ -207,11 +201,8 @@ pub struct InstanceStatus {
     pub message: String,
 }
 
-/// How many tags the one-line target shows before counting the rest.
 const SUMMARY_TAGS: usize = 3;
 
-/// The scale target in one line, readable even for a spec the controller
-/// rejects.
 #[must_use]
 pub fn target_summary(r: &ScaleTargetRef) -> String {
     match r.kind {
@@ -236,7 +227,6 @@ pub fn target_summary(r: &ScaleTargetRef) -> String {
     }
 }
 
-/// The utilization target of a spec, the default when `metrics` is empty.
 #[must_use]
 pub fn target_utilization(spec: &InstanceVolumeAutoscalerSpec) -> i32 {
     spec.metrics
@@ -247,8 +237,6 @@ pub fn target_utilization(spec: &InstanceVolumeAutoscalerSpec) -> i32 {
 }
 
 impl InstanceVolumeAutoscalerStatus {
-    /// Recomputes the one-line fields `kubectl get` prints from the spec, the
-    /// instances, and the conditions.
     pub fn refresh_summary(&mut self, spec: &InstanceVolumeAutoscalerSpec) {
         self.target = target_summary(&spec.scale_target_ref);
         let goal = target_utilization(spec);

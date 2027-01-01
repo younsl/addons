@@ -1,6 +1,3 @@
-//! Wires the collaborators together and runs the storage controllers while
-//! this replica leads.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -14,6 +11,7 @@ use crate::autoscaler::instance_volume::policy::Resolver;
 use crate::autoscaler::instance_volume::resizer::{self, Options as ResizerOptions, Resizer};
 use crate::autoscaler::persistent_volume_claim::api::KubeClaims;
 use crate::autoscaler::persistent_volume_claim::cache::Caches;
+use crate::autoscaler::persistent_volume_claim::metrics::{NoBackend, UsageSource};
 use crate::autoscaler::persistent_volume_claim::reconciler::Context as ClaimContext;
 use crate::awsx::Clients;
 use crate::config::Config;
@@ -29,10 +27,8 @@ use crate::recstore::Store;
 use crate::sinks::{Sinks, build_sinks, run_preflight};
 use crate::throughput::{self, Probe, Recommender};
 
-/// The timeout of one claim utilization query.
 const CLAIM_QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// The storage controllers enabled on this process.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Controllers {
@@ -41,16 +37,6 @@ pub struct Controllers {
     pub unused_volume_scan: bool,
 }
 
-impl Controllers {
-    #[must_use]
-    pub const fn any(self) -> bool {
-        self.instance_volume_autoscaler
-            || self.persistent_volume_claim_autoscaler
-            || self.unused_volume_scan
-    }
-}
-
-/// The enabled storage controllers, built and ready to lead.
 pub struct Storage {
     cfg: Arc<Config>,
     client: kube::Client,
@@ -61,7 +47,7 @@ pub struct Storage {
     scanner: Option<Arc<Scanner>>,
 }
 
-fn log_start(cfg: &Config, enabled: Controllers) -> Result<()> {
+fn log_start(cfg: &Config, enabled: Controllers) {
     info!(
         region = %cfg.region,
         reconcile_interval = %go_duration(cfg.reconcile_interval),
@@ -75,11 +61,6 @@ fn log_start(cfg: &Config, enabled: Controllers) -> Result<()> {
     for w in &cfg.warnings {
         warn!(warning = %w, "configuration value corrected, the controller starts anyway");
     }
-    if enabled.persistent_volume_claim_autoscaler && cfg.metrics.url.is_empty() {
-        anyhow::bail!(
-            "metrics.url is required by the persistent-volume-claim-autoscaler controller"
-        );
-    }
     if enabled.instance_volume_autoscaler {
         log_piggyback_policy(cfg);
     }
@@ -90,13 +71,10 @@ fn log_start(cfg: &Config, enabled: Controllers) -> Result<()> {
             "orphanPvcCleanup.enabled is true but the unused-volume-scan controller is disabled by --controllers, so no orphan PVC will be deleted"
         );
     }
-    Ok(())
 }
 
 impl Storage {
-    /// Builds the collaborators and checks the backends they read. It runs on
-    /// every replica, before leader election, so a missing grant or an
-    /// unreachable backend shows at startup rather than at failover.
+    /// Runs before leader election, so a missing grant shows at startup rather than at failover.
     pub async fn start(
         cfg: Config,
         enabled: Controllers,
@@ -104,11 +82,8 @@ impl Storage {
         metrics: Arc<Metrics>,
         shutdown: &CancellationToken,
     ) -> Result<Self> {
-        log_start(&cfg, enabled)?;
+        log_start(&cfg, enabled);
         let cfg = Arc::new(cfg);
-        // One emitter serves every loop that writes Events about an object the
-        // addon does not own: it can reach a Node, a cluster-scoped volume, and
-        // a namespaced claim alike.
         let object_events = Emitter::new(Arc::new(KubeEvents::new(client.clone())));
 
         let instance = if enabled.instance_volume_autoscaler {
@@ -162,10 +137,7 @@ impl Storage {
         })
     }
 
-    /// Runs every loop on its own interval until `term` fires. The caller
-    /// holds the leader Lease, so only one replica writes to AWS or the
-    /// cluster. A pass in progress is dropped the moment `term` fires, because
-    /// a resize can outlast the Lease.
+    /// A pass is dropped the moment `term` fires, because a resize can outlast the Lease.
     pub async fn lead(&self, term: &CancellationToken) {
         self.metrics.set_leader(true);
         let mut tasks = tokio::task::JoinSet::new();
@@ -197,7 +169,6 @@ impl Storage {
         self.metrics.set_leader(false);
     }
 
-    /// Flushes the Events, alerts, and annotations still in flight.
     pub async fn shutdown(self) {
         if let Some(inst) = &self.instance {
             if let Some(events) = inst.recommender.as_ref().and_then(|r| r.events()) {
@@ -237,7 +208,6 @@ fn spawn_scanner(
     });
 }
 
-/// The collaborators of the `InstanceVolumeAutoscaler` controller.
 #[derive(Clone)]
 struct InstanceLoops {
     resizer: Arc<Resizer>,
@@ -260,11 +230,6 @@ async fn build_instance_volume_autoscaler(
     let kube = Some(client.clone());
     let sinks = Arc::new(build_sinks(cfg, kube.as_ref(), shutdown).await);
 
-    // The hand-off store exists whenever the recommender does: it is how the
-    // resize loop learns which Kubernetes Node a volume belongs to (for Node
-    // events) and what throughput it should have (for applyOnResize).
-    // Whether a recommendation is ever applied stays gated by
-    // throughputRecommendation.applyOnResize inside the resizer.
     let store = cfg
         .throughput_recommendation
         .enabled
@@ -308,7 +273,6 @@ async fn build_instance_volume_autoscaler(
     }
 }
 
-/// Spawns the spec validator, the resize loop, and the recommender.
 fn spawn_instance_loops(
     tasks: &mut tokio::task::JoinSet<()>,
     cfg: &Arc<Config>,
@@ -360,9 +324,6 @@ fn spawn_instance_loops(
     });
 }
 
-/// Builds the `PersistentVolumeClaimAutoscaler` controller context and checks
-/// the metrics backend once. A failed check is not fatal: every reconcile
-/// queries again and reports `FailedGetResourceMetric` meanwhile.
 async fn build_persistent_volume_claim_autoscaler(
     cfg: &Config,
     client: &kube::Client,
@@ -380,19 +341,27 @@ async fn build_persistent_volume_claim_autoscaler(
         dry_run = cfg.dry_run,
         "PersistentVolumeClaimAutoscaler controller enabled"
     );
-    run_preflight(
-        "prometheus",
-        || prom.preflight(),
-        shutdown,
-        std::time::Duration::from_secs(2),
-    )
-    .await;
+    let usage: Arc<dyn UsageSource> = if cfg.metrics.url.is_empty() {
+        warn!(
+            "metrics.url is not set, every PersistentVolumeClaimAutoscaler reports FailedGetResourceMetric and no claim is resized"
+        );
+        Arc::new(NoBackend)
+    } else {
+        run_preflight(
+            "prometheus",
+            || prom.preflight(),
+            shutdown,
+            std::time::Duration::from_secs(2),
+        )
+        .await;
+        Arc::new(prom)
+    };
     Arc::new(ClaimContext {
         api: Arc::new(KubeClaims::new(
             client.clone(),
             Caches::start(client, shutdown),
         )),
-        usage: Arc::new(prom),
+        usage,
         label_selector: cfg.metrics.label_selector.clone(),
         dry_run: cfg.dry_run,
         interval: cfg.claim_reconcile_interval,
@@ -401,10 +370,6 @@ async fn build_persistent_volume_claim_autoscaler(
     })
 }
 
-/// Logs, from the resize loop's perspective, whether volume modifications
-/// will carry throughput recommendations. Silent when the recommender is
-/// disabled: there is nothing to apply and its own startup line already says
-/// so.
 fn log_piggyback_policy(cfg: &Config) {
     let tr = &cfg.throughput_recommendation;
     if !tr.enabled {
@@ -423,9 +388,6 @@ fn log_piggyback_policy(cfg: &Config) {
     );
 }
 
-/// Logs the scanner's effective settings at INFO. It exists precisely because
-/// the scanner has no configuration surface: an operator reading the mounted
-/// config file finds nothing about it at all.
 fn log_unused_volume_scan_policy(cfg: &Config) {
     info!(
         enabled = true,
@@ -442,9 +404,6 @@ fn log_unused_volume_scan_policy(cfg: &Config) {
     );
 }
 
-/// Logs at INFO whether orphan PVC cleanup will run, with every effective
-/// setting. It is called once the scanner exists, so an enabled line means
-/// cleanup will actually run on the leader.
 fn log_orphan_pvc_cleanup_policy(cfg: &Config, events: bool) {
     let c = &cfg.orphan_pvc_cleanup;
     if !c.enabled {
@@ -487,8 +446,6 @@ fn log_orphan_pvc_cleanup_policy(cfg: &Config, events: bool) {
     );
 }
 
-/// Whether orphan PVC cleanup sends Alertmanager alerts: cleanup and its
-/// `alertEnabled` on, behind the controller-wide `alertmanager.enabled`.
 const fn orphan_pvc_alerts_on(cfg: &Config) -> bool {
     let c = &cfg.orphan_pvc_cleanup;
     c.enabled && c.alert_enabled && cfg.alertmanager_enabled
@@ -507,8 +464,6 @@ fn orphan_pvc_alerts(
     })
 }
 
-/// The Velero backup every bound claim needs before its deletion, or `None`
-/// while final snapshots or cleanup itself are disabled.
 fn final_snapshot_settings(cfg: &Config) -> Option<pvscan::FinalSnapshotSettings> {
     let c = &cfg.orphan_pvc_cleanup;
     let s = &c.final_snapshot;
@@ -521,7 +476,6 @@ fn final_snapshot_settings(cfg: &Config) -> Option<pvscan::FinalSnapshotSettings
     })
 }
 
-/// The scanner's orphan PVC cleanup policy, or `None` while it is disabled.
 fn orphan_pvc_cleanup_policy(cfg: &Config) -> Option<pvscan::OrphanPvcCleanupPolicy> {
     let c = &cfg.orphan_pvc_cleanup;
     c.enabled.then(|| pvscan::OrphanPvcCleanupPolicy {
@@ -534,10 +488,6 @@ fn orphan_pvc_cleanup_policy(cfg: &Config) -> Option<pvscan::OrphanPvcCleanupPol
     })
 }
 
-/// Lists the autoscalers once at startup and logs what the resize loop will
-/// act on. Like the cordon check it runs on every replica before leader
-/// election, so a missing CRD or RBAC grant shows at startup. A failure is not
-/// fatal: every pass lists again.
 async fn log_autoscalers(api: &dyn AutoscalerApi, cfg: &Config) {
     match api.list().await {
         Ok(ivas) => {
@@ -563,9 +513,6 @@ async fn log_autoscalers(api: &dyn AutoscalerApi, cfg: &Config) {
     }
 }
 
-/// Constructs the protective cordon client. It is always on for every
-/// targeted instance that is a Node, so `None` only means there is no
-/// cluster to cordon in.
 fn build_cordon(cfg: &Config, kube: Option<&kube::Client>) -> Option<Arc<dyn CordonApi>> {
     let Some(client) = kube else {
         error!(
@@ -580,17 +527,11 @@ fn build_cordon(cfg: &Config, kube: Option<&kube::Client>) -> Option<Arc<dyn Cor
     Some(Arc::new(KubeCordon::new(client.clone())))
 }
 
-/// What the startup Node list found.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Detection {
-    /// EC2-backed Nodes, the ones an instance can map to.
     nodes: usize,
-    /// Nodes holding the addon's cordon mark, sorted.
     held: Vec<String>,
-    /// Nodes cordoned by someone else, which the addon leaves alone.
     cordoned_by_others: usize,
-    /// Nodes whose `ProtectiveCordon` condition is missing or disagrees with
-    /// the mark, written on the first pass that measures them.
     condition_out_of_sync: usize,
 }
 
@@ -613,10 +554,6 @@ impl Detection {
     }
 }
 
-/// Lists the cluster's Nodes once at startup and logs what the protective
-/// cordon starts watching. Like the metrics check it runs on every replica
-/// before leader election, so a missing `nodes` grant shows at startup
-/// rather than at failover. A failure is not fatal: every pass lists again.
 async fn log_cordon_detection(api: &dyn CordonApi) {
     match api.list().await {
         Ok(nodes) => {
@@ -630,9 +567,6 @@ async fn log_cordon_detection(api: &dyn CordonApi) {
     }
 }
 
-/// Constructs the recommender, or `None` when it is disabled or cannot run.
-/// A `None` is not an error: the recommender is auxiliary, so a process
-/// without in-cluster access still runs the resize loop.
 async fn build_recommender(
     cfg: &Config,
     kube: Option<&kube::Client>,
@@ -665,9 +599,6 @@ async fn build_recommender(
         dry_run = cfg.dry_run,
         "EBS throughput recommendation enabled"
     );
-    // The preflight both verifies connectivity and pins the API path prefix,
-    // which is what makes the same prometheusUrl work against Prometheus and
-    // Mimir.
     run_preflight(
         "prometheus",
         || prom.preflight(),
@@ -685,15 +616,10 @@ async fn build_recommender(
         node_events,
         sink,
     );
-    // The probe logs the query it actually ran, which is the one an operator
-    // pastes into Grafana. It cannot be logged before this point: the query
-    // is scoped to this cluster's node names.
     log_probe(&recommender, &tr.metric_node_name_label).await;
     Some(recommender)
 }
 
-/// The client for the shared metrics backend, cluster-local Prometheus or
-/// central Mimir alike.
 fn metrics_client(cfg: &Config, timeout: std::time::Duration) -> promql::Client {
     promql::Client::new(
         &cfg.metrics.url,
@@ -703,9 +629,6 @@ fn metrics_client(cfg: &Config, timeout: std::time::Duration) -> promql::Client 
     )
 }
 
-/// The static headers for every query. The only one is the bearer token for
-/// a gateway fronting the metrics backend, which arrives from a Secret
-/// through `PROMETHEUS_BEARER_TOKEN` rather than the config file.
 fn query_headers(bearer_token: &str) -> BTreeMap<String, String> {
     if bearer_token.is_empty() {
         BTreeMap::new()
@@ -717,12 +640,7 @@ fn query_headers(bearer_token: &str) -> BTreeMap<String, String> {
     }
 }
 
-/// Runs the one-time metrics check and logs what came back. It never blocks
-/// startup: a backend that is briefly unavailable is no reason to keep the
-/// recommender from retrying on its own interval. It runs on every replica,
-/// before leader election, deliberately: a standby that cannot read the
-/// metrics backend is a problem worth seeing at startup rather than at
-/// failover.
+/// Runs on every replica, so an unreadable backend shows at startup rather than at failover.
 async fn log_probe(r: &Recommender, metric_node_name_label: &str) {
     let result = tokio::time::timeout(throughput::QUERY_TIMEOUT, r.probe()).await;
     let (probe, err) = match result {
@@ -741,8 +659,7 @@ async fn log_probe(r: &Recommender, metric_node_name_label: &str) {
     }
     let busiest_peak = (probe.max_peak_mibps * 10.0).round() / 10.0;
     if probe.nodes == 0 && probe.series > 0 {
-        // Series came back but none carried the node label, which is the one
-        // misconfiguration every connectivity check passes.
+        // The one misconfiguration every connectivity check passes.
         error!(nodes = probe.nodes, series = probe.series, latency = %latency, metric_node_name_label,
             hint = "set throughputRecommendation.metricNodeNameLabel to the label carrying the Kubernetes node name (kube-prometheus-stack relabels it to \"node\"; a plain node exporter scrape leaves only \"instance\")",
             "EBS throughput recommendation metrics check returned no usable series: the configured node label is missing from every result");
@@ -756,9 +673,7 @@ async fn log_probe(r: &Recommender, metric_node_name_label: &str) {
     }
 }
 
-/// Maps the config file block onto the recommender's own configuration. The
-/// recommender inherits the global dry run: it never mutates AWS, but
-/// annotating Nodes is still a cluster write.
+/// Dry run covers the recommender too, because annotating a Node is a cluster write.
 fn recommender_config(cfg: &Config) -> throughput::Config {
     let tr = &cfg.throughput_recommendation;
     throughput::Config {
@@ -770,11 +685,6 @@ fn recommender_config(cfg: &Config) -> throughput::Config {
     }
 }
 
-/// Constructs the scanner, or `None` when it cannot run. The scanner has no
-/// enable switch: identification never mutates a claim or a volume, its cost
-/// is four list calls an hour, and an addon that already runs inside the
-/// cluster is the natural place for the report. Deleting claims is the
-/// separate, opt-in `orphanPvcCleanup`.
 fn build_scanner(
     cfg: &Config,
     kube: Option<&kube::Client>,
@@ -855,19 +765,17 @@ mod tests {
     }
 
     #[test]
-    fn claims_need_a_metrics_backend() {
+    fn every_combination_logs_its_start() {
         let claims = Controllers {
             persistent_volume_claim_autoscaler: true,
             ..Controllers::default()
         };
-        assert!(claims.any() && !Controllers::default().any());
-        let err = log_start(&cfg(), claims).unwrap_err();
-        assert!(err.to_string().contains("metrics.url is required"), "{err}");
+        log_start(&cfg(), claims);
         let mut c = cfg();
         c.metrics.url = "http://prometheus".into();
         c.warnings = vec!["corrected".into()];
         c.orphan_pvc_cleanup.enabled = true;
-        log_start(&c, claims).unwrap();
+        log_start(&c, claims);
     }
 
     fn client(uri: &str) -> kube::Client {
@@ -1055,7 +963,6 @@ mod tests {
     #[tokio::test]
     async fn log_probe_outcomes() {
         use crate::throughput::tests_support::{probe_recommender, sample};
-        // Every branch of the startup log is exercised against a fake backend.
         let (r, _) = probe_recommender(
             vec![("quantile_over_time", Ok(vec![sample("a", 10.0)]))],
             true,

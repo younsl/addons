@@ -1,23 +1,3 @@
-//! Orphan PVC cleanup: opt-in deletion of the `PersistentVolumeClaims` the
-//! scan reports as unused.
-//!
-//! Only claims are ever deleted, never a `PersistentVolume` or an EBS volume:
-//! what happens to the volume behind a deleted claim is decided by its own
-//! reclaim policy, and a `Retain` volume stays reported as `released`.
-//!
-//! A claim is deleted once it has been unused for `min_unused_age`. It is
-//! scheduled `alert_before` ahead of that, and the deadline is never less than
-//! `alert_before` after the pass that schedules it, so enabling cleanup on a
-//! cluster full of claims unused for months still announces every deletion
-//! first.
-//!
-//! Nothing a claim carries can bring its deletion forward. Anyone who can
-//! patch a claim can edit its annotations, so the unused clock and the
-//! deadline that count live in a [`State`] kept in a `ConfigMap` only the
-//! controller writes. The claim's own `unused-since` can only push the clock
-//! later, and its `orphan-pvc-delete-after` is shown to operators and has to
-//! match the stored deadline before it is honored.
-
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
@@ -26,12 +6,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::annotations::{KEY_ORPHAN_PVC_CLEANUP, KEY_ORPHAN_PVC_DELETE_AFTER, key};
 use super::types::{Finding, KIND_PVC};
 
-/// The only `orphan-pvc-cleanup` annotation value that leaves a claim eligible. Any
-/// other value protects it, so a typo never removes protection.
+/// Any other value protects the claim, so a typo never removes protection.
 pub const ORPHAN_PVC_CLEANUP_ENABLED: &str = "enabled";
 
-/// Why a claim is not an orphan PVC cleanup candidate. Logged per claim and quoted in the
-/// Event that cancels a scheduled deletion.
 pub const CAUSE_NOT_A_CLAIM: &str = "not_a_claim";
 pub const CAUSE_IN_USE: &str = "in_use";
 pub const CAUSE_REASON_NOT_SELECTED: &str = "reason_not_selected";
@@ -42,7 +19,6 @@ pub const CAUSE_OWNED: &str = "has_owner_reference";
 pub const CAUSE_REFERENCED: &str = "referenced_by_workload";
 pub const CAUSE_DISABLED: &str = "orphan_pvc_cleanup_disabled";
 
-/// Orphan PVC cleanup outcomes, the `action` label of its counter.
 pub const ACTION_SCHEDULED: &str = "scheduled";
 pub const ACTION_CANCELED: &str = "canceled";
 pub const ACTION_DELETED: &str = "deleted";
@@ -53,38 +29,25 @@ pub const ACTION_DRY_RUN: &str = "dry_run";
 pub const ACTION_SNAPSHOT_STARTED: &str = "snapshot_started";
 pub const ACTION_SNAPSHOT_PENDING: &str = "snapshot_pending";
 
-/// Which unused claims may be deleted, and how carefully.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
-    /// How long a claim must have been continuously unused before it is
-    /// deleted. Never below the scan's own reporting threshold.
     pub min_unused_age: Duration,
-    /// The unused reasons that make a claim eligible.
     pub reasons: Vec<String>,
-    /// Empty means every namespace.
     pub include_namespaces: Vec<String>,
     pub exclude_namespaces: Vec<String>,
-    /// Caps the deletions of one pass, so a misjudgement cannot empty a
-    /// cluster in a single hour.
+    /// Keeps a misjudgement from emptying a cluster in an hour.
     pub max_deletions_per_pass: usize,
-    /// How far ahead of its deadline a claim is scheduled and raises its one
-    /// alert, and the least notice any deletion gets.
     pub alert_before: Duration,
 }
 
-/// One claim's entry in the controller-owned state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
-    /// `namespace/name`, so the stored state reads on its own.
     pub claim: String,
-    /// When the controller first saw the claim unused and eligible.
     pub first_seen: DateTime<Utc>,
     pub delete_after: Option<DateTime<Utc>>,
-    /// When the one alert before deletion was sent.
     pub alerted_at: Option<DateTime<Utc>>,
 }
 
-/// The controller-owned state, keyed by claim UID.
 pub type State = BTreeMap<String, Record>;
 
 fn stamp(t: DateTime<Utc>) -> String {
@@ -98,7 +61,6 @@ fn parse_time(v: &serde_json::Value) -> Option<DateTime<Utc>> {
 }
 
 impl Record {
-    /// Encodes the record as the JSON value of its `ConfigMap` key.
     #[must_use]
     pub fn encode(&self) -> String {
         let mut m = serde_json::Map::new();
@@ -113,8 +75,7 @@ impl Record {
         serde_json::Value::Object(m).to_string()
     }
 
-    /// Decodes a stored record. One that does not parse is dropped, which
-    /// restarts that claim's clock rather than guessing it.
+    /// An unreadable record is dropped, which restarts the clock of the claim.
     #[must_use]
     pub fn decode(raw: &str) -> Option<Self> {
         let v: serde_json::Value = serde_json::from_str(raw).ok()?;
@@ -127,17 +88,13 @@ impl Record {
     }
 }
 
-/// One claim's cleanup decision for one pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
     Ineligible(&'static str),
-    /// Eligible and waiting out the notice. `new` is true on the pass that
-    /// starts the notice.
     Scheduled {
         delete_after: DateTime<Utc>,
         new: bool,
     },
-    /// Eligible and past the notice.
     Due {
         delete_after: DateTime<Utc>,
     },
@@ -156,10 +113,6 @@ impl Verdict {
 }
 
 impl Policy {
-    /// Decides one finding and returns the record to keep for it, `None`
-    /// when the claim leaves the state. `referenced` holds `namespace/name`
-    /// for every claim a workload's Pod template names, which keeps a claim
-    /// of a Deployment scaled to zero or a suspended `CronJob` alive.
     #[must_use]
     pub fn decide(
         &self,
@@ -250,8 +203,6 @@ impl Policy {
         self.include_namespaces.is_empty() || self.include_namespaces.iter().any(|n| n == namespace)
     }
 
-    /// Whether a scheduled claim with this deadline is inside its alert
-    /// window.
     #[must_use]
     pub fn alert_due(&self, delete_after: DateTime<Utc>, now: DateTime<Utc>) -> bool {
         delete_after - now <= delta(self.alert_before)
@@ -262,8 +213,6 @@ fn delta(d: Duration) -> chrono::TimeDelta {
     chrono::TimeDelta::from_std(d).unwrap_or(chrono::TimeDelta::MAX)
 }
 
-/// Reads the deadline shown on the claim. It is a display copy: a deadline
-/// counts only when it equals the stored one.
 #[must_use]
 pub fn existing_deadline(f: &Finding) -> Option<DateTime<Utc>> {
     f.annotations

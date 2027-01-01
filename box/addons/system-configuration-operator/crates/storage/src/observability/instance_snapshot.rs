@@ -1,8 +1,3 @@
-//! Per-instance root volume gauges served from the last completed reconcile
-//! pass. Measuring takes an SSM round trip, so a pass fills a pending set and
-//! publishing swaps it in whole. A terminated instance has no series from the
-//! first pass after it leaves discovery.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -11,8 +6,6 @@ use prometheus_client::encoding::{DescriptorEncoder, EncodeMetric as _};
 use prometheus_client::metrics::MetricType;
 use prometheus_client::metrics::gauge::ConstGauge;
 
-/// The shared identity label set of the per-instance gauges. Keeping it
-/// identical across both gauges lets dashboards join them without relabeling.
 const INSTANCE_LABELS: [&str; 4] = ["instance_id", "device", "volume_id", "name"];
 
 const USAGE_NAME: &str = "volume_autoscaler_root_usage_percent";
@@ -20,7 +13,6 @@ const USAGE_HELP: &str = "Root filesystem usage percent per instance, measured i
 const SIZE_NAME: &str = "volume_autoscaler_root_volume_size_gib";
 const SIZE_HELP: &str = "Root EBS volume size in GiB per instance, observed in the last completed reconcile pass and cached until the next one. Size is a gauge value, not a label, so the series identity survives resizes";
 
-/// `[instance_id, device, volume_id, name]`, in `INSTANCE_LABELS` order.
 type SeriesKey = [String; 4];
 
 #[derive(Debug, Default)]
@@ -35,8 +27,6 @@ struct Inner {
     published: RwLock<Readings>,
 }
 
-/// Collects readings during a pass and serves the last published pass.
-/// Clones share state, so one clone is registered and another records.
 #[derive(Clone, Debug, Default)]
 pub struct InstanceSnapshot {
     inner: Arc<Inner>,
@@ -52,7 +42,6 @@ impl InstanceSnapshot {
         ]
     }
 
-    /// Records a usage reading for the pass in progress.
     pub fn record_usage(
         &self,
         instance_id: &str,
@@ -69,8 +58,6 @@ impl InstanceSnapshot {
             .insert(Self::key(instance_id, device, volume_id, name), percent);
     }
 
-    /// Records a root volume size for the pass in progress. A later call for
-    /// the same series, such as the size after a resize, replaces it.
     pub fn record_size(
         &self,
         instance_id: &str,
@@ -87,9 +74,6 @@ impl InstanceSnapshot {
             .insert(Self::key(instance_id, device, volume_id, name), gib);
     }
 
-    /// Ends a pass: the pending readings of the `live` instances replace the
-    /// published set whole. An instance with no reading this pass has no
-    /// series, the way an exporter drops a target it failed to read.
     pub fn publish(&self, live: &HashSet<String>) {
         let mut pending = std::mem::take(&mut *self.inner.pending.lock().unwrap());
         pending.usage.retain(|k, _| live.contains(&k[0]));

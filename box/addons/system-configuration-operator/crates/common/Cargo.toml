@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "API types and runtime plumbing shared by system-configuration-operator and system-configuration-agent"
+description = "API types, leader election, and runtime plumbing shared by the binaries of system-configuration-operator"
 repository.workspace = true
 publish = false
 
@@ -14,7 +14,7 @@ name = "system_configuration_common"
 path = "src/lib.rs"
 
 [dependencies]
-tokio = { workspace = true, features = ["macros", "rt", "signal", "net"] }
+tokio = { workspace = true, features = ["macros", "rt", "signal", "net", "time"] }
 tokio-util.workspace = true
 
 axum.workspace = true
@@ -31,6 +31,7 @@ clap.workspace = true
 regex.workspace = true
 
 anyhow.workspace = true
+thiserror.workspace = true
 
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -41,6 +42,7 @@ prometheus-client.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tower.workspace = true
 http-body-util.workspace = true
+wiremock.workspace = true
 
 [lints]
 workspace = true

@@ -176,13 +176,13 @@ With a generated Secret:
 
 ```bash
 helm upgrade --install system-configuration-operator \
-  oci://ghcr.io/younsl/charts/system-configuration-operator \
-  --version x.y.z \
-  --namespace kube-system \
-  --reuse-values \
-  --set storage.grafanaAnnotation.enabled=true \
-  --set storage.grafanaAnnotation.url=http://grafana.monitoring:3000 \
-  --set storage.grafanaAnnotation.apiToken=<service-account-token>
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --version x.y.z \
+    --namespace kube-system \
+    --reuse-values \
+    --set storage.grafanaAnnotation.enabled=true \
+    --set storage.grafanaAnnotation.url=http://grafana.monitoring:3000 \
+    --set storage.grafanaAnnotation.apiToken=<service-account-token>
 ```
 
 With an existing Secret, in a `values.yaml` file:
@@ -207,11 +207,11 @@ storage:
 
 ```bash
 helm upgrade --install system-configuration-operator \
-  oci://ghcr.io/younsl/charts/system-configuration-operator \
-  --version x.y.z \
-  --namespace kube-system \
-  --reuse-values \
-  -f values.yaml
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --version x.y.z \
+    --namespace kube-system \
+    --reuse-values \
+    -f values.yaml
 ```
 
 The `monitoring` namespace and `grafana` service in the URL above match a

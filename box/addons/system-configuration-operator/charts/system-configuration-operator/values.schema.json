@@ -300,6 +300,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "image": {
+          "$ref": "#/definitions/image"
+        },
         "replicaCount": {
           "$ref": "#/properties/replicaCount"
         },

@@ -1,3 +1,7 @@
+#========================================================================
+# Common: both controllers
+#========================================================================
+
 # -- (string) Chart name override
 nameOverride: ""
 # -- (string) Full name override
@@ -13,12 +17,12 @@ crds:
   # -- (object) Labels
   additionalLabels: {}
 
-# -- (list) `node-configuration`, and for storage `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan`
+# -- (list) Controllers to run, all by default
 controllers:
   - node-configuration
-
-# -- (int) Replicas, above 1 requires leader election
-replicaCount: 1
+  - instance-volume-autoscaler
+  - persistent-volume-claim-autoscaler
+  - unused-volume-scan
 
 leaderElection:
   # -- (bool) Act only while holding a Lease
@@ -30,6 +34,60 @@ leaderElection:
   # -- (int) Seconds between attempts, below the deadline
   retryPeriodSeconds: 2
 
+# -- (int) Old revisions to keep
+revisionHistoryLimit: 5
+
+# -- (list) Pull secrets of every pod
+imagePullSecrets: []
+
+logging:
+  # -- (string) `trace`, `debug`, `info`, `warn`, or `error`
+  level: info
+  # -- (string) `json` or `text`
+  format: json
+
+podMonitor:
+  # -- (bool) Create one per controller Deployment
+  enabled: false
+  # -- (string) Scrape interval
+  interval: ""
+  # -- (string) Scrape timeout
+  scrapeTimeout: ""
+  # -- (object) Labels
+  additionalLabels: {}
+  # -- (list) Target relabelings
+  relabelings: []
+  # -- (list) Sample relabelings
+  metricRelabelings: []
+
+prometheusRule:
+  # -- (bool) Create a PrometheusRule
+  enabled: false
+  # -- (string) Defaults to the release namespace
+  namespace: ""
+  # -- (object) Labels
+  additionalLabels: {}
+  # -- (object) Annotations
+  annotations: {}
+  # -- (list) Rule groups
+  groups: []
+
+# -- (list) Extra Kubernetes resources
+extraObjects: []
+  # - apiVersion: v1
+  #   kind: ConfigMap
+  #   metadata:
+  #     name: extra-config
+  #   data:
+  #     key: value
+
+#========================================================================
+# Node configuration: node controller and agent
+#========================================================================
+
+# -- (int) Replicas, above 1 requires leader election
+replicaCount: 1
+
 podDisruptionBudget:
   # -- (bool) Create a PodDisruptionBudget, for 2 or more replicas
   enabled: false
@@ -39,9 +97,6 @@ podDisruptionBudget:
   maxUnavailable: 1
   # -- (string) `IfHealthyBudget` or `AlwaysAllow`
   unhealthyPodEvictionPolicy: IfHealthyBudget
-
-# -- (int) Old revisions to keep
-revisionHistoryLimit: 5
 
 image:
   # -- (string) Registry host
@@ -54,9 +109,6 @@ image:
   tag: ""
   # -- (string) Digest, wins over the tag
   digest: ""
-
-# -- (list) Pull secrets of every pod
-imagePullSecrets: []
 
 serviceAccount:
   # -- (bool) Create it
@@ -111,6 +163,7 @@ topologySpreadConstraints: []
   #   labelSelector:
   #     matchLabels:
   #       app.kubernetes.io/name: system-configuration-operator
+
 # -- (object) Extra Pod spec fields
 extraPodSpec: {}
 
@@ -128,12 +181,6 @@ extraEnv: []
 extraEnvFrom: []
   # - secretRef:
   #     name: extra-secret
-
-logging:
-  # -- (string) `trace`, `debug`, `info`, `warn`, or `error`
-  level: info
-  # -- (string) `json` or `text`
-  format: json
 
 agent:
   image:
@@ -228,32 +275,6 @@ agent:
     # -- (list) Sample relabelings
     metricRelabelings: []
 
-podMonitor:
-  # -- (bool) Create one per controller Deployment
-  enabled: false
-  # -- (string) Scrape interval
-  interval: ""
-  # -- (string) Scrape timeout
-  scrapeTimeout: ""
-  # -- (object) Labels
-  additionalLabels: {}
-  # -- (list) Target relabelings
-  relabelings: []
-  # -- (list) Sample relabelings
-  metricRelabelings: []
-
-prometheusRule:
-  # -- (bool) Create a PrometheusRule
-  enabled: false
-  # -- (string) Defaults to the release namespace
-  namespace: ""
-  # -- (object) Labels
-  additionalLabels: {}
-  # -- (object) Annotations
-  annotations: {}
-  # -- (list) Rule groups
-  groups: []
-
 # -- (list) NodeConfigurations to create
 nodeConfigurations: []
   # - name: os-hardening
@@ -330,65 +351,22 @@ nodeConfigurations: []
   #           pattern: '^#?Banner .*'
   #           replacement: Banner /etc/issue.net
 
-# -- (list) InstanceVolumeAutoscalers to create
-instanceVolumeAutoscalers: []
-  # - name: bastion
-  #   spec:
-  #     scaleTargetRef:
-  #       kind: Instance
-  #       name: i-0123456789abcdef0
-  #     maxCapacity: 100Gi
-  # - name: database
-  #   spec:
-  #     scaleTargetRef:
-  #       kind: TagSelector
-  #       tags:
-  #         Role: database
-  #     maxCapacity: 2Ti
-  #     metrics:
-  #       - type: Resource
-  #         resource:
-  #           name: storage
-  #           target:
-  #             type: Utilization
-  #             averageUtilization: 70
-  #     behavior:
-  #       scaleUp:
-  #         selectPolicy: Max
-  #         policies:
-  #           - type: Percent
-  #             value: 20
-  #           - type: GiB
-  #             value: 50
+#========================================================================
+# Storage: storage controllers
+#========================================================================
 
-# -- (list) PersistentVolumeClaimAutoscalers to create
-persistentVolumeClaimAutoscalers: []
-  # - name: web
-  #   namespace: web
-  #   spec:
-  #     scaleTargetRef:
-  #       kind: StatefulSet
-  #       name: web
-  #     maxCapacity: 200Gi
-  #     metrics:
-  #       - type: Resource
-  #         resource:
-  #           name: storage
-  #           target:
-  #             type: Utilization
-  #             averageUtilization: 80
-  #       - type: Resource
-  #         resource:
-  #           name: inodes
-  #           target:
-  #             type: Utilization
-  #             averageUtilization: 90
-  #     behavior:
-  #       scaleUp:
-  #         cooldownDuration: 30m
-
-# Pod settings of the storage controllers
 storageController:
+  image:
+    # -- (string) Registry host
+    registry: ghcr.io
+    # -- (string) Image repository
+    repository: younsl/system-configuration-storage
+    # -- (string) Pull policy
+    pullPolicy: IfNotPresent
+    # -- (string) Defaults to `appVersion`
+    tag: ""
+    # -- (string) Digest, wins over the tag
+    digest: ""
   # -- (int) Replicas, above 1 requires leader election
   replicaCount: 1
   podDisruptionBudget:
@@ -455,9 +433,8 @@ storageController:
   # -- (list) Extra envFrom sources
   extraEnvFrom: []
 
-# Settings of the storage controllers
 storage:
-  # -- (string) AWS region, required
+  # -- (string) AWS region, defaults to `AWS_REGION` of the pod, then the instance metadata
   region: ""
   # -- (string) InstanceVolumeAutoscaler interval
   reconcileInterval: "5m"
@@ -505,7 +482,7 @@ storage:
     # -- (string) Key in the Secret
     existingSecretKey: "token"
   metrics:
-    # -- (string) Prometheus or Mimir base URL
+    # -- (string) Prometheus or Mimir base URL, needed to resize claims
     url: ""
     # -- (string) Mimir tenant (`X-Scope-OrgID`)
     tenantId: ""
@@ -560,11 +537,59 @@ storage:
       # -- (bool) Move snapshot data
       snapshotMoveData: false
 
-# -- (list) Extra Kubernetes resources
-extraObjects: []
-  # - apiVersion: v1
-  #   kind: ConfigMap
-  #   metadata:
-  #     name: extra-config
-  #   data:
-  #     key: value
+# -- (list) InstanceVolumeAutoscalers to create
+instanceVolumeAutoscalers: []
+  # - name: bastion
+  #   spec:
+  #     scaleTargetRef:
+  #       kind: Instance
+  #       name: i-0123456789abcdef0
+  #     maxCapacity: 100Gi
+  # - name: database
+  #   spec:
+  #     scaleTargetRef:
+  #       kind: TagSelector
+  #       tags:
+  #         Role: database
+  #     maxCapacity: 2Ti
+  #     metrics:
+  #       - type: Resource
+  #         resource:
+  #           name: storage
+  #           target:
+  #             type: Utilization
+  #             averageUtilization: 70
+  #     behavior:
+  #       scaleUp:
+  #         selectPolicy: Max
+  #         policies:
+  #           - type: Percent
+  #             value: 20
+  #           - type: GiB
+  #             value: 50
+
+# -- (list) PersistentVolumeClaimAutoscalers to create
+persistentVolumeClaimAutoscalers: []
+  # - name: web
+  #   namespace: web
+  #   spec:
+  #     scaleTargetRef:
+  #       kind: StatefulSet
+  #       name: web
+  #     maxCapacity: 200Gi
+  #     metrics:
+  #       - type: Resource
+  #         resource:
+  #           name: storage
+  #           target:
+  #             type: Utilization
+  #             averageUtilization: 80
+  #       - type: Resource
+  #         resource:
+  #           name: inodes
+  #           target:
+  #             type: Utilization
+  #             averageUtilization: 90
+  #     behavior:
+  #       scaleUp:
+  #         cooldownDuration: 30m

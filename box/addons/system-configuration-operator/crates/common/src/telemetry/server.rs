@@ -1,5 +1,3 @@
-//! Serves `/healthz`, `/readyz`, and `/metrics` on one port.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 

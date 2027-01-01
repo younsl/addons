@@ -27,7 +27,7 @@ a statement that the data is disposable, and a claim kept for a quarterly job
 looks identical from here to one nobody will ever read again. An operator reviews
 the annotation and decides.
 
-Run `system-configuration-operator storage unused` for the same report as a table without
+Run `system-configuration-storage unused` for the same report as a table without
 enabling the loop. See [cli.md](cli.md#unused).
 
 ## What counts as unused

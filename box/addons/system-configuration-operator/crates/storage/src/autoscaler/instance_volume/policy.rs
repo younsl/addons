@@ -1,9 +1,3 @@
-//! Compiles `InstanceVolumeAutoscaler` resources into effective resize
-//! settings and assigns discovered instances to them. An instance no
-//! autoscaler targets is left alone. As with overlapping
-//! `HorizontalPodAutoscalers`, an autoscaler that shares an instance with
-//! another refuses to scale any of its instances until the overlap is removed.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -16,30 +10,21 @@ use crate::awsx::Instance;
 
 pub use crate::autoscaler::Step;
 
-/// The fully resolved resize settings of one autoscaler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Effective {
-    /// The autoscaler name, used as the `policy` label in logs and metrics.
     pub policy: String,
     pub uid: String,
     pub generation: Option<i64>,
-    /// `behavior.scaleUp.selectPolicy: Disabled`. The resizer must not touch
-    /// the targeted instances.
     pub paused: bool,
-    /// When false, suppresses Alertmanager alerts. Only consulted when
-    /// alerting is globally enabled.
     pub alert_enabled: bool,
     pub usage_threshold_percent: i32,
-    /// Picks the step from `steps`: the largest unless `Min`.
     pub select_min: bool,
     pub steps: Vec<Step>,
     pub max_volume_size_gib: i32,
-    /// The minimum time between two modifications of a target volume.
     pub cooldown: Duration,
 }
 
 impl Effective {
-    /// Settings equal to an autoscaler with every optional field omitted.
     #[cfg(test)]
     pub(crate) fn defaults(name: &str, max_gib: i32) -> Self {
         use crate::autoscaler::{DEFAULT_STEP_GIB, DEFAULT_STEP_PERCENT};
@@ -61,7 +46,6 @@ impl Effective {
     }
 }
 
-/// The target of one autoscaler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Instance(String),
@@ -90,16 +74,12 @@ impl std::fmt::Display for Target {
     }
 }
 
-/// A validated autoscaler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compiled {
     pub target: Target,
     pub effective: Effective,
 }
 
-/// Validates one autoscaler. The CRD schema rejects most of these up front,
-/// but a resource written before a schema change, or with validation off,
-/// still reaches the controller.
 pub fn compile(iva: &InstanceVolumeAutoscaler) -> Result<Compiled, String> {
     let name = iva.metadata.name.clone().unwrap_or_default();
     let spec = &iva.spec;
@@ -184,7 +164,6 @@ pub fn compile(iva: &InstanceVolumeAutoscaler) -> Result<Compiled, String> {
     })
 }
 
-/// The cooldown an autoscaler asks for, `MIN_COOLDOWN` when unset.
 fn cooldown_of(raw: Option<&str>) -> Result<Duration, String> {
     let Some(raw) = raw else {
         return Ok(MIN_COOLDOWN);
@@ -207,26 +186,17 @@ fn is_instance_id(s: &str) -> bool {
     })
 }
 
-/// The autoscalers of one pass, split into usable and rejected.
 #[derive(Debug, Default)]
 pub struct Resolver {
-    /// Sorted by name.
     pub autoscalers: Vec<Compiled>,
-    /// `(name, error)` of every autoscaler that failed validation.
     pub invalid: Vec<(String, String)>,
 }
 
-/// How one pass's instances map onto its autoscalers.
 #[derive(Debug, Default)]
 pub struct Plan {
-    /// Instance index and the settings it is reconciled with.
     pub managed: Vec<(usize, Effective)>,
-    /// Instance index and every autoscaler that targets it, for instances
-    /// held back by an ambiguous autoscaler.
     pub refused: Vec<(usize, Vec<String>)>,
-    /// Instances no autoscaler targets.
     pub unmanaged: usize,
-    /// Each ambiguous autoscaler and the others it overlaps with.
     pub conflicts: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -260,7 +230,6 @@ impl Resolver {
         self.autoscalers.iter().find(|c| c.effective.policy == name)
     }
 
-    /// Every autoscaler targeting `inst`, by name order.
     #[must_use]
     pub fn matching(&self, inst: &Instance) -> Vec<&Compiled> {
         self.autoscalers
@@ -269,9 +238,6 @@ impl Resolver {
             .collect()
     }
 
-    /// Assigns each instance to the single autoscaler targeting it. An
-    /// autoscaler sharing any instance with another is ambiguous, and every
-    /// instance it targets is refused.
     #[must_use]
     pub fn plan(&self, instances: &[Instance]) -> Plan {
         let matches: Vec<Vec<&Compiled>> = instances.iter().map(|i| self.matching(i)).collect();
@@ -558,7 +524,6 @@ pub(crate) mod tests {
         );
     }
 
-    /// Parses one YAML manifest the way a user writes it for `kubectl apply`.
     pub(crate) fn from_yaml(raw: &str) -> InstanceVolumeAutoscaler {
         serde_yaml::from_str(raw).unwrap()
     }

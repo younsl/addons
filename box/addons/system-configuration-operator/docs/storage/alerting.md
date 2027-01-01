@@ -234,14 +234,14 @@ Enable alerting through Helm `--set` flags:
 
 ```bash
 helm upgrade --install system-configuration-operator \
-  oci://ghcr.io/younsl/charts/system-configuration-operator \
-  --version x.y.z \
-  --namespace kube-system \
-  --reuse-values \
-  --set storage.alertmanager.enabled=true \
-  --set storage.alertmanager.url=http://alertmanager-operated.monitoring:9093 \
-  --set storage.alertmanager.notifyOn=all \
-  --set storage.alertmanager.labels=cluster=prod
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --version x.y.z \
+    --namespace kube-system \
+    --reuse-values \
+    --set storage.alertmanager.enabled=true \
+    --set storage.alertmanager.url=http://alertmanager-operated.monitoring:9093 \
+    --set storage.alertmanager.notifyOn=all \
+    --set storage.alertmanager.labels=cluster=prod
 ```
 
 Or in a `values.yaml` file, which is easier to read once you set more than one
@@ -264,11 +264,11 @@ storage:
 
 ```bash
 helm upgrade --install system-configuration-operator \
-  oci://ghcr.io/younsl/charts/system-configuration-operator \
-  --version x.y.z \
-  --namespace kube-system \
-  --reuse-values \
-  -f values.yaml
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --version x.y.z \
+    --namespace kube-system \
+    --reuse-values \
+    -f values.yaml
 ```
 
 The `monitoring` namespace and `alertmanager-operated` service in the URL above

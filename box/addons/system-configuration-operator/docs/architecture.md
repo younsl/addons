@@ -1,10 +1,10 @@
 # Architecture
 
-system-configuration-operator (SCO) is a set of controllers that each do one job. The code of every controller is compiled into a single binary and container image, and the `--controllers` flag decides which ones a process runs. The agent that changes the nodes is a second, smaller image.
+system-configuration-operator (SCO) is a set of controllers that each do one job. Each component is a binary and a container image of its own, and all images are released under one version.
 
-The chart runs these parts as separate workloads, split by responsibility. Node configuration has a Deployment and an agent DaemonSet, and storage has a Deployment of its own. They share an image but no permission, no leader, and no configuration.
+The chart runs these parts as separate workloads, split by responsibility. Node configuration has a Deployment and an agent DaemonSet, and storage has a Deployment of its own. They share no image, no permission, no leader, and no configuration.
 
-<p align="center"><img src="assets/workloads.png" alt="Two Deployments run one image under separate identities" width="760"></p>
+<p align="center"><img src="assets/workloads.png" alt="Each Deployment has its own image and its own identity" width="760"></p>
 
 Diagram source: [workloads.svg](assets/workloads.svg)
 
@@ -12,11 +12,11 @@ This page describes the components, where they keep their state, and the path a 
 
 ## Components
 
-| Component | Workload | Controllers | Calls |
-| --- | --- | --- | --- |
-| [Node controller](#node-controller) | Deployment | `node-configuration` | Kubernetes API |
-| [Agent](#agent) | DaemonSet | none | Kubernetes API, host filesystem |
-| [Storage controller](#storage-controller) | Deployment | `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan` | Kubernetes API, EC2, SSM, metrics backend |
+| Component | Workload | Image | Source | Calls |
+| --- | --- | --- | --- | --- |
+| [Node controller](#node-controller) | Deployment | system-configuration-operator | `crates/node-controller` | Kubernetes API |
+| [Agent](#agent) | DaemonSet | system-configuration-agent | `crates/node-agent` | Kubernetes API, host filesystem |
+| [Storage controller](#storage-controller) | Deployment | system-configuration-storage | `crates/storage` | Kubernetes API, EC2, SSM, metrics backend |
 
 Every component serves `/healthz`, `/readyz`, and `/metrics` on port 8080.
 
@@ -34,7 +34,7 @@ The agent makes no decision about a rollout. It keeps applying the last binding 
 
 ### Storage controller
 
-The **storage controller** grows volumes before they fill up. It runs up to three independent loops in one process.
+The **storage controller** grows volumes before they fill up. It runs up to three independent loops in one process, and the `controllers` chart value picks them.
 
 | Loop | Interval | Responsibility |
 | --- | --- | --- |
@@ -149,8 +149,8 @@ The split limits what one failure or one leaked credential can reach.
 | One agent | Every other node. The rollout waits for the failed one |
 | Metrics backend | Node configuration, and root volumes, which are measured over SSM |
 
-Each component also has a ServiceAccount of its own. The AWS role belongs to the storage controller only, and the right to create the agent DaemonSet belongs to the node controller only. The chart refuses a shared ServiceAccount for the two Deployments. Refer to [Security](security.md) for what each identity can do.
+Each component also has a ServiceAccount of its own. The AWS role and the AWS SDK belong to the storage controller only, and the right to create the agent DaemonSet belongs to the node controller only. The chart refuses a shared ServiceAccount for the two Deployments. Refer to [Security](security.md) for what each identity can do.
 
 ## Conclusion
 
-One image holds every controller, and the chart runs it as two Deployments split by responsibility. The node controller decides and the agent applies, with a binding per node between them. The storage controller works alone against AWS and the Kubernetes API. All state is in Kubernetes objects or in EC2, so any part can restart on its own.
+Each responsibility has an image and a Deployment of its own. The node controller decides and the agent applies, with a binding per node between them. The storage controller works alone against AWS and the Kubernetes API. All state is in Kubernetes objects or in EC2, so any part can restart on its own.

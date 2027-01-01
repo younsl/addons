@@ -1,6 +1,3 @@
-//! Turns one pass's per-instance outcomes into `InstanceVolumeAutoscaler`
-//! status, with the same three conditions an HPA reports.
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
@@ -21,7 +18,6 @@ pub use crate::autoscaler::{
 pub const REASON_NO_ROOT_VOLUME: &str = "NoRootVolume";
 pub const REASON_NO_INSTANCES: &str = "NoMatchingInstances";
 
-/// What happened to one instance during a pass.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Observation {
     pub capacity_gib: i32,
@@ -47,7 +43,6 @@ impl Observation {
         self.message = message.into();
     }
 
-    /// The status entry for `inst`.
     #[must_use]
     pub fn entry(&self, inst: &crate::awsx::Instance) -> InstanceStatus {
         InstanceStatus {
@@ -65,15 +60,12 @@ impl Observation {
     }
 }
 
-/// Why an autoscaler as a whole is not scaling, overriding what its
-/// instances report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inactive {
     pub reason: &'static str,
     pub message: String,
 }
 
-/// Builds the next status from the previous one and this pass's entries.
 #[must_use]
 #[allow(clippy::too_many_lines)]
 pub fn build(

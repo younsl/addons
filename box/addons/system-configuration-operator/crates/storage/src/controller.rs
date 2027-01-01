@@ -1,5 +1,3 @@
-//! The periodic reconcile loop for the long-running process.
-
 use std::future::Future;
 use std::time::{Duration, Instant};
 
@@ -8,9 +6,6 @@ use tracing::{error, info};
 
 use crate::humanize::go_duration;
 
-/// Runs `reconcile` immediately, then on every `interval` tick, until
-/// `shutdown` fires. Per-pass errors are logged and do not stop the loop.
-/// `reconcile` returns the number of objects processed.
 pub async fn run<F, Fut>(
     interval: Duration,
     shutdown: CancellationToken,

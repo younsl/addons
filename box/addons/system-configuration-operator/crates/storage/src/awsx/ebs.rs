@@ -1,27 +1,13 @@
-//! The read-only EBS and instance-type lookups the throughput recommender
-//! needs. Nothing here mutates AWS state: the recommender only ever publishes
-//! a recommendation, so it must not be able to change a volume even by
-//! accident.
-
 use std::collections::HashMap;
 
 use aws_sdk_ec2::types::{Filter, InstanceType, InstanceTypeInfo, Volume as SdkVolume};
 
 use super::{ApiError, Clients, EbsCaps, Volume};
 
-/// Bounds how many instance IDs go into a single `DescribeVolumes` filter.
-/// EC2 caps filter values per request, and a long value list also risks
-/// exceeding the request size limit.
 const FILTER_BATCH: usize = 100;
-/// The `DescribeInstanceTypes` per-request limit on the `InstanceTypes`
-/// parameter.
 const INSTANCE_TYPE_BATCH: usize = 100;
 
 impl Clients {
-    /// Returns the attached EBS volumes of each given instance, keyed by
-    /// instance ID. Instances with no attached EBS volume are absent from the
-    /// result. An empty `instance_ids` returns an empty map without calling
-    /// AWS.
     pub async fn describe_attached_volumes(
         &self,
         instance_ids: &[String],
@@ -62,12 +48,6 @@ impl Clients {
         Ok(out)
     }
 
-    /// Returns the EBS bandwidth caps of each given instance type, keyed by
-    /// instance type name. Results are cached for the process lifetime:
-    /// instance type capabilities are static AWS catalog data, so a cluster
-    /// with a handful of instance types settles into zero API calls after the
-    /// first pass. Types AWS does not report EBS-optimized info for are absent
-    /// from the result.
     pub async fn describe_instance_type_ebs_caps(
         &self,
         instance_types: &[String],
@@ -115,8 +95,6 @@ impl Clients {
         Ok(out)
     }
 
-    /// Copies every already-cached entry into `dst` and returns the instance
-    /// types still to fetch, deduplicated.
     fn cached_ebs_caps(
         &self,
         instance_types: &[String],
@@ -153,10 +131,6 @@ impl Clients {
     }
 }
 
-/// Flattens one EC2 volume into one `Volume` per attachment. A volume is
-/// normally attached to a single instance; Multi-Attach io2 volumes report
-/// several attachments and yield one entry each, so every owning instance
-/// sees it.
 fn new_volumes(v: &SdkVolume) -> Vec<Volume> {
     let base = Volume {
         id: v.volume_id().unwrap_or_default().to_string(),
@@ -176,9 +150,6 @@ fn new_volumes(v: &SdkVolume) -> Vec<Volume> {
         .collect()
 }
 
-/// Extracts the EBS bandwidth caps from one instance type. It reports `None`
-/// when AWS publishes no EBS-optimized bandwidth for the type, which is the
-/// case for older non-EBS-optimizable families.
 fn new_ebs_caps(it: &InstanceTypeInfo) -> Option<EbsCaps> {
     let info = it.ebs_info()?.ebs_optimized_info()?;
     let mut caps = EbsCaps {
@@ -188,9 +159,7 @@ fn new_ebs_caps(it: &InstanceTypeInfo) -> Option<EbsCaps> {
     if caps.maximum_mbps <= 0.0 {
         return None;
     }
-    // A non-burstable type reports only the maximum; treat it as the
-    // sustainable rate too, so callers never see a zero baseline they have to
-    // special-case.
+    // A non-burstable type reports only the maximum.
     if caps.baseline_mbps <= 0.0 {
         caps.baseline_mbps = caps.maximum_mbps;
     }
@@ -320,7 +289,6 @@ mod tests {
             "deduplicated, empty skipped"
         );
 
-        // Second call: cached types are not fetched again.
         let got = c
             .describe_instance_type_ebs_caps(&["m5.large".into(), "c5.xlarge".into()])
             .await

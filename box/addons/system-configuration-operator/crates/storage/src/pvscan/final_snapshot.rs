@@ -1,11 +1,3 @@
-//! Final snapshot: an opt-in Velero `Backup` of a claim taken right before
-//! orphan PVC cleanup deletes it.
-//!
-//! The addon never snapshots a volume by itself. It creates one Velero
-//! `Backup` per claim and deletes the claim only after that backup reports
-//! `Completed` with at least one volume snapshot. A backup that fails, or
-//! completes without a snapshot, keeps the claim.
-
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -17,29 +9,20 @@ pub const BACKUP_API_VERSION: &str = "velero.io/v1";
 pub const BACKUP_KIND: &str = "Backup";
 pub const BACKUP_PLURAL: &str = "backups";
 
-/// The claim label a backup selects on. Its value is the backup name, so one
-/// backup holds exactly one claim.
 pub const LABEL_FINAL_SNAPSHOT: &str = "final-snapshot";
 
 const NAME_PREFIX: &str = "orphan-pvc";
 const MANAGED_BY: &str = "volume-autoscaler";
 
-/// How the final backup is taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// The namespace Velero watches for `Backup` objects.
     pub namespace: String,
-    /// How long Velero keeps the backup and its snapshots.
     pub ttl: Duration,
-    /// Empty uses Velero's default `BackupStorageLocation`.
     pub storage_location: String,
-    /// Empty uses Velero's default `VolumeSnapshotLocations`.
     pub volume_snapshot_locations: Vec<String>,
-    /// Uploads the snapshot data to the backup storage location.
     pub snapshot_move_data: bool,
 }
 
-/// Where a claim's final backup stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Progress {
     Pending(String),
@@ -47,16 +30,13 @@ pub enum Progress {
     Failed(String),
 }
 
-/// Names the backup after the claim UID and its deadline, so a claim that is
-/// canceled and scheduled again never reuses a backup taken for the earlier
-/// schedule.
+/// The deadline in the name keeps a rescheduled claim from reusing an earlier backup.
 #[must_use]
 pub fn backup_name(uid: &str, delete_after: DateTime<Utc>) -> String {
     format!("{NAME_PREFIX}-{uid}-{}", delete_after.timestamp())
 }
 
 impl Settings {
-    /// Builds the `Backup` that holds one claim and the volume behind it.
     /// File system backup is off because no Pod mounts an orphan claim.
     #[must_use]
     pub fn backup(&self, f: &Finding, name: &str, label: &str) -> Value {
@@ -94,9 +74,6 @@ impl Settings {
     }
 }
 
-/// Reads a `Backup`'s progress. Only `Completed` with a volume snapshot
-/// counts: a backup that finished without one holds the claim manifest and
-/// none of its data.
 #[must_use]
 pub fn progress(backup: &Value) -> Progress {
     let status = &backup["status"];

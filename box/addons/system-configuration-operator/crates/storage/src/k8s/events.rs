@@ -1,17 +1,3 @@
-//! Publishes Kubernetes Events. Events about resize operations on standalone
-//! EC2 instances attach to the controller's own Pod (resolved from the
-//! downward API), so operators can read resize history via
-//! `kubectl describe pod`. Events about cluster objects the addon observes
-//! but does not own (Nodes, claims, volumes) attach to those objects and land
-//! in the object's namespace, or in `default` for a cluster-scoped object,
-//! the same as the kubelet's own Node Events.
-//!
-//! Repeating the same Event for the same object does not create a new Event
-//! object: the emitter aggregates it into the existing one and increments its
-//! count, which is what makes a per-object, per-pass Event affordable on a
-//! large cluster. Delivery runs on a background task so a slow API server
-//! never blocks a reconcile.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -37,11 +23,9 @@ pub enum EventsError {
     MissingPodIdentity,
 }
 
-/// Where Events go. The kube client satisfies it; tests capture them.
 #[async_trait]
 pub trait EventSink: Send + Sync {
     async fn create(&self, namespace: &str, event: Event) -> Result<(), String>;
-    /// Bumps the count and last timestamp of an existing Event.
     async fn bump(
         &self,
         namespace: &str,
@@ -51,12 +35,10 @@ pub trait EventSink: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// The object an Event is recorded against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub api_version: String,
     pub kind: String,
-    /// Empty for a cluster-scoped object, whose Events go to `default`.
     pub namespace: String,
     pub name: String,
     pub uid: String,
@@ -83,7 +65,6 @@ impl Target {
         Self::new("PersistentVolume", "", name, uid)
     }
 
-    /// An `InstanceVolumeAutoscaler`, cluster-scoped.
     #[must_use]
     pub fn autoscaler(name: &str, uid: &str) -> Self {
         Self {
@@ -92,7 +73,6 @@ impl Target {
         }
     }
 
-    /// A `PersistentVolumeClaimAutoscaler`, namespaced.
     #[must_use]
     pub fn claim_autoscaler(namespace: &str, name: &str, uid: &str) -> Self {
         Self {
@@ -116,7 +96,6 @@ impl Target {
         }
     }
 
-    /// The namespace the Event is stored in.
     fn event_namespace(&self) -> &str {
         if self.namespace.is_empty() {
             "default"
@@ -126,7 +105,6 @@ impl Target {
     }
 }
 
-/// One queued Event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     pub target: Target,
@@ -135,18 +113,13 @@ pub struct Record {
     pub message: String,
 }
 
-/// Publishes Events through a background delivery task. Cloning shares the
-/// queue.
 #[derive(Clone)]
 pub struct Emitter {
-    /// Shared by every clone; `shutdown` takes it so the delivery task sees
-    /// the queue close and drains it.
     tx: Arc<Mutex<Option<mpsc::UnboundedSender<Record>>>>,
     worker: Arc<Mutex<Option<tokio::task::JoinHandle<()>>>>,
 }
 
 impl Emitter {
-    /// Starts the delivery task over `sink`.
     #[must_use]
     pub fn new(sink: Arc<dyn EventSink>) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
@@ -157,7 +130,6 @@ impl Emitter {
         }
     }
 
-    /// Records an Event against `target`. Never blocks.
     pub fn event(&self, target: Target, event_type: &str, reason: &str, message: String) {
         if let Some(tx) = self
             .tx
@@ -174,12 +146,8 @@ impl Emitter {
         }
     }
 
-    /// Flushes queued Events and stops the delivery task. Call on exit so the
-    /// final Events are delivered before the process terminates. Bounded, so
-    /// an unreachable API server cannot hold shutdown hostage.
+    /// Bounded, so an unreachable API server cannot hold the shutdown.
     pub async fn shutdown(&self) {
-        // Closing the queue lets the delivery task drain what is left and
-        // return; the timeout bounds how long that may take.
         self.tx
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -195,7 +163,6 @@ impl Emitter {
     }
 }
 
-/// One delivered Event's identity in the aggregation cache.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Key {
     namespace: String,
@@ -280,7 +247,6 @@ fn build_event(rec: &Record, name: &str, now: DateTime<Utc>) -> Event {
     }
 }
 
-/// The kube-backed sink.
 pub struct KubeEvents(kube::Client);
 
 impl KubeEvents {
@@ -319,9 +285,6 @@ impl EventSink for KubeEvents {
     }
 }
 
-/// Builds the Pod-scoped emitter from downward API values. The UID lets
-/// kubectl associate Events with the live Pod without granting permission to
-/// read Pods.
 pub fn pod_target(
     pod_name: &str,
     pod_namespace: &str,
@@ -335,7 +298,6 @@ pub fn pod_target(
 
 #[cfg(test)]
 pub(crate) mod capture {
-    //! An in-memory sink for tests.
 
     use super::*;
 
@@ -383,8 +345,6 @@ pub(crate) mod capture {
     }
 
     impl Capture {
-        /// Yields until `pred` holds, so a test can wait for the delivery task
-        /// without sleeping blindly.
         pub async fn wait_until(&self, pred: impl Fn(&Self) -> bool) {
             for _ in 0..1000 {
                 if pred(self) {
@@ -395,8 +355,6 @@ pub(crate) mod capture {
             panic!("condition never held");
         }
 
-        /// Collects `(kind, namespace, name, type, reason, message)` of every
-        /// created Event.
         pub fn summary(&self) -> Vec<(String, String, String, String, String, String)> {
             self.events
                 .lock()
@@ -501,7 +459,6 @@ mod tests {
         assert_eq!(bumps[0].0, "kube-system");
         assert_eq!(bumps[0].2, 2);
 
-        // A failed bump (the Event expired) recreates the Event.
         *sink.fail_bump.lock().unwrap() = true;
         emitter.event(
             Target::pod("kube-system", "pod-0", "uid-1"),

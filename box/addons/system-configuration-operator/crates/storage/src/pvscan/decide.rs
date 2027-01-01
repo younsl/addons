@@ -1,5 +1,3 @@
-//! Turns one pass's inventory into a `Finding` per claim and volume.
-
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -14,14 +12,9 @@ use super::types::{
     REASON_UNUSED_CLAIM, StatefulSet,
 };
 
-/// Classifies the inventory. Claims are classified first because a volume's
-/// verdict can depend on its claim's: a bound volume is only unused if the
-/// claim holding it is, and deciding that twice from different data would let
-/// the two disagree. Every namespace is in scope.
+/// Claims first, because a bound volume is only unused if its claim is.
 #[must_use]
 pub fn classify(inv: &Inventory, min_age: Duration, now: DateTime<Utc>) -> Vec<Finding> {
-    // The claim-to-volume lookup is built once: resolving it per claim would
-    // make the pass quadratic on a cluster with thousands of volumes.
     let volume_id: HashMap<&str, &str> = inv
         .pvs
         .iter()
@@ -96,8 +89,6 @@ pub fn classify(inv: &Inventory, min_age: Duration, now: DateTime<Utc>) -> Vec<F
     out
 }
 
-/// Decides whether one claim is unused and why. A Pod in a terminal phase is
-/// not a consumer; that filter is applied where the Pod list is built.
 fn classify_pvc(
     c: &Pvc,
     in_use: &HashSet<String>,
@@ -107,9 +98,7 @@ fn classify_pvc(
     if in_use.contains(key) {
         return (false, REASON_MOUNTED_BY_POD);
     }
-    // A volumeClaimTemplate claim within its StatefulSet's replica range has
-    // no Pod between a delete and the next schedule, and during a rolling
-    // update every replica passes through that gap.
+    // A claim in the replica range has no Pod between a delete and the next schedule.
     if let Some(live) = stateful_set_slot(c, sets) {
         return if live {
             (false, REASON_STATEFULSET_SLOT)
@@ -123,7 +112,6 @@ fn classify_pvc(
     (true, REASON_NO_CONSUMER_POD)
 }
 
-/// Decides whether one volume is unused and why.
 fn classify_pv(
     v: &Pv,
     key: &str,
@@ -141,9 +129,7 @@ fn classify_pv(
             let Some(&unused) = claim_unused.get(key) else {
                 return (true, REASON_MISSING_CLAIM);
             };
-            // An empty claimRef UID means the volume was pre-bound by hand
-            // rather than by the binder, so a name match is all the evidence
-            // there is.
+            // An empty UID means the volume was pre-bound by hand, so the name is all the evidence.
             if !v.claim_uid.is_empty() && claim_uid.get(key).copied() != Some(v.claim_uid.as_str())
             {
                 return (true, REASON_MISSING_CLAIM);
@@ -154,16 +140,12 @@ fn classify_pv(
                 (false, REASON_BOUND_TO_USED_CLAIM)
             }
         }
-        // Pending, or a phase this build does not know. Provisioning is in
-        // flight; calling it unused would report every volume being created.
+        // Pending means provisioning is in flight.
         _ => (false, REASON_PENDING),
     }
 }
 
-/// Reports whether a claim was generated from a `volumeClaimTemplate` and, if
-/// so, whether its ordinal is inside the `StatefulSet`'s current replica
-/// range. The match is by name because the `StatefulSet` controller sets no
-/// owner reference on the claims it generates.
+/// Matched by name, because the `StatefulSet` controller sets no owner reference on its claims.
 fn stateful_set_slot(c: &Pvc, sets: &[&StatefulSet]) -> Option<bool> {
     for s in sets {
         if s.namespace != c.namespace {
@@ -182,10 +164,6 @@ fn stateful_set_slot(c: &Pvc, sets: &[&StatefulSet]) -> Option<bool> {
     None
 }
 
-/// Resolves how long the object has been unused and whether that is long
-/// enough to report. The clock is read from the annotation the previous pass
-/// wrote, so it survives a restart of the controller; an object that has
-/// never been marked starts its clock now.
 fn finalize(mut f: Finding, min_age: Duration, now: DateTime<Utc>) -> Finding {
     if !f.unused {
         return f;
@@ -197,10 +175,7 @@ fn finalize(mut f: Finding, min_age: Duration, now: DateTime<Utc>) -> Finding {
     f
 }
 
-/// Reads the persisted first-observed timestamp, falling back to now for an
-/// object that carries none or carries one that does not parse. A timestamp
-/// in the future is also discarded: a clock that ran backwards would
-/// otherwise hold the object below the threshold indefinitely.
+/// A future timestamp is discarded, or a clock that ran backwards would hold the object back forever.
 fn unused_since(
     existing: &std::collections::BTreeMap<String, String>,
     now: DateTime<Utc>,
@@ -302,7 +277,6 @@ mod tests {
             let k = format!("{}/{}", c.namespace, c.name);
             assert_eq!(classify_pvc(&c, &in_use, &refs, &k), want, "{}", c.name);
         }
-        // A same-named StatefulSet in another namespace does not claim the slot.
         let c = pvc("other", "data-db-7", "Bound");
         let other: Vec<&StatefulSet> = sets.iter().filter(|s| s.namespace == "other").collect();
         assert_eq!(

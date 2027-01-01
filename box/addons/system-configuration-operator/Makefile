@@ -1,7 +1,7 @@
 OPERATOR   := system-configuration-operator
 AGENT      := system-configuration-agent
 STORAGE    := system-configuration-storage
-VERSION    := $(shell grep -oE 'org\.opencontainers\.image\.version="[^"]+"' crates/operator/Dockerfile | cut -d'"' -f2)
+VERSION    := $(shell grep -oE 'org\.opencontainers\.image\.version="[^"]+"' crates/node-controller/Dockerfile | cut -d'"' -f2)
 REGISTRY   ?= ghcr.io/younsl
 COVER_MIN  ?= 70
 TARGET_amd64 := x86_64-unknown-linux-musl
@@ -21,7 +21,7 @@ build:
 
 ## release: compile optimized release binaries
 release:
-	cargo build --release --bin $(OPERATOR) --bin $(AGENT)
+	cargo build --release --bin $(OPERATOR) --bin $(AGENT) --bin $(STORAGE)
 
 ## crd: regenerate the CRDs in the Helm chart from the Rust types
 crd:
@@ -37,7 +37,7 @@ emulator-test:
 
 ## validate: check the example storage config file
 validate:
-	cargo run --quiet --bin $(OPERATOR) -- storage validate --storage-config crates/storage/config.example.yaml
+	cargo run --quiet --bin $(STORAGE) -- validate --config crates/storage/config.example.yaml
 
 ## coverage: enforce minimum line coverage of every crate (cargo-llvm-cov)
 coverage:
@@ -61,31 +61,36 @@ check:
 ## clean: remove build artifacts
 clean:
 	cargo clean
-	rm -f crates/operator/$(OPERATOR)-linux-* crates/agent/$(AGENT)-linux-*
+	rm -f crates/node-controller/$(OPERATOR)-linux-* crates/node-agent/$(AGENT)-linux-* crates/storage/$(STORAGE)-linux-*
 
 ## zigbuild-amd64: cross-compile static linux/amd64 binaries
 ## zigbuild-arm64: cross-compile static linux/arm64 binaries
 zigbuild-amd64 zigbuild-arm64: zigbuild-%:
-	cargo zigbuild --release --bin $(OPERATOR) --bin $(AGENT) --target $(TARGET_$*)
-	cp target/$(TARGET_$*)/release/$(OPERATOR) crates/operator/$(OPERATOR)-linux-$*
-	cp target/$(TARGET_$*)/release/$(AGENT) crates/agent/$(AGENT)-linux-$*
+	cargo zigbuild --release --bin $(OPERATOR) --bin $(AGENT) --bin $(STORAGE) --target $(TARGET_$*)
+	cp target/$(TARGET_$*)/release/$(OPERATOR) crates/node-controller/$(OPERATOR)-linux-$*
+	cp target/$(TARGET_$*)/release/$(AGENT) crates/node-agent/$(AGENT)-linux-$*
+	cp target/$(TARGET_$*)/release/$(STORAGE) crates/storage/$(STORAGE)-linux-$*
 
-## zigbuild: cross-compile both binaries for both architectures
+## zigbuild: cross-compile every binary for both architectures
 zigbuild: zigbuild-amd64 zigbuild-arm64
 
-## docker-build: cross-compile, then build both multi-arch images (requires buildx)
+## docker-build: cross-compile, then build every multi-arch image (requires buildx)
 docker-build: zigbuild
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(OPERATOR):$(VERSION) -t $(REGISTRY)/$(OPERATOR):latest crates/operator
+		-t $(REGISTRY)/$(OPERATOR):$(VERSION) -t $(REGISTRY)/$(OPERATOR):latest crates/node-controller
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest crates/agent
+		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest crates/node-agent
+	docker buildx build --platform linux/amd64,linux/arm64 \
+		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest crates/storage
 
-## docker-push: cross-compile, then build and push both multi-arch images
+## docker-push: cross-compile, then build and push every multi-arch image
 docker-push: zigbuild
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(OPERATOR):$(VERSION) -t $(REGISTRY)/$(OPERATOR):latest --push crates/operator
+		-t $(REGISTRY)/$(OPERATOR):$(VERSION) -t $(REGISTRY)/$(OPERATOR):latest --push crates/node-controller
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest --push crates/agent
+		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest --push crates/node-agent
+	docker buildx build --platform linux/amd64,linux/arm64 \
+		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest --push crates/storage
 
 ## help: show this message
 help:

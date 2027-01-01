@@ -5,15 +5,22 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Controllers that grow EC2 root volumes and PersistentVolumeClaims and report unused volumes"
+description = "Storage controllers of system-configuration-operator that grow EC2 root volumes and PersistentVolumeClaims and report unused volumes"
+readme.workspace = true
 repository.workspace = true
-publish = false
 
 [lib]
 name = "system_configuration_storage"
 path = "src/lib.rs"
 
+[[bin]]
+name = "system-configuration-storage"
+path = "src/main.rs"
+doc = false
+
 [dependencies]
+system-configuration-common.workspace = true
+
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }
 tokio-util.workspace = true
 futures.workspace = true
@@ -35,10 +42,13 @@ serde_json.workspace = true
 serde_yaml.workspace = true
 
 chrono.workspace = true
+clap.workspace = true
 regex.workspace = true
 
 anyhow.workspace = true
 thiserror.workspace = true
+
+rustls.workspace = true
 
 tracing.workspace = true
 
@@ -47,7 +57,6 @@ prometheus-client.workspace = true
 [dev-dependencies]
 aws-sdk-iam.workspace = true
 indoc.workspace = true
-rustls.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 wiremock.workspace = true

@@ -1,7 +1,3 @@
-//! Reads the cluster objects the scanner classifies and writes its verdict
-//! back as annotations. The only deletion it can make is of a claim, used by
-//! opt-in orphan PVC cleanup. Nothing here can delete a volume.
-
 use std::collections::{BTreeMap, HashSet};
 
 use async_trait::async_trait;
@@ -24,24 +20,16 @@ use super::{KubeApi, OrphanPvcRecord, OrphanPvcState};
 use crate::k8s::annotation_patch;
 use crate::k8s::nodes::PAGE_SIZE;
 
-/// The CSI driver name of the AWS EBS CSI driver. A volume provisioned by it
-/// carries the EBS volume ID verbatim in `spec.csi.volumeHandle`.
 const EBS_CSI_DRIVER: &str = "ebs.csi.aws.com";
 
-/// The page size of the Pod sweep. Smaller than the general page size because
-/// a Pod is the widest object the scanner reads, and the memory limit in the
-/// chart is sized for the addon's steady state, not for a 500-Pod page.
+/// Small, because a Pod is the widest object read and the memory limit is tight.
 const POD_PAGE_SIZE: u32 = 100;
 
-/// The field manager that owns the orphan PVC cleanup state `ConfigMap`.
 const STATE_FIELD_MANAGER: &str = "volume-autoscaler";
 
-/// The kube-backed scanner client.
 pub struct KubeClient {
     client: kube::Client,
-    /// Namespace and name of the `ConfigMap` holding the orphan PVC cleanup
-    /// state, in the controller's own namespace so a user who can patch a
-    /// claim cannot edit it.
+    /// In the namespace of the controller, so a user who can patch a claim cannot edit it.
     orphan_state: Option<(String, String)>,
 }
 
@@ -83,12 +71,7 @@ impl KubeClient {
         kube::Api::namespaced_with(self.client.clone(), namespace, &resource)
     }
 
-    /// Lists every object of one kind, handing each page to `reduce` and
-    /// dropping it before the next is fetched. The full object list is never
-    /// held: a Pod carries a large spec and status, and a cluster of a few
-    /// hundred Pods materialized at once is enough to blow through the
-    /// container's memory limit, while the scanner only keeps a claim name
-    /// per Pod.
+    /// Never holds the full list, which would exceed the memory limit of the container.
     async fn for_each_page<K, F>(
         &self,
         api: &kube::Api<K>,
@@ -120,8 +103,6 @@ impl KubeClient {
 
 #[async_trait]
 impl KubeApi for KubeClient {
-    /// Reads the whole cluster's claims, volumes, Pod claim references, and
-    /// `StatefulSets` in four paginated list sweeps.
     async fn inventory(&self) -> Result<Inventory, String> {
         let mut inv = Inventory::default();
         self.for_each_page(
@@ -138,8 +119,6 @@ impl KubeApi for KubeClient {
             |p| inv.pvs.push(from_pv(p)),
         )
         .await?;
-        // Pods are by far the widest objects the scanner reads and the only
-        // thing kept per Pod is a claim name, so they are paged small.
         self.for_each_page(
             &kube::Api::<Pod>::all(self.client.clone()),
             "pods",
@@ -190,9 +169,7 @@ impl KubeApi for KubeClient {
             .map_err(|e| format!("patch persistentvolume {name} annotations: {e}"))
     }
 
-    /// Collects the claims named by every workload's Pod template, in one
-    /// sweep per kind. Any failed list fails the whole call, so a partial
-    /// answer can never read as "not referenced".
+    /// One failed list fails the call, so a partial answer never reads as not referenced.
     async fn workload_claim_references(&self) -> Result<HashSet<String>, String> {
         let mut out = HashSet::new();
         let c = &self.client;
@@ -295,9 +272,7 @@ impl KubeApi for KubeClient {
         Ok(in_use.contains(&format!("{namespace}/{name}")))
     }
 
-    /// Deletes the claim only if it is still the object that was judged: the
-    /// UID precondition makes the API server refuse a claim deleted and
-    /// recreated under the same name since the scan.
+    /// The UID precondition refuses a claim recreated under the same name since the scan.
     async fn delete_pvc(&self, namespace: &str, name: &str, uid: &str) -> Result<(), String> {
         let params = DeleteParams {
             preconditions: Some(Preconditions {
@@ -401,8 +376,6 @@ impl KubeApi for KubeClient {
     }
 }
 
-/// Reads every record a state `ConfigMap` holds, dropping the ones that do
-/// not decode.
 pub(crate) fn decode_state(cm: &ConfigMap) -> OrphanPvcState {
     cm.data
         .iter()
@@ -411,7 +384,6 @@ pub(crate) fn decode_state(cm: &ConfigMap) -> OrphanPvcState {
         .collect()
 }
 
-/// Adds `namespace/name` for every claim a Pod template mounts.
 pub(crate) fn template_claims(
     namespace: Option<&str>,
     spec: Option<&PodSpec>,
@@ -437,8 +409,6 @@ pub(crate) fn from_pvc(p: &PersistentVolumeClaim) -> Pvc {
             .and_then(|s| s.phase.clone())
             .unwrap_or_default(),
         volume_name: spec.and_then(|s| s.volume_name.clone()).unwrap_or_default(),
-        // An empty class name means "no class" while a missing one means "the
-        // default class". Neither is a class name, so both report as empty.
         storage_class: spec
             .and_then(|s| s.storage_class_name.clone())
             .unwrap_or_default(),
@@ -480,10 +450,6 @@ pub(crate) fn from_pv(p: &PersistentVolume) -> Pv {
     }
 }
 
-/// Collects `namespace/name` for every claim referenced by a Pod that is not
-/// in a terminal phase. Succeeded and Failed Pods are excluded on purpose:
-/// their containers are gone and mount nothing, but the Pod object survives
-/// until something reaps it.
 pub(crate) fn claims_in_use(pods: &[Pod], out: &mut HashSet<String>) {
     for p in pods {
         let phase = p
@@ -507,9 +473,6 @@ pub(crate) fn claims_in_use(pods: &[Pod], out: &mut HashSet<String>) {
     }
 }
 
-/// Reduces a `StatefulSet` to the replica range and claim template names.
-/// `spec.replicas` defaults to 1, and `spec.ordinals` is unset on everything
-/// that has not opted into a non-zero start.
 pub(crate) fn from_stateful_set(s: &K8sStatefulSet) -> StatefulSet {
     let spec = s.spec.as_ref();
     StatefulSet {
@@ -526,10 +489,6 @@ pub(crate) fn from_stateful_set(s: &K8sStatefulSet) -> StatefulSet {
     }
 }
 
-/// Extracts the EBS volume ID a volume is backed by, empty when it is not
-/// EBS-backed. The CSI driver stores it verbatim; the removed in-tree plugin
-/// stored it as `aws://<zone>/<volume-id>`, and volumes it provisioned outlive
-/// the plugin itself.
 pub(crate) fn ebs_volume_id(pv: &PersistentVolume) -> String {
     let Some(spec) = pv.spec.as_ref() else {
         return String::new();
@@ -548,8 +507,6 @@ pub(crate) fn ebs_volume_id(pv: &PersistentVolume) -> String {
     String::new()
 }
 
-/// Prefers the bound capacity over the requested one: a claim binds to a
-/// volume at least as large as it asked for, and it is the volume that bills.
 pub(crate) fn claim_capacity_bytes(p: &PersistentVolumeClaim) -> i64 {
     let bound = p
         .status
@@ -566,14 +523,10 @@ pub(crate) fn claim_capacity_bytes(p: &PersistentVolumeClaim) -> i64 {
         .map_or(0, quantity_bytes)
 }
 
-/// Reads the storage quantity out of a resource list.
 pub(crate) fn quantity_bytes(list: &BTreeMap<String, Quantity>) -> i64 {
     list.get("storage").map_or(0, |q| parse_quantity(&q.0))
 }
 
-/// Parses a Kubernetes resource quantity into bytes, rounding up like
-/// `Quantity.Value()`. Handles the binary (Ki, Mi, ...), decimal (k, M, ...),
-/// and exponent (e3) suffixes.
 #[must_use]
 pub fn parse_quantity(s: &str) -> i64 {
     let s = s.trim();

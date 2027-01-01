@@ -1,7 +1,3 @@
-//! The Prometheus metrics of the storage controllers. They keep the
-//! `volume_autoscaler_` prefix of the addon they come from, so dashboards and
-//! alerts written for it keep working.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;
@@ -13,9 +9,6 @@ use prometheus_client::registry::{Metric, Registry};
 
 use super::instance_snapshot::InstanceSnapshot;
 
-// The unused volume series are split the way Prometheus splits identity from
-// measurement: an _info gauge that is always 1 and carries every descriptive
-// label, and value gauges keyed by nothing but the object's own name.
 const UNUSED_PVC_INFO_LABELS: [&str; 6] = [
     "namespace",
     "name",
@@ -36,10 +29,8 @@ const UNUSED_PV_INFO_LABELS: [&str; 7] = [
 const UNUSED_PVC_LABELS: [&str; 2] = ["namespace", "name"];
 const UNUSED_PV_LABELS: [&str; 1] = ["name"];
 
-/// The shared identity label set of the per-node throughput gauges.
 const NODE_LABELS: [&str; 3] = ["node", "instance_id", "volume_id"];
 
-/// The identity label set of the per-claim gauges.
 const CLAIM_LABELS: [&str; 3] = ["namespace", "persistentvolumeclaim", "autoscaler"];
 const CLAIM_RESOURCE_LABELS: [&str; 4] = [
     "namespace",
@@ -51,7 +42,6 @@ const CLAIM_RESOURCE_LABELS: [&str; 4] = [
 type Gauge = GaugeOf<f64, AtomicU64>;
 type Labels<const N: usize> = [(&'static str, String); N];
 
-/// One metric per combination of label values.
 struct Vector<M, const N: usize> {
     names: [&'static str; N],
     family: Family<Labels<N>, M>,
@@ -80,8 +70,6 @@ impl<M: Clone + Default, const N: usize> Vector<M, N> {
     }
 }
 
-/// Holds the application's Prometheus collectors and implements every
-/// subsystem's recorder trait.
 pub struct Metrics {
     #[cfg(test)]
     registry: Registry,
@@ -124,8 +112,6 @@ pub struct Metrics {
     leader: Gauge,
 }
 
-/// Registers under the name the sample carries. The encoder appends `_total`
-/// to a counter and a period to every help text on its own.
 fn register(registry: &mut Registry, name: &str, help: &str, metric: impl Metric) {
     registry.register(
         name.trim_end_matches("_total"),
@@ -171,7 +157,6 @@ impl Default for Metrics {
 }
 
 impl Metrics {
-    /// Builds the collectors and registers them.
     #[allow(clippy::too_many_lines)]
     pub fn new(r: &mut Registry) -> Self {
         let instances = InstanceSnapshot::default();
@@ -380,16 +365,13 @@ impl Metrics {
         out
     }
 
-    /// Clears the per-node throughput gauges at the start of a recommender
-    /// pass. Nodes are short-lived under Karpenter, and without the reset a
-    /// terminated node's last reading would stay exported forever.
+    /// Without the reset a terminated node would stay exported forever.
     pub fn reset_node_throughput(&self) {
         self.node_current_mibps.reset();
         self.node_peak_mibps.reset();
         self.node_recommended_mibps.reset();
     }
 
-    /// Records one node's provisioned, observed, and recommended throughput.
     pub fn observe_node_throughput(
         &self,
         node: &str,
@@ -409,14 +391,12 @@ impl Metrics {
             .set(recommended);
     }
 
-    /// Counts one published recommendation by action and reason.
     pub fn observe_recommendation(&self, action: &str, reason: &str) {
         self.recommendation_total
             .with_label_values(&[action, reason])
             .inc();
     }
 
-    /// Records an instance's measured usage, exported once the pass is published.
     pub fn observe_usage(
         &self,
         instance_id: &str,
@@ -429,7 +409,6 @@ impl Metrics {
             .record_usage(instance_id, device, volume_id, name, percent);
     }
 
-    /// Records an instance's root volume size, exported once the pass is published.
     pub fn observe_volume_size(
         &self,
         instance_id: &str,
@@ -442,26 +421,19 @@ impl Metrics {
             .record_size(instance_id, device, volume_id, name, f64::from(size_gib));
     }
 
-    /// Ends an instance reconcile pass. The per-instance gauges switch to this
-    /// pass's readings for the `live` instances and drop every other instance.
     pub fn publish_instances(&self, live: &HashSet<String>) {
         self.instances.publish(live);
     }
 
-    /// Counts a resize attempt by outcome and matched policy.
     pub fn observe_resize(&self, success: bool, policy: &str) {
         let result = if success { "success" } else { "failure" };
         self.resize_total.with_label_values(&[result, policy]).inc();
     }
 
-    /// Counts an instance skipped without a resize attempt.
     pub fn observe_skip(&self, reason: &str, policy: &str) {
         self.skip_total.with_label_values(&[reason, policy]).inc();
     }
 
-    /// Records, per resize policy, how many discovered instances matched it in
-    /// the latest reconcile pass. Policies that matched nothing this pass are
-    /// set to 0 so stale counts do not linger.
     pub fn observe_policy_instances(&self, counts: &HashMap<String, usize>) {
         self.policy_instances.reset();
         for (policy, n) in counts {
@@ -472,36 +444,28 @@ impl Metrics {
         }
     }
 
-    /// Counts one protective cordon or uncordon attempt on a Node.
     pub fn observe_protective_cordon(&self, action: &str, result: &str) {
         self.protective_cordon_total
             .with_label_values(&[action, result])
             .inc();
     }
 
-    /// Counts one attempted throughput piggyback: applied, or
-    /// `fallback_size_only` when the combined request was rejected.
     pub fn observe_throughput_apply(&self, result: &str) {
         self.throughput_apply_total
             .with_label_values(&[result])
             .inc();
     }
 
-    /// Counts one volume modification that proceeded without a throughput
-    /// piggyback, by reason.
     pub fn observe_throughput_apply_skip(&self, reason: &str) {
         self.throughput_apply_skip_total
             .with_label_values(&[reason])
             .inc();
     }
 
-    /// Counts a recommender pass start.
     pub fn observe_recommender_reconcile(&self) {
         self.recommender_reconcile_total.inc();
     }
 
-    /// Clears every unused volume gauge at the start of a scan pass, so a
-    /// deleted object's last reading does not stay exported forever.
     pub fn reset_unused_volumes(&self) {
         self.unused_pvc_info.reset();
         self.unused_pv_info.reset();
@@ -513,20 +477,17 @@ impl Metrics {
         self.unused_capacity_total.reset();
     }
 
-    /// Counts one orphan PVC cleanup action.
     pub fn observe_orphan_pvc_cleanup(&self, action: &str) {
         self.orphan_pvc_cleanup_total
             .with_label_values(&[action])
             .inc();
     }
 
-    /// Publishes how many claims are waiting out their deletion notice.
     #[allow(clippy::cast_precision_loss)]
     pub fn observe_orphan_pvc_cleanup_scheduled(&self, count: usize) {
         self.orphan_pvc_cleanup_scheduled.set(count as f64);
     }
 
-    /// Records one reported unused `PersistentVolumeClaim`.
     #[allow(clippy::too_many_arguments)]
     pub fn observe_unused_pvc(
         &self,
@@ -557,7 +518,6 @@ impl Metrics {
             .set(capacity_bytes);
     }
 
-    /// Records one reported unused `PersistentVolume`.
     #[allow(clippy::too_many_arguments)]
     pub fn observe_unused_pv(
         &self,
@@ -590,7 +550,6 @@ impl Metrics {
             .set(capacity_bytes);
     }
 
-    /// Records the count and total capacity of one kind and reason.
     pub fn observe_unused_summary(
         &self,
         kind: &str,
@@ -608,13 +567,10 @@ impl Metrics {
             .set(capacity_bytes as f64);
     }
 
-    /// Counts a scan pass start.
     pub fn observe_unused_scan(&self) {
         self.unused_scan_total.inc();
     }
 
-    /// Records how one scan pass ended. A pass that returned no error stamps
-    /// the success timestamp. The duration is recorded either way.
     pub fn observe_unused_scan_result(&self, duration: Duration, failed: bool) {
         self.unused_scan_duration.set(duration.as_secs_f64());
         if failed {
@@ -626,23 +582,18 @@ impl Metrics {
             .set(chrono::Utc::now().timestamp() as f64);
     }
 
-    /// Records whether this replica is the one running the reconcile loops.
     pub fn set_leader(&self, leading: bool) {
         self.leader.set(if leading { 1.0 } else { 0.0 });
     }
 
-    /// Counts an error in the given reconcile stage.
     pub fn observe_error(&self, stage: &str) {
         self.error_total.with_label_values(&[stage]).inc();
     }
 
-    /// Counts a reconcile pass start.
     pub fn observe_reconcile(&self) {
         self.reconcile_total.inc();
     }
 
-    /// Records one claim's capacity and utilization. A resource without a
-    /// measurement has its series removed so a stale value does not linger.
     pub fn observe_claim(
         &self,
         id: [&str; 3],
@@ -668,7 +619,6 @@ impl Metrics {
         }
     }
 
-    /// Counts a claim resize request by outcome.
     pub fn observe_claim_resize(&self, namespace: &str, autoscaler: &str, success: bool) {
         let result = if success { "success" } else { "failure" };
         self.claim_resize_total
@@ -676,14 +626,12 @@ impl Metrics {
             .inc();
     }
 
-    /// Counts a claim evaluated without a resize request.
     pub fn observe_claim_skip(&self, namespace: &str, autoscaler: &str, reason: &str) {
         self.claim_skip_total
             .with_label_values(&[namespace, autoscaler, reason])
             .inc();
     }
 
-    /// Counts one autoscaler reconcile by outcome.
     pub fn observe_claim_reconcile(&self, namespace: &str, autoscaler: &str, failed: bool) {
         let result = if failed { "error" } else { "success" };
         self.claim_reconcile_total
@@ -767,7 +715,6 @@ mod tests {
         ] {
             assert!(out.contains(want), "missing {want}\n{out}");
         }
-        // A policy that vanishes from the next pass is reset, not left stale.
         m.observe_policy_instances(&HashMap::from([("default".to_string(), 1usize)]));
         let out = m.render();
         assert!(!out.contains("policy_instances{policy=\"db\"}"), "{out}");
@@ -789,7 +736,6 @@ mod tests {
         let out = m.render();
         assert!(out.contains("root_usage_percent{device=\"/dev/xvda\",instance_id=\"i-2\",name=\"db\",volume_id=\"vol-2\"} 60"), "{out}");
 
-        // i-1 measured again, i-2 live but unmeasured, i-3 never discovered.
         m.observe_usage("i-1", "/dev/xvda", "vol-1", "web", 55.0);
         m.observe_volume_size("i-2", "/dev/xvda", "vol-2", "db", 40);
         m.observe_usage("i-3", "/dev/xvda", "vol-3", "x", 10.0);
@@ -803,7 +749,6 @@ mod tests {
         assert!(out.contains("root_volume_size_gib{device=\"/dev/xvda\",instance_id=\"i-2\",name=\"db\",volume_id=\"vol-2\"} 40"), "{out}");
         assert!(!out.contains("instance_id=\"i-3\""), "{out}");
 
-        // i-2 terminated: gone from discovery, gone from the gauges.
         m.observe_usage("i-1", "/dev/xvda", "vol-1", "web", 56.0);
         m.publish_instances(&live(&["i-1"]));
         let out = m.render();

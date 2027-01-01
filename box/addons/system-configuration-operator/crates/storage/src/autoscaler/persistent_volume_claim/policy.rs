@@ -1,11 +1,3 @@
-//! Compiles a `PersistentVolumeClaimAutoscaler` into effective settings and
-//! decides, per claim, whether and how far to grow it. Everything here is
-//! pure so every skip rule is testable without a cluster.
-//!
-//! The skip rules follow topolvm pvc-autoresizer: a claim that is not bound,
-//! whose `StorageClass` does not allow expansion, whose previous resize has
-//! not finished, or that has no `kubelet_volume_stats_*` series is left alone.
-
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -24,29 +16,21 @@ pub const REASON_EXPANSION_NOT_ALLOWED: &str = "VolumeExpansionNotAllowed";
 pub const REASON_RESIZE_IN_PROGRESS: &str = "ResizeInProgress";
 pub const REASON_AWAITING_FILESYSTEM_RESIZE: &str = "AwaitingFilesystemResize";
 
-/// Below this a reported size counts as unchanged. A resize adds at least a
-/// GiB, and the recorded size is rounded to whole bytes.
 const GROWTH_TOLERANCE_BYTES: f64 = 1_048_576.0;
 
-/// The shortest cooldown the schema accepts.
 const MIN_COOLDOWN: Duration = Duration::from_mins(1);
 
-/// The fully resolved settings of one autoscaler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Effective {
-    /// `behavior.scaleUp.selectPolicy: Disabled`.
     pub paused: bool,
     pub storage_target: Option<i32>,
     pub inodes_target: Option<i32>,
     pub select_min: bool,
     pub steps: Vec<Step>,
-    /// `maxCapacity` rounded down to whole GiB, so a step never passes it.
     pub max_capacity_gib: i32,
     pub cooldown: Duration,
 }
 
-/// Re-checks what the CRD schema and CEL rules enforce, for specs stored
-/// before a CRD upgrade.
 pub fn compile(pvca: &PersistentVolumeClaimAutoscaler) -> Result<Effective, String> {
     let spec = &pvca.spec;
     if spec.metrics.len() > 2 {
@@ -105,45 +89,31 @@ pub fn compile(pvca: &PersistentVolumeClaimAutoscaler) -> Result<Effective, Stri
     })
 }
 
-/// What the controller knows about one claim before deciding.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Claim {
     pub name: String,
     pub uid: String,
     pub bound: bool,
     pub storage_class: String,
-    /// The `StorageClass` sets `allowVolumeExpansion: true`. `None` when the
-    /// claim names no class or the class does not exist.
     pub expandable: Option<bool>,
-    /// `status.capacity.storage`.
     pub capacity_bytes: Option<f64>,
-    /// Why a previous resize is still pending, if it is.
     pub resizing: Option<String>,
-    /// The Argo CD Application that tracks the claim, which sees every resize
-    /// as drift from the manifest.
     pub tracked_by: Option<String>,
 }
 
-/// Used percent per resource from `kubelet_volume_stats_*`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Usage {
     pub storage: Option<f64>,
     pub inodes: Option<f64>,
-    /// The filesystem size kubelet reports, which trails the claim's
-    /// capacity until the filesystem has grown and been scraped again.
     pub capacity_bytes: Option<f64>,
 }
 
-/// What the controller recorded at the claim's last resize.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LastScale {
     pub at: Option<DateTime<Utc>>,
-    /// The filesystem size kubelet reported when the resize was requested.
-    /// Cleared once kubelet reports a larger one.
     pub capacity_bytes: Option<f64>,
 }
 
-/// The decision for one claim.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
     pub reason: &'static str,
@@ -151,16 +121,12 @@ pub struct Outcome {
     pub storage: Option<i32>,
     pub inodes: Option<i32>,
     pub current_gib: Option<i32>,
-    /// Set when a target is crossed and the claim may grow, or is being
-    /// clamped at `maxCapacity`.
     pub desired_gib: Option<i32>,
     pub cooldown_until: Option<DateTime<Utc>>,
-    /// The filesystem size to record for the next decision.
     pub capacity_at_last_scale: Option<f64>,
 }
 
 impl Outcome {
-    /// The claim should be patched to `desired_gib`.
     #[must_use]
     pub fn resize(&self) -> bool {
         self.reason == REASON_SUCCEEDED_RESCALE
@@ -172,8 +138,6 @@ const fn percent(v: f64) -> i32 {
     v.clamp(0.0, 100.0).round() as i32
 }
 
-/// Decides what to do with `claim`, given what was recorded at its last
-/// resize.
 #[must_use]
 #[allow(clippy::too_many_lines)]
 pub fn decide(

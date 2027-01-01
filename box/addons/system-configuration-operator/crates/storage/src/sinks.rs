@@ -1,7 +1,3 @@
-//! Wires the optional observation sinks (Kubernetes Events, Alertmanager
-//! alerts, Grafana annotations) from config. Each builder yields `None` when
-//! its sink is disabled, so the resizer's checks work.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,8 +11,6 @@ use crate::humanize::{go_duration, round_duration};
 use crate::k8s::events::{Emitter, KubeEvents, pod_target};
 use crate::{alertmanager, grafana};
 
-/// The optional per-outcome observation sinks handed to the resizer. Any
-/// field may be `None` when the corresponding sink is disabled.
 #[derive(Default)]
 pub struct Sinks {
     pub events: Option<PodEvents>,
@@ -25,7 +19,6 @@ pub struct Sinks {
 }
 
 impl Sinks {
-    /// Flushes whatever needs flushing.
     pub async fn shutdown(&self) {
         if let Some(e) = &self.events {
             e.emitter.shutdown().await;
@@ -33,8 +26,6 @@ impl Sinks {
     }
 }
 
-/// Constructs every configured sink. `kube` is the in-cluster client when
-/// one could be built.
 pub async fn build_sinks(
     cfg: &Config,
     kube: Option<&kube::Client>,
@@ -42,8 +33,6 @@ pub async fn build_sinks(
 ) -> Sinks {
     let mut s = Sinks::default();
 
-    // Kubernetes Events about resize attempts attach to this controller's own
-    // Pod. Disabled gracefully when not running in-cluster (no downward API).
     if cfg.pod_name.is_empty() {
         info!("POD_NAME unset; Kubernetes Event publishing disabled");
     } else {
@@ -65,8 +54,6 @@ pub async fn build_sinks(
         }
     }
 
-    // Alertmanager alerting about resize attempts. Disabled unless explicitly
-    // enabled.
     if cfg.alertmanager_enabled {
         let client = alertmanager::Client::new(
             &cfg.alertmanager_url,
@@ -87,8 +74,6 @@ pub async fn build_sinks(
         info!("Alertmanager alerting disabled");
     }
 
-    // Grafana annotations about resize attempts. Disabled unless explicitly
-    // enabled. The API token is never logged.
     if cfg.grafana_annotation_enabled {
         let client = grafana::Client::new(
             &cfg.grafana_url,
@@ -112,21 +97,12 @@ pub async fn build_sinks(
     s
 }
 
-/// How many times a startup connectivity check is tried before it is
-/// reported as failed.
 const PREFLIGHT_ATTEMPTS: u32 = 3;
 
-/// The delay between preflight retries.
 const PREFLIGHT_BACKOFF: Duration = Duration::from_secs(2);
 
-/// Bounds each preflight request.
 const PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Runs a best-effort startup connectivity check, retrying up to
-/// `PREFLIGHT_ATTEMPTS` times, and logs the outcome. It never blocks startup:
-/// a persistent failure is logged at error level so misconfiguration is
-/// visible immediately, but the controller still starts because alerting and
-/// annotations are auxiliary to the core resize loop.
 pub async fn run_preflight<F, Fut>(
     name: &str,
     check: F,

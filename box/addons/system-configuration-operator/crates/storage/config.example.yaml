@@ -1,8 +1,3 @@
-# Example config for local CLI verification (make validate).
-# Mirrors the ConfigMap the Helm chart renders to
-# /etc/system-configuration-operator/storage.yaml. Resize settings live in
-# InstanceVolumeAutoscaler and PersistentVolumeClaimAutoscaler resources,
-# see examples/storage/.
 region: ap-northeast-2
 reconcileInterval: 5m
 claimReconcileInterval: 1m

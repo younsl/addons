@@ -1,6 +1,3 @@
-//! Orchestrates the measure -> decide -> grow -> wait -> expand flow for the
-//! root EBS volume of each target standalone EC2 instance.
-
 pub mod cordon;
 pub mod piggyback;
 pub mod report;
@@ -35,7 +32,6 @@ use status::{
     REASON_NO_ROOT_VOLUME, REASON_SCALING_DISABLED, REASON_SUCCEEDED_RESCALE,
 };
 
-/// The subset of EC2 operations the resizer depends on.
 #[async_trait]
 pub trait Ec2Api: Send + Sync {
     async fn describe_target_instances(&self) -> Result<Vec<Instance>, ApiError>;
@@ -74,7 +70,6 @@ impl Ec2Api for Clients {
     }
 }
 
-/// The subset of SSM operations the resizer depends on.
 #[async_trait]
 pub trait SsmApi: Send + Sync {
     async fn run_script(
@@ -97,7 +92,6 @@ impl SsmApi for Clients {
     }
 }
 
-/// Receives metrics observations. `observability::Metrics` implements it.
 pub trait Recorder: Send + Sync {
     fn observe_usage(
         &self,
@@ -172,9 +166,6 @@ impl Recorder for crate::observability::Metrics {
     }
 }
 
-/// Skip reasons reported via `observe_skip` when an instance is above the
-/// usage threshold but no resize is attempted. They surface the silent
-/// states that `resize_total` and `error_total` do not capture.
 pub const SKIP_BELOW_THRESHOLD: &str = "below_threshold";
 pub const SKIP_MAX_SIZE: &str = "max_size";
 pub const SKIP_COOLDOWN: &str = "cooldown";
@@ -182,18 +173,14 @@ pub const SKIP_DRY_RUN: &str = "dry_run";
 pub const SKIP_PAUSED: &str = "paused";
 pub const SKIP_AMBIGUOUS: &str = "ambiguous";
 
-/// The Kubernetes Events sink about resize attempts: the emitter and the
-/// controller's own Pod they attach to.
 #[derive(Clone)]
 pub struct PodEvents {
     pub emitter: Emitter,
     pub target: Target,
 }
 
-/// Holds dependencies for one reconcile pass.
 pub struct Resizer {
     cfg: Arc<Config>,
-    /// Where the resize settings come from. `None` targets no instance.
     autoscalers: Option<Arc<dyn AutoscalerApi>>,
     ec2: Arc<dyn Ec2Api>,
     ssm: Arc<dyn SsmApi>,
@@ -201,19 +188,12 @@ pub struct Resizer {
     events: Option<PodEvents>,
     notifier: Option<Arc<dyn AlertNotifier>>,
     annotator: Option<Arc<dyn Annotator>>,
-    /// Where the resizer looks up the latest throughput recommendation for a
-    /// volume it is about to modify, and the Node the volume belongs to.
-    /// `None` disables both throughput piggybacking and Node events.
     recs: Option<Arc<Store>>,
-    /// Publishes Events against Node objects. `None` disables Node Events.
     node_events: Option<Emitter>,
-    /// Publishes Events against autoscalers. `None` disables them.
     autoscaler_events: Option<Emitter>,
-    /// Cordons and uncordons Nodes. `None` disables the protective cordon.
     cordon: Option<Arc<dyn CordonApi>>,
 }
 
-/// The optional collaborators of a resizer.
 #[derive(Default)]
 pub struct Options {
     pub autoscalers: Option<Arc<dyn AutoscalerApi>>,
@@ -227,7 +207,6 @@ pub struct Options {
 }
 
 impl Resizer {
-    /// Constructs a resizer.
     #[must_use]
     pub fn new(
         cfg: Arc<Config>,
@@ -252,10 +231,6 @@ impl Resizer {
         }
     }
 
-    /// Lists the autoscalers, discovers all candidate instances, and
-    /// processes each targeted one, returning the number of instances
-    /// discovered. Per-instance failures are logged and counted but do not
-    /// abort the pass. Each autoscaler's status is written at the end.
     #[allow(clippy::too_many_lines)]
     pub async fn reconcile(self: &Arc<Self>) -> Result<usize, anyhow::Error> {
         let ivas = match &self.autoscalers {
@@ -268,6 +243,12 @@ impl Resizer {
             },
             None => Vec::new(),
         };
+        // Nothing to target, so an install without an autoscaler needs no AWS role.
+        if self.autoscalers.is_some() && ivas.is_empty() {
+            self.rec.observe_policy_instances(&HashMap::new());
+            self.rec.publish_instances(&HashSet::new());
+            return Ok(0);
+        }
         let resolver = Resolver::new(&ivas);
         for (name, err) in &resolver.invalid {
             warn!(autoscaler = %name, error = %err, "InstanceVolumeAutoscaler rejected, its instances are left alone");
@@ -299,8 +280,7 @@ impl Resizer {
         for (name, others) in &plan.conflicts {
             warn!(autoscaler = %name, overlaps = ?others, "InstanceVolumeAutoscaler shares instances with another, refusing to scale any of its instances");
         }
-        // Every valid autoscaler is seeded at 0 so one that targets nothing
-        // this pass still reports 0 rather than vanishing.
+        // Every valid autoscaler is seeded at 0 so one that targets nothing this pass still reports 0 rather than vanishing.
         let mut counts: HashMap<String, usize> =
             resolver.names().into_iter().map(|n| (n, 0)).collect();
         for (_, eff) in &plan.managed {
@@ -335,10 +315,6 @@ impl Resizer {
             .map(|(i, _)| instances[*i].id.clone())
             .collect();
         let mut nodes = self.protective_cordon_nodes().await;
-        // Reconcile instances concurrently with a bounded worker pool. Each
-        // instance targets an independent EBS volume, so parallelism is safe;
-        // the semaphore caps in-flight SSM/EC2 calls to stay within API rate
-        // limits.
         let sem = Arc::new(Semaphore::new(self.cfg.reconcile_concurrency.max(1)));
         let mut set = JoinSet::new();
         for (i, eff) in plan.managed {
@@ -371,11 +347,6 @@ impl Resizer {
         Ok(instances.len())
     }
 
-    /// Writes every autoscaler's status for this pass and publishes an
-    /// `AmbiguousSelector` Event on each overlapping one. `discovery_error`
-    /// marks a pass that could not list instances: each autoscaler keeps its
-    /// previous instances and reports `FailedGetScale`, as an HPA does when it
-    /// cannot read its target.
     async fn write_statuses(
         &self,
         ivas: &[InstanceVolumeAutoscaler],
@@ -445,8 +416,6 @@ impl Resizer {
         }
     }
 
-    /// Logs how many discovered instances each autoscaler targets, one line
-    /// per autoscaler in name order, then the untargeted remainder.
     fn log_policy_counts(resolver: &Resolver, counts: &HashMap<String, usize>, unmanaged: usize) {
         for name in resolver.names() {
             info!(policy_name = %name, instance_count = counts.get(&name).copied().unwrap_or(0), "instances targeted by InstanceVolumeAutoscaler");
@@ -474,9 +443,7 @@ impl Resizer {
             obs.set(REASON_NO_ROOT_VOLUME, "no root EBS volume resolved");
             return Ok(());
         }
-        // Volume size is known from discovery, so it is recorded before the
-        // paused and threshold gates: even instances that are never measured
-        // report a size.
+        // Recorded before the gates, so an instance that is never measured still reports a size.
         self.rec.observe_volume_size(
             &inst.id,
             &inst.root_device_name,
@@ -485,8 +452,6 @@ impl Resizer {
             inst.root_volume_size_gib,
         );
 
-        // A paused policy takes the instance entirely out of scope: no
-        // measurement, no resize.
         if eff.paused {
             info!(instance, name, policy, "scaling disabled, skipping");
             self.rec.observe_skip(SKIP_PAUSED, policy);
@@ -636,9 +601,7 @@ impl Resizer {
             return Ok(());
         }
 
-        // A skipped piggyback is only observed once a modification really
-        // proceeds: the metric answers "a slot was spent, why did no
-        // throughput change ride it".
+        // Observed only once a modification proceeds, so the metric counts spent EBS slots.
         if !apply_skip.is_empty() {
             self.rec.observe_throughput_apply_skip(apply_skip);
         }
@@ -666,10 +629,7 @@ impl Resizer {
             );
         }
         if let Err(err) = self.ec2.modify_volume(volume, spec).await {
-            // The size expansion is the urgent operation: the disk is filling
-            // up. A piggybacked performance change must never take it down
-            // with it, so the combined request falls back to the plain
-            // size-only request the resizer would have sent anyway.
+            // The disk is filling up, so a rejected throughput change falls back to the size alone.
             if !piggyback {
                 self.report_failure(
                     inst,
@@ -825,9 +785,7 @@ impl Resizer {
         parse_usage_percent(&res.stdout)
     }
 
-    /// Whether the volume must wait before its next modification:
-    /// `Some(Some(until))` for a finished modification still inside
-    /// `cooldown`, `Some(None)` while one is in progress, `None` when free.
+    /// `Some(None)` while a modification is in progress, `None` when the volume is free.
     async fn cooldown_block(
         &self,
         volume_id: &str,
@@ -846,16 +804,11 @@ impl Resizer {
     }
 }
 
-/// Returns the new volume size in GiB after one scale-up step from `current`.
-/// Each policy proposes a step (`Percent` rounds up to whole GiB), and the
-/// largest wins unless the autoscaler selects `Min`. The result is always at
-/// least one GiB larger than `current`.
 #[must_use]
 pub fn target_size(current: i32, eff: &Effective) -> i32 {
     crate::autoscaler::step_up(current, &eff.steps, eff.select_min)
 }
 
-/// Extracts a 0-100 integer from the measure script output.
 fn parse_usage_percent(out: &str) -> Result<i32, anyhow::Error> {
     let s = out.trim().trim_end_matches('%').trim();
     if s.is_empty() {
@@ -943,7 +896,6 @@ pub(crate) mod tests {
 
     #[derive(Default)]
     pub(crate) struct FakeSsm {
-        /// Outputs served in order to measure calls; the last one repeats.
         pub measurements: Mutex<Vec<Result<String, String>>>,
         pub resize_error: Option<String>,
         pub scripts: Mutex<Vec<String>>,
@@ -1046,9 +998,7 @@ pub(crate) mod tests {
         pub list_error: Option<String>,
         pub fail: bool,
         pub fail_condition: bool,
-        /// Every condition write as `(status, reason)`.
         pub conditions: Mutex<Vec<(bool, String)>>,
-        /// Every mutating call as `(action, node)`.
         pub calls: Mutex<Vec<(String, String)>>,
     }
 
@@ -1172,8 +1122,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// One autoscaler named `default`, with every optional field omitted,
-    /// targeting every instance `instance` builds.
     pub(crate) fn default_iva() -> InstanceVolumeAutoscaler {
         crate::autoscaler::instance_volume::policy::tests::iva(
             "default",
@@ -1181,7 +1129,6 @@ pub(crate) mod tests {
         )
     }
 
-    /// `default_iva` with scaling disabled.
     pub(crate) fn disabled_iva() -> InstanceVolumeAutoscaler {
         crate::autoscaler::instance_volume::policy::tests::with_scale_up(
             default_iva(),
@@ -1721,7 +1668,6 @@ pub(crate) mod tests {
         h.resizer.reconcile().await.unwrap();
         assert_eq!(h.rec.errors.lock().unwrap().clone(), vec!["resize"]);
 
-        // A failed verification still reports success.
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
         let ssm = FakeSsm {
@@ -2092,6 +2038,17 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn no_autoscaler_means_no_aws_call() {
+        let ec2 = FakeEc2 {
+            discover_error: Some("no credentials".into()),
+            ..FakeEc2::default()
+        };
+        let h = harness(config(), ec2, FakeSsm::default(), Some(Vec::new()));
+        assert_eq!(h.resizer.reconcile().await.unwrap(), 0);
+        assert!(h.rec.errors.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
     async fn reconcile_fails_without_autoscalers_and_tolerates_status_errors() {
         let rec = Arc::new(Rec::default());
         let r = Arc::new(Resizer::new(
@@ -2225,7 +2182,6 @@ pub(crate) mod tests {
             "Modified EBS volume vol-i-1 in one modification slot: size 100 GiB to 110 GiB, throughput 125 to 250 MiB/s, IOPS 3000 to 4000. Root filesystem usage changed from 90% to 50%."
         );
 
-        // The combined request is rejected: size-only retry.
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
         *ec2.modify_errors.lock().unwrap() = vec![Some("InvalidParameterCombination".into()), None];
@@ -2270,7 +2226,6 @@ pub(crate) mod tests {
             "Modified EBS volume vol-i-1 in one modification slot: size 100 GiB to 110 GiB. Root filesystem usage changed from 90% to 50%. A piggybacked throughput increase (125 to 250 MiB/s) was rejected by EC2 and was not applied; the size change proceeded alone."
         );
 
-        // Both requests fail: the failure names the attempted changes.
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
         *ec2.modify_errors.lock().unwrap() = vec![Some("bad".into()), Some("worse".into())];
@@ -2301,7 +2256,6 @@ pub(crate) mod tests {
         cfg.throughput_recommendation.enabled = true;
         cfg.throughput_recommendation.apply_on_resize = true;
         cfg.throughput_recommendation.interval = Duration::from_mins(30);
-        // No recommendation at all.
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
         let h = harness(cfg.clone(), ec2, ssm_with(&["90"]), None);
@@ -2318,7 +2272,6 @@ pub(crate) mod tests {
             }
         );
 
-        // Stale recommendation: skipped, but the node event still fires.
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
         let h = harness(cfg.clone(), ec2, ssm_with(&["90"]), None);
@@ -2341,7 +2294,6 @@ pub(crate) mod tests {
             "Modified EBS volume vol-i-1 in one modification slot: size 100 GiB to 110 GiB. Root filesystem usage changed from 90% to 90%."
         );
 
-        // Not an increase, or wrong direction.
         for entry in [
             Entry {
                 action: "decrease".into(),
@@ -2374,7 +2326,6 @@ pub(crate) mod tests {
             );
         }
 
-        // Kill switch: nothing observed.
         cfg.throughput_recommendation.apply_on_resize = false;
         let ec2 = FakeEc2::default();
         *ec2.instances.lock().unwrap() = vec![instance("i-1", 100)];
@@ -2394,7 +2345,6 @@ pub(crate) mod tests {
         assert!(h.rec.apply_skips.lock().unwrap().is_empty());
         assert!(h.rec.applies.lock().unwrap().is_empty());
 
-        // Dry run never observes a skip.
         cfg.throughput_recommendation.apply_on_resize = true;
         cfg.dry_run = true;
         let ec2 = FakeEc2::default();

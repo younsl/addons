@@ -10,8 +10,9 @@ on:
       - 'box/addons/kagent-gateway/Dockerfile'
       - 'box/addons/argocd-canary-gate/Dockerfile'
       - 'box/addons/ghes-site-admin-operator/crates/operator/Dockerfile'
-      - 'box/addons/system-configuration-operator/crates/operator/Dockerfile'
-      - 'box/addons/system-configuration-operator/crates/agent/Dockerfile'
+      - 'box/addons/system-configuration-operator/crates/node-controller/Dockerfile'
+      - 'box/addons/system-configuration-operator/crates/node-agent/Dockerfile'
+      - 'box/addons/system-configuration-operator/crates/storage/Dockerfile'
       - 'box/addons/imds-bridge/Dockerfile'
       - 'box/addons/hyperbilling-mcp/Dockerfile'
   workflow_dispatch:
@@ -28,6 +29,7 @@ on:
           - ghes-site-admin-operator
           - system-configuration-operator
           - system-configuration-agent
+          - system-configuration-storage
           - imds-bridge
           - hyperbilling-mcp
       force:

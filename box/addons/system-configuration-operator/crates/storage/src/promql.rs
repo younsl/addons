@@ -1,17 +1,3 @@
-//! Runs instant queries against a Prometheus-compatible HTTP API and is
-//! deliberately limited to that one read-only operation.
-//!
-//! Both Prometheus and Grafana Mimir are supported, since Mimir implements the
-//! same `/api/v1/query` contract. Two deployment differences are handled here
-//! so the same config works against either backend: the API path prefix
-//! (Prometheus serves `<base>/api/v1`, Mimir usually `<base>/prometheus/api/v1`;
-//! preflight probes both and pins whichever answers) and the tenant header
-//! (`X-Scope-OrgID`, which Mimir requires and Prometheus ignores).
-//!
-//! Queries are sent as POST with a form-encoded body rather than GET, because
-//! a generated `PromQL` expression is long enough to hit URL length limits in
-//! proxies that sit in front of either backend.
-
 use std::collections::BTreeMap;
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
@@ -21,31 +7,20 @@ use tracing::{debug, warn};
 
 use crate::alertmanager::{Preflight, snippet};
 
-/// The instant-query endpoint, appended after the resolved API prefix.
 const QUERY_PATH: &str = "/api/v1/query";
 
-/// The base-URL suffixes probed by preflight, in order: the empty prefix
-/// matches Prometheus and a Mimir URL that already includes the prefix,
-/// `/prometheus` matches a bare Mimir gateway or query-frontend URL.
 const API_PREFIXES: [&str; 2] = ["", "/prometheus"];
 
-/// The cheapest expression that exercises the full query path (routing,
-/// auth, tenant resolution) without reading any series.
 const PREFLIGHT_QUERY: &str = "vector(1)";
 
-/// Carries the Mimir tenant ID. It is ignored by Prometheus.
 const TENANT_HEADER: &str = "X-Scope-OrgID";
 
-/// One series of an instant-query result: its label set and the single value
-/// at the evaluation timestamp.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sample {
     pub labels: BTreeMap<String, String>,
     pub value: f64,
 }
 
-/// A query that failed. `status` is the HTTP status when the request
-/// completed, 0 otherwise.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
 pub struct QueryError {
@@ -53,21 +28,14 @@ pub struct QueryError {
     pub message: String,
 }
 
-/// Queries a Prometheus-compatible endpoint. Safe for concurrent use.
 pub struct Client {
     base: String,
     http: reqwest::Client,
     headers: BTreeMap<String, String>,
-    /// Pinned once by preflight and read on every query.
     prefix: RwLock<String>,
 }
 
 impl Client {
-    /// Builds a client targeting `base_url`, which may be a Prometheus server,
-    /// a Mimir query-frontend, or a Mimir gateway, with or without the
-    /// `/prometheus` API prefix. `tenant_id`, when non-empty, is sent as
-    /// `X-Scope-OrgID`. `headers` are extra static headers merged into every
-    /// request and win over the tenant header on a key collision.
     #[must_use]
     pub fn new(
         base_url: &str,
@@ -96,8 +64,6 @@ impl Client {
         }
     }
 
-    /// The full query endpoint currently in use. Before preflight runs it
-    /// reflects the first candidate prefix.
     #[must_use]
     pub fn endpoint(&self) -> String {
         let prefix = self
@@ -107,11 +73,7 @@ impl Client {
         format!("{}{}{QUERY_PATH}", self.base, *prefix)
     }
 
-    /// Resolves the API prefix and verifies the endpoint answers a trivial
-    /// query. A prefix is rejected and the next one tried only on 404 or 405,
-    /// the statuses a wrong path produces. Any other failure (connection
-    /// refused, 401, 500) is reported as-is, so a genuine auth or
-    /// connectivity problem is not misreported as a path problem.
+    /// Only 404 and 405 mean a wrong prefix. Any other failure is reported as it is.
     pub async fn preflight(&self) -> Result<Preflight, (Preflight, String)> {
         let mut last: Option<(Preflight, String)> = None;
         for prefix in API_PREFIXES {
@@ -160,9 +122,6 @@ impl Client {
         ))
     }
 
-    /// Runs one instant query and returns its result vector. A scalar result
-    /// is returned as a single label-less sample. An empty result is not an
-    /// error: the caller decides whether a node with no data is a problem.
     pub async fn query(&self, query: &str) -> Result<Vec<Sample>, QueryError> {
         self.query_at(&self.endpoint(), query).await
     }
@@ -182,9 +141,7 @@ impl Client {
         })?;
         let status = resp.status().as_u16();
         let status_text = resp.status().to_string();
-        // Prometheus and Mimir report a bad query as 400 with the reason in
-        // the JSON body, so the body is read before the status is judged: it
-        // carries the only actionable detail.
+        // A bad query comes back as 400 with the reason in the body.
         let body = resp.text().await.map_err(|err| QueryError {
             status,
             message: format!("read response from {endpoint}: {err}"),
@@ -224,7 +181,6 @@ impl Client {
     }
 }
 
-/// The JSON envelope Prometheus and Mimir both return.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct WireResponse {
@@ -244,8 +200,6 @@ struct WireData {
     result: serde_json::Value,
 }
 
-/// One vector element. `value` is `[<unix seconds>, "<value>"]`: the value is
-/// a JSON string, not a number, so NaN and Inf survive the encoding.
 #[derive(Debug, Deserialize)]
 struct WireSample {
     #[serde(default)]
@@ -253,9 +207,6 @@ struct WireSample {
     value: Vec<serde_json::Value>,
 }
 
-/// Converts a vector or scalar result into samples. Matrix and string results
-/// are rejected: every query this module sends is an instant query that must
-/// reduce to one value per series.
 fn decode_result(result_type: &str, raw: &serde_json::Value) -> Result<Vec<Sample>, String> {
     match result_type {
         "vector" => {
@@ -284,7 +235,6 @@ fn decode_result(result_type: &str, raw: &serde_json::Value) -> Result<Vec<Sampl
     }
 }
 
-/// Extracts the float from a `[timestamp, "value"]` pair.
 fn sample_value(pair: &[serde_json::Value]) -> Result<f64, String> {
     if pair.len() != 2 {
         return Err(format!(
@@ -305,7 +255,6 @@ fn sample_value(pair: &[serde_json::Value]) -> Result<f64, String> {
     }
 }
 
-/// Renders a Go-style double-quoted string literal.
 #[must_use]
 pub fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -323,8 +272,6 @@ pub fn quote(s: &str) -> String {
     out
 }
 
-/// Renders label equality matchers for a selector, `k="v"` joined by commas
-/// in key order, or an empty string.
 #[must_use]
 pub fn matchers(labels: &BTreeMap<String, String>) -> String {
     labels

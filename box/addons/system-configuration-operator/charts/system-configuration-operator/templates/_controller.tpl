@@ -48,15 +48,13 @@ spec:
       {{- end }}
       containers:
         - name: controller
-          image: {{ include "system-configuration-operator.image" $root | quote }}
-          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          image: {{ include "system-configuration-operator.image" (dict "root" $root "image" .image) | quote }}
+          imagePullPolicy: {{ .image.pullPolicy }}
           {{- with .extraEnvFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           env:
-            - name: CONTROLLERS
-              value: {{ join "," $.controllers | quote }}
             - name: LOG_LEVEL
               value: {{ $root.Values.logging.level | quote }}
             - name: LOG_FORMAT
@@ -88,6 +86,8 @@ spec:
               value: {{ $root.Values.leaderElection.retryPeriodSeconds | quote }}
             {{- end }}
             {{- if $.storage }}
+            - name: CONTROLLERS
+              value: {{ join "," (without $root.Values.controllers "node-configuration") | quote }}
             - name: STORAGE_CONFIG_FILE
               value: /etc/system-configuration-operator/storage.yaml
             - name: POD_UID

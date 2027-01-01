@@ -1,8 +1,3 @@
-//! Posts notifications about resize operations to the Alertmanager v2 API
-//! (`POST /api/v2/alerts`). Alerts are sent with only a `startsAt` timestamp,
-//! so Alertmanager auto-resolves them after its configured `resolve_timeout`:
-//! each resize is a one-shot event rather than a long-lived firing alert.
-
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -10,16 +5,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
 use tracing::warn;
 
-/// The Alertmanager v2 endpoint for posting alerts.
 const ALERTS_PATH: &str = "/api/v2/alerts";
-/// The Alertmanager v2 status endpoint used by the startup preflight check.
-/// `/-/healthy` only proves the process is up and is not served by Mimir,
-/// whose Alertmanager lives under the `/alertmanager` prefix; `/api/v2/status`
-/// exists on both and exercises the same API the alerts are posted to.
 const HEALTH_PATH: &str = "/api/v2/status";
 
-/// The outcome of a preflight check: the checked endpoint, the HTTP status
-/// (0 when the request never completed), and the request latency.
 #[derive(Debug, Clone)]
 pub struct Preflight {
     pub endpoint: String,
@@ -27,9 +15,7 @@ pub struct Preflight {
     pub latency: Duration,
 }
 
-/// Posts alerts to an Alertmanager v2 endpoint. Delivery is best-effort:
-/// failures are logged, never returned, so alerting never blocks or fails a
-/// reconcile.
+/// Best-effort: a failure is logged, never returned, so alerting never fails a reconcile.
 pub struct Client {
     base: String,
     endpoint: String,
@@ -39,13 +25,6 @@ pub struct Client {
 }
 
 impl Client {
-    /// Builds a client targeting `base_url` (e.g. `http://alertmanager:9093`).
-    /// `timeout` bounds each request. `extra_labels` are merged into every
-    /// alert's labels for routing; per-alert labels take precedence.
-    /// `dashboard_url_tmpl` is an optional URL template appended to each
-    /// alert's description as a Slack mrkdwn link; `{key}` placeholders are
-    /// substituted with the alert's labels. An empty template disables the
-    /// link.
     #[must_use]
     pub fn new(
         base_url: &str,
@@ -71,9 +50,6 @@ impl Client {
         }
     }
 
-    /// Performs a one-time connectivity check against the Alertmanager v2
-    /// status endpoint. It never mutates state; the caller decides what to do
-    /// with a failure.
     pub async fn preflight(&self) -> Result<Preflight, (Preflight, String)> {
         let endpoint = format!("{}{HEALTH_PATH}", self.base);
         let start = Instant::now();
@@ -104,10 +80,6 @@ impl Client {
         }
     }
 
-    /// Builds and posts a single alert. `severity` and `alertname` become
-    /// labels; `summary` and `description` become annotations (description is
-    /// omitted when empty). `labels` are per-alert identifying labels merged
-    /// on top of the client's static extra labels.
     pub async fn notify(
         &self,
         severity: &str,
@@ -167,7 +139,6 @@ impl Client {
     }
 }
 
-/// The JSON shape of a single Alertmanager v2 postable alert.
 #[derive(Debug, Serialize)]
 struct WireAlert {
     labels: BTreeMap<String, String>,
@@ -177,8 +148,6 @@ struct WireAlert {
     starts_at: String,
 }
 
-/// Substitutes `{key}` placeholders in `tmpl` with the matching label values.
-/// Placeholders without a matching label are left untouched.
 fn render_dashboard_url(tmpl: &str, labels: &BTreeMap<String, String>) -> String {
     let mut out = tmpl.to_string();
     for (k, v) in labels {
@@ -187,7 +156,6 @@ fn render_dashboard_url(tmpl: &str, labels: &BTreeMap<String, String>) -> String
     out
 }
 
-/// Trims a response body down to a loggable length.
 pub(crate) fn snippet(body: &str, limit: usize) -> String {
     let s = body.trim();
     if s.len() > limit {

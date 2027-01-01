@@ -1,20 +1,13 @@
-//! Renders durations and sizes the way the Go version printed them, so log
-//! lines, CLI tables, and annotation values stay byte-for-byte comparable.
-
 use std::fmt::Write as _;
 use std::time::Duration;
 
-/// Renders a duration in Go's `time.Duration` syntax (`1h30m0s`, `10s`,
-/// `500ms`), which is what the config file uses and what every log line
-/// printed before the port.
 #[must_use]
 pub fn go_duration(d: Duration) -> String {
     if d.is_zero() {
         return "0s".to_string();
     }
     if d < Duration::from_secs(1) {
-        // Go picks the largest unit that keeps a non-zero integer part and
-        // prints the remainder as a trimmed fraction: 436.421432ms, 1.5µs.
+        // Go prints the largest unit with a non-zero integer part: 436.421432ms, 1.5µs.
         let nanos = d.as_nanos();
         let (unit, scale) = if nanos >= 1_000_000 {
             ("ms", 1_000_000)
@@ -59,7 +52,6 @@ pub fn go_duration(d: Duration) -> String {
     out
 }
 
-/// Rounds to the nearest multiple of `unit`, like Go's `Duration.Round`.
 #[must_use]
 pub fn round_duration(d: Duration, unit: Duration) -> Duration {
     if unit.is_zero() {
@@ -72,8 +64,6 @@ pub fn round_duration(d: Duration, unit: Duration) -> Duration {
     Duration::from_nanos(u64::try_from(rounded).unwrap_or(u64::MAX))
 }
 
-/// Renders a byte count in the binary units Kubernetes capacities are written
-/// in, so a column lines up with what kubectl shows.
 #[must_use]
 pub fn human_bytes(b: i64) -> String {
     const UNIT: i64 = 1024;

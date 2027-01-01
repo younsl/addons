@@ -1,18 +1,9 @@
-//! Consistency checks over the fully loaded `Config`. They run once at the end
-//! of `load`, after every raw value has been parsed, so each rule can assume
-//! typed fields (durations, GiB sizes) are already populated.
-//!
-//! Only a missing `region` fails. Every other rule replaces an invalid value
-//! with its default, clamps it into range, or turns off the feature that
-//! cannot work, and records why in `Config::warnings`.
-
 use std::time::Duration;
 
 use super::parse::is_label_name;
 use super::{
-    ANNOTATE_ON_ALL, ANNOTATE_ON_FAILURE, ANNOTATE_ON_SUCCESS, Config, ConfigError, Fixes,
-    NOTIFY_ON_ALL, NOTIFY_ON_FAILURE, NOTIFY_ON_SUCCESS, OrphanPvcCleanup,
-    ThroughputRecommendation,
+    ANNOTATE_ON_ALL, ANNOTATE_ON_FAILURE, ANNOTATE_ON_SUCCESS, Config, Fixes, NOTIFY_ON_ALL,
+    NOTIFY_ON_FAILURE, NOTIFY_ON_SUCCESS, OrphanPvcCleanup, ThroughputRecommendation,
 };
 use crate::humanize::go_duration;
 
@@ -21,7 +12,6 @@ const MIN_SSM_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_DELETIONS_PER_PASS: usize = 100;
 const MIN_FINAL_SNAPSHOT_TTL: Duration = Duration::from_hours(1);
 
-/// Raises `value` to `min` and records it.
 fn at_least(fx: &mut Fixes, name: &str, value: &mut Duration, min: Duration, why: &str) {
     if *value < min {
         fx.push(format!(
@@ -34,7 +24,6 @@ fn at_least(fx: &mut Fixes, name: &str, value: &mut Duration, min: Duration, why
     }
 }
 
-/// Replaces a zero duration with `default` and records it.
 fn non_zero(fx: &mut Fixes, name: &str, value: &mut Duration, default: Duration) {
     if value.is_zero() {
         fx.push(format!(
@@ -46,10 +35,7 @@ fn non_zero(fx: &mut Fixes, name: &str, value: &mut Duration, default: Duration)
 }
 
 impl Config {
-    pub(super) fn sanitize(&mut self, fx: &mut Fixes) -> Result<(), ConfigError> {
-        if self.region.is_empty() {
-            return Err(ConfigError::Invalid("region is required".into()));
-        }
+    pub(super) fn sanitize(&mut self, fx: &mut Fixes) {
         non_zero(
             fx,
             "reconcileInterval",
@@ -133,7 +119,6 @@ impl Config {
         }
         self.throughput_recommendation.sanitize(fx);
         self.orphan_pvc_cleanup.sanitize(fx);
-        Ok(())
     }
 }
 
@@ -156,8 +141,6 @@ impl ThroughputRecommendation {
 }
 
 impl OrphanPvcCleanup {
-    /// Durations are raised to their floor, the per-pass cap is clamped, and
-    /// unknown reasons are dropped.
     fn sanitize(&mut self, fx: &mut Fixes) {
         at_least(
             fx,

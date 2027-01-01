@@ -1,9 +1,4 @@
-//! The pure decision: one node's observation in, a recommendation out.
-
-/// EBS gp3 provisioning limits. gp3 is the only volume type this module
-/// recommends for, because it is the only one where throughput is provisioned
-/// independently: gp2 derives throughput from volume size, and io1/io2 derive
-/// it from provisioned IOPS.
+/// gp3 is the only type with throughput provisioned on its own.
 pub const VOLUME_TYPE_GP3: &str = "gp3";
 
 pub const GP3_MIN_THROUGHPUT_MIBPS: i32 = 125;
@@ -11,34 +6,22 @@ pub const GP3_MAX_THROUGHPUT_MIBPS: i32 = 1000;
 const GP3_MIN_IOPS: i32 = 3000;
 const GP3_MAX_IOPS: i32 = 16000;
 
-/// Encodes the AWS rule that a gp3 volume may provision at most 0.25 MiB/s of
-/// throughput per provisioned IOPS. Throughput therefore cannot be raised
-/// past IOPS/4, which is why a throughput recommendation must carry an IOPS
-/// recommendation with it.
+/// AWS allows at most 0.25 MiB/s per provisioned IOPS.
 const GP3_IOPS_PER_MIBPS: i32 = 4;
 
-/// Unit conversion. `DescribeInstanceTypes` reports instance EBS bandwidth
-/// in MB/s (decimal megabytes), while gp3 throughput is provisioned in MiB/s
-/// (binary mebibytes). Comparing the two directly overstates the instance's
-/// headroom by about 4.9%.
 const BYTES_PER_MB: f64 = 1_000_000.0;
 const BYTES_PER_MIB: f64 = 1_048_576.0;
 
-/// Converts decimal MB/s to binary MiB/s.
 #[must_use]
 pub fn mbps_to_mibps(mbps: f64) -> f64 {
     mbps * BYTES_PER_MB / BYTES_PER_MIB
 }
 
-/// Recommendation actions, published as the recommendation annotation.
 pub const ACTION_INCREASE: &str = "increase";
 pub const ACTION_DECREASE: &str = "decrease";
 pub const ACTION_NONE: &str = "none";
 pub const ACTION_UNKNOWN: &str = "unknown";
 
-/// Reasons explaining an action, published as the
-/// throughput-recommendation-reason annotation. Every `ACTION_UNKNOWN`
-/// carries one of the non-fitted reasons.
 pub const REASON_FITS: &str = "observed_peak_within_provisioned";
 pub const REASON_BELOW_PROVISIONED: &str = "observed_peak_far_below_provisioned";
 pub const REASON_ABOVE_PROVISIONED: &str = "observed_peak_above_provisioned";
@@ -52,57 +35,32 @@ pub const REASON_NO_VOLUME: &str = "no_attached_volume";
 pub const REASON_NOT_EC2_NODE: &str = "not_an_ec2_node";
 pub const REASON_NO_METRICS: &str = "no_metrics_for_node";
 
-/// The tunables of the decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
-    /// Added on top of the observed peak so the recommendation leaves room
-    /// above measured demand.
     pub headroom_percent: i32,
-    /// Quantizes the recommendation and provides the hysteresis that keeps it
-    /// from flapping: a decrease is only recommended when the target is at
-    /// least one full step below the current value.
     pub step_mibps: i32,
-    /// A floor below which no recommendation is made, never less than the gp3
-    /// minimum of 125.
     pub min_throughput_mibps: i32,
-    /// A ceiling, never more than the gp3 maximum of 1000.
     pub max_throughput_mibps: i32,
-    /// How many data points the observation window must contain before a
-    /// recommendation is trusted.
     pub min_samples: usize,
 }
 
-/// Everything the decision needs about one node's volume.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Input {
     pub volume_type: String,
     pub current_throughput_mibps: i32,
     pub current_iops: i32,
-    /// The observed peak throughput of the node in MiB/s (the configured
-    /// quantile over the observation window, not the mean).
     pub peak_mibps: f64,
-    /// How many data points backed `peak_mibps`.
     pub samples: usize,
-    /// The instance type's EBS bandwidth ceiling in MiB/s. Zero means
-    /// unknown, in which case no instance clamp is applied.
     pub instance_max_mibps: f64,
-    /// The bandwidth the instance sustains indefinitely, in MiB/s. Zero means
-    /// unknown. It does not clamp the recommendation, but it is reported.
     pub instance_baseline_mibps: f64,
 }
 
-/// The outcome of one node's evaluation.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Decision {
     pub action: String,
     pub reason: String,
-    /// Only meaningful when `action` is increase or decrease.
-    /// `recommended_iops` equals the current IOPS unless the gp3
-    /// throughput-to-IOPS ratio forces an IOPS bump as well.
     pub recommended_throughput_mibps: i32,
     pub recommended_iops: i32,
-    /// The observed demand asked for more throughput than the recommendation
-    /// grants, because a ceiling intervened. `reason` names the ceiling.
     pub capped: bool,
 }
 
@@ -116,8 +74,6 @@ impl Decision {
     }
 }
 
-/// Turns one node's observation into a recommendation. It is pure: no clock,
-/// no I/O, no AWS.
 #[must_use]
 pub fn decide(input: &Input, s: &Settings) -> Decision {
     if input.volume_type != VOLUME_TYPE_GP3 {
@@ -126,9 +82,7 @@ pub fn decide(input: &Input, s: &Settings) -> Decision {
     if input.samples < s.min_samples {
         return Decision::unknown(REASON_INSUFFICIENT_DATA);
     }
-    // A NaN peak reaches here when the query returned a value for the node
-    // but the underlying series had no data in the window. Treating it as
-    // zero would recommend the floor; it is missing data, not idleness.
+    // NaN means missing data, not idleness.
     if !input.peak_mibps.is_finite() || input.peak_mibps < 0.0 {
         return Decision::unknown(REASON_INSUFFICIENT_DATA);
     }
@@ -159,9 +113,6 @@ pub fn decide(input: &Input, s: &Settings) -> Decision {
         d.reason = REASON_BELOW_PROVISIONED.into();
     } else {
         d.action = ACTION_NONE.into();
-        // Nothing to change, so the recommendation is the current
-        // provisioning. Reporting the computed target here would read as a
-        // pending change.
         d.reason = if capped { cap_reason } else { REASON_FITS }.into();
         d.recommended_throughput_mibps = input.current_throughput_mibps;
         d.recommended_iops = input.current_iops;
@@ -169,9 +120,6 @@ pub fn decide(input: &Input, s: &Settings) -> Decision {
     d
 }
 
-/// Resolves the effective floor and ceiling of a recommendation: the
-/// configured range, tightened to the gp3 limits and to what the instance
-/// type can actually drive. The reason names whichever ceiling is binding.
 fn bounds(s: &Settings, instance_max_mibps: f64) -> (i32, i32, &'static str) {
     let mut floor = s.min_throughput_mibps.max(GP3_MIN_THROUGHPUT_MIBPS);
     let mut ceiling = GP3_MAX_THROUGHPUT_MIBPS;
@@ -179,8 +127,6 @@ fn bounds(s: &Settings, instance_max_mibps: f64) -> (i32, i32, &'static str) {
     if s.max_throughput_mibps > 0 && s.max_throughput_mibps < ceiling {
         ceiling = s.max_throughput_mibps;
     }
-    // The instance clamp is checked last and reported only when it is
-    // strictly tighter than the volume-side ceiling.
     if instance_max_mibps > 0.0 {
         #[allow(clippy::cast_possible_truncation)]
         let instance_ceiling = instance_max_mibps.floor() as i32;
@@ -189,23 +135,18 @@ fn bounds(s: &Settings, instance_max_mibps: f64) -> (i32, i32, &'static str) {
             cap_reason = REASON_INSTANCE_BANDWIDTH_CAP;
         }
     }
-    // A misconfigured range (floor above ceiling) collapses to the ceiling.
     if floor > ceiling {
         floor = ceiling;
     }
     (floor, ceiling, cap_reason)
 }
 
-/// Returns the IOPS the recommended throughput needs. IOPS is never
-/// recommended downward here: it is a separate dimension with its own demand
-/// signal.
+/// Never recommends fewer IOPS, which have a demand signal of their own.
 fn required_iops(throughput_mibps: i32, current_iops: i32) -> i32 {
     let needed = throughput_mibps * GP3_IOPS_PER_MIBPS;
     current_iops.max(needed).clamp(GP3_MIN_IOPS, GP3_MAX_IOPS)
 }
 
-/// Rounds `v` up to the next multiple of `step`. A non-positive step means no
-/// quantization.
 #[allow(clippy::cast_possible_truncation)]
 fn ceil_to_step(v: f64, step: i32) -> i32 {
     if step <= 0 {
@@ -272,10 +213,8 @@ mod tests {
         assert_eq!(d.recommended_throughput_mibps, 125);
         assert_eq!(d.recommended_iops, 4000, "IOPS never lowered");
 
-        // Less than one full step of slack: hysteresis keeps it at none.
         let d = decide(&input(50.0, 200, 3000), &s);
         assert_eq!(d.action, ACTION_NONE);
-        // Exactly one step of slack is enough for a decrease.
         assert_eq!(decide(&input(50.0, 250, 3000), &s).action, ACTION_DECREASE);
 
         let d = decide(&input(900.0, 500, 3000), &s);

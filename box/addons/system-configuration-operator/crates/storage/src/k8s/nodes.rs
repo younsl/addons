@@ -1,8 +1,3 @@
-//! Reads in-cluster Kubernetes Nodes and writes annotations back to them. It
-//! is deliberately limited to list and annotate: the recommender publishes
-//! advice on the Node and never taints, drains, or otherwise changes a Node's
-//! scheduling state. The resizer's protective cordon lives in `cordon`.
-
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
@@ -12,46 +7,27 @@ use kube::api::{ListParams, Patch, PatchParams};
 
 use super::{annotation_patch, from_k8s_time};
 
-/// Well-known Node labels the recommender reads instead of calling AWS. Both
-/// are set by the AWS cloud provider and by Karpenter.
 const INSTANCE_TYPE_LABEL: &str = "node.kubernetes.io/instance-type";
 const ZONE_LABEL: &str = "topology.kubernetes.io/zone";
 
-/// The providerID scheme of an EC2-backed Node
-/// (`aws:///<availability-zone>/<instance-id>`).
 const AWS_PROVIDER_PREFIX: &str = "aws://";
 
-/// The page size of every list request, so a large cluster never issues one
-/// unbounded request.
 pub(crate) const PAGE_SIZE: u32 = 500;
 
-/// The subset of a Kubernetes Node the recommender needs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Node {
     pub name: String,
-    /// Identifies the live Node object, so an Event recorded against it is
-    /// associated with this instance of the Node rather than a recycled name.
     pub uid: String,
-    /// The EC2 instance ID parsed from `spec.providerID`. Empty when the Node
-    /// is not EC2-backed (e.g. Fargate) or has no providerID yet.
     pub instance_id: String,
     pub instance_type: String,
     pub zone: String,
-    /// The Node's creation timestamp. It bounds how much history the node can
-    /// possibly have.
     pub created_at: Option<DateTime<Utc>>,
-    /// The Node's current annotation set, used to skip a patch when nothing
-    /// changed.
     pub annotations: BTreeMap<String, String>,
 }
 
-/// The subset of Kubernetes Node operations the recommender depends on.
 #[async_trait]
 pub trait NodeApi: Send + Sync {
-    /// Lists every Node matching `label_selector` (empty selects all).
     async fn list(&self, label_selector: &str) -> Result<Vec<Node>, String>;
-    /// Writes `set` and deletes `remove` from the Node's annotations in one
-    /// request.
     async fn annotate(
         &self,
         name: &str,
@@ -60,7 +36,6 @@ pub trait NodeApi: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// The kube-backed Node client.
 pub struct KubeNodes(kube::Api<K8sNode>);
 
 impl KubeNodes {
@@ -92,9 +67,7 @@ impl NodeApi for KubeNodes {
         }
     }
 
-    /// A merge patch is used rather than an update so concurrent writers (the
-    /// cluster autoscaler, Karpenter, CSI drivers) never lose their own
-    /// annotations to a stale resourceVersion.
+    /// A merge patch, so concurrent writers never lose their annotations to a stale resourceVersion.
     async fn annotate(
         &self,
         name: &str,
@@ -134,9 +107,6 @@ fn from_k8s_node(n: &K8sNode) -> Node {
     }
 }
 
-/// Extracts the EC2 instance ID from a Node providerID such as
-/// `aws:///ap-northeast-2a/i-0abc123`. Returns an empty string for any other
-/// scheme or shape, which callers treat as "not an EC2 node".
 #[must_use]
 pub fn instance_id_from_provider_id(provider_id: &str) -> String {
     let Some(rest) = provider_id.strip_prefix(AWS_PROVIDER_PREFIX) else {

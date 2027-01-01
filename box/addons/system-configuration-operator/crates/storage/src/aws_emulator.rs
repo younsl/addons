@@ -1,7 +1,3 @@
-//! Exercises the EC2 root volume growth path against AWS Emulator through the
-//! real AWS SDK clients. Every test is ignored by default, `make emulator-test`
-//! starts the emulator and runs them.
-
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -29,8 +25,7 @@ fn region() -> String {
     std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".into())
 }
 
-/// Refuses to run unless the SDK endpoint is a loopback emulator, so these
-/// tests can never launch instances in a real account.
+/// These tests must never launch instances in a real account.
 fn require_emulator() {
     let endpoint = std::env::var("AWS_ENDPOINT_URL").unwrap_or_default();
     assert!(
@@ -106,7 +101,6 @@ async fn launch(
     id
 }
 
-/// `RunInstances` answers `pending`, and discovery only sees running instances.
 async fn wait_running(ec2: &aws_sdk_ec2::Client, instance_id: &str) {
     for _ in 0..60 {
         let out = ec2
@@ -367,8 +361,6 @@ async fn run_script_reports_guest_output_and_failures() {
     );
 }
 
-/// The emulated guest shell has no `df`, `growpart`, or `xfs_growfs`, so the
-/// filesystem side is scripted while EC2 is the emulator.
 #[tokio::test]
 #[ignore = "needs AWS Emulator, run `make emulator-test`"]
 async fn reconcile_grows_a_tagged_instance_end_to_end() {

@@ -1,7 +1,3 @@
-//! Reads claims, `StatefulSets`, and `StorageClasses`, patches claim sizes,
-//! and writes autoscaler status. The conversions from Kubernetes objects into
-//! the policy inputs live here too, so the reconciler only sees `Claim`s.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::Hash;
 use std::sync::Arc;
@@ -22,11 +18,8 @@ use crate::autoscaler::persistent_volume_claim::crd::{
 use crate::autoscaler::persistent_volume_claim::policy::Claim;
 use crate::autoscaler::{FIELD_MANAGER, quantity_bytes};
 
-/// What the reconciler needs from the Kubernetes API. Reads return shared
-/// handles to cached objects rather than copies.
 #[async_trait]
 pub trait ClaimApi: Send + Sync {
-    /// Resolves once every read is served from a complete cache.
     async fn ready(&self) -> Result<(), String> {
         Ok(())
     }
@@ -52,12 +45,9 @@ pub trait ClaimApi: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// Argo CD's annotation-based resource tracking, `<app>:<group>/<kind>:<ns>/<name>`.
 pub const ARGOCD_TRACKING_ANNOTATION: &str = "argocd.argoproj.io/tracking-id";
 
-/// The Application name in a tracking annotation value, when it is a valid
-/// DNS-1123 subdomain. Anything else is ignored, so an oversized or crafted
-/// annotation never reaches the cache, status, or Events.
+/// A crafted annotation never reaches the status or Events.
 #[must_use]
 pub fn tracking_app(id: &str) -> Option<&str> {
     let app = id.split(':').next()?;
@@ -77,7 +67,6 @@ pub fn tracking_app(id: &str) -> Option<&str> {
     valid.then_some(app)
 }
 
-/// The Argo CD Application tracking `pvc`, from its tracking annotation.
 fn tracked_by(pvc: &PersistentVolumeClaim) -> Option<String> {
     let id = pvc
         .metadata
@@ -87,21 +76,15 @@ fn tracked_by(pvc: &PersistentVolumeClaim) -> Option<String> {
     tracking_app(id).map(str::to_string)
 }
 
-/// Marks the class a claim without `storageClassName` gets.
 pub const DEFAULT_CLASS_ANNOTATION: &str = "storageclass.kubernetes.io/is-default-class";
 
-/// Every `StorageClass` by name with its `allowVolumeExpansion`, and the
-/// default class.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StorageClasses {
     pub expandable: BTreeMap<String, bool>,
     pub default: Option<String>,
 }
 
-/// Why `target` cannot be grown, one line per `StorageClass`: a claim or a
-/// `volumeClaimTemplate` whose class is missing or does not set
-/// `allowVolumeExpansion`. Empty when every class allows expansion. Checking
-/// the templates catches a class before the first claim exists.
+/// Checking the templates catches a class before the first claim exists.
 #[must_use]
 pub fn expansion_blockers(
     target: &ClaimTargetRef,
@@ -155,8 +138,6 @@ pub fn expansion_blockers(
         .collect()
 }
 
-/// The kube-backed implementation: reads come from the watch caches, writes
-/// go to the API server.
 pub struct KubeClaims {
     client: Client,
     caches: Caches,
@@ -169,7 +150,6 @@ impl KubeClaims {
     }
 }
 
-/// The objects of `store` in `namespace`.
 #[allow(clippy::unused_async)]
 async fn in_namespace<K>(store: &Store<K>, namespace: &str) -> Result<Vec<Arc<K>>, String>
 where
@@ -264,8 +244,6 @@ impl ClaimApi for KubeClaims {
     }
 }
 
-/// The claim names a `StatefulSet` owns: `<template>-<statefulset>-<ordinal>`
-/// for each of its `volumeClaimTemplates`, among `claims`.
 fn stateful_set_claims(sts: &StatefulSet, claims: &[String]) -> BTreeSet<String> {
     let name = sts.metadata.name.as_deref().unwrap_or_default();
     let prefixes: Vec<String> = sts
@@ -289,8 +267,6 @@ fn stateful_set_claims(sts: &StatefulSet, claims: &[String]) -> BTreeSet<String>
         .collect()
 }
 
-/// The claims `target` names, or why the target does not exist. A
-/// `StatefulSet` that has not created a claim yet names none.
 pub fn resolve(
     target: &ClaimTargetRef,
     claims: &[String],
@@ -314,7 +290,6 @@ pub fn resolve(
     }
 }
 
-/// Resize states the external resizer and kubelet report on a claim.
 const RESIZE_CONDITIONS: [&str; 4] = [
     "Resizing",
     "FileSystemResizePending",
@@ -327,7 +302,6 @@ fn storage_of(map: Option<&BTreeMap<String, Quantity>>) -> Option<f64> {
         .and_then(|q| quantity_bytes(q).ok())
 }
 
-/// Why a previous resize of `pvc` has not finished, if it has not.
 fn resizing(pvc: &PersistentVolumeClaim) -> Option<String> {
     let status = pvc.status.as_ref()?;
     if let Some(c) = status
@@ -354,7 +328,6 @@ fn resizing(pvc: &PersistentVolumeClaim) -> Option<String> {
         .then(|| format!("requested {requested:.0} bytes, capacity {capacity:.0} bytes"))
 }
 
-/// The policy input for `pvc`.
 #[must_use]
 pub fn claim(pvc: &PersistentVolumeClaim, classes: &StorageClasses) -> Claim {
     let storage_class = pvc
@@ -445,7 +418,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// An in-memory cluster for reconciler tests.
     #[derive(Default)]
     pub(crate) struct Fake {
         pub(crate) autoscalers: Vec<PersistentVolumeClaimAutoscaler>,

@@ -1,7 +1,3 @@
-//! Watch caches of the objects every reconcile reads. One watch per kind
-//! replaces a list per autoscaler per pass, and each object is cut down to
-//! the fields the controller reads before it is stored.
-
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -20,7 +16,6 @@ use tracing::warn;
 use crate::autoscaler::persistent_volume_claim::api::{ARGOCD_TRACKING_ANNOTATION, tracking_app};
 use crate::autoscaler::persistent_volume_claim::crd::PersistentVolumeClaimAutoscaler;
 
-/// The cached objects, cluster-wide.
 #[derive(Clone)]
 pub struct Caches {
     pub claims: Store<PersistentVolumeClaim>,
@@ -30,7 +25,6 @@ pub struct Caches {
 }
 
 impl Caches {
-    /// Starts one watch per kind. Each runs until `shutdown` fires.
     #[must_use]
     pub fn start(client: &Client, shutdown: &CancellationToken) -> Self {
         Self {
@@ -43,9 +37,6 @@ impl Caches {
 }
 
 impl Caches {
-    /// Resolves once every cache holds its first full list. Called by one
-    /// task before the controller starts: a store wakes only one of several
-    /// concurrent `wait_until_ready` callers.
     pub async fn wait_ready(&self) -> Result<(), String> {
         let err = |e: reflector::store::WriterDropped| format!("watch cache: {e}");
         self.claims.wait_until_ready().await.map_err(err)?;
@@ -83,7 +74,6 @@ where
     reader
 }
 
-/// Keeps the identity a store needs and drops the rest of the metadata.
 fn identity(meta: &ObjectMeta) -> ObjectMeta {
     ObjectMeta {
         name: meta.name.clone(),
@@ -95,8 +85,6 @@ fn identity(meta: &ObjectMeta) -> ObjectMeta {
     }
 }
 
-/// Keeps the class, the requested size, the resize state, and the Argo CD
-/// tracking annotation.
 pub fn strip_claim(pvc: &mut PersistentVolumeClaim) {
     let tracking = pvc
         .metadata
@@ -126,7 +114,6 @@ pub fn strip_claim(pvc: &mut PersistentVolumeClaim) {
     }
 }
 
-/// Keeps the name and class of each claim template.
 pub fn strip_stateful_set(sts: &mut StatefulSet) {
     sts.metadata = identity(&sts.metadata);
     let templates = sts
@@ -155,7 +142,6 @@ pub fn strip_stateful_set(sts: &mut StatefulSet) {
     sts.status = None;
 }
 
-/// Keeps `allowVolumeExpansion` and the default-class marker.
 pub fn strip_class(sc: &mut StorageClass) {
     let mut metadata = identity(&sc.metadata);
     metadata.annotations = sc.metadata.annotations.as_ref().and_then(|a| {
@@ -174,7 +160,6 @@ pub fn strip_class(sc: &mut StorageClass) {
     };
 }
 
-/// Keeps the spec, which overlap detection reads.
 pub fn strip_autoscaler(pvca: &mut PersistentVolumeClaimAutoscaler) {
     pvca.metadata = identity(&pvca.metadata);
     pvca.status = None;

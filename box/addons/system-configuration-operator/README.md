@@ -19,7 +19,7 @@ Components, state, and the path of a change are in [Architecture](docs/architect
 
 ## Features
 
-Only node configuration runs by default. The `controllers` chart value turns on the rest, and RBAC follows it.
+Node configuration and storage both run by default, and nothing changes until you create a resource. The `controllers` chart value picks the controllers, and RBAC follows it.
 
 ### Volume Autoscaling
 
@@ -40,7 +40,9 @@ Only node configuration runs by default. The `controllers` chart value turns on 
 ## Quick Start
 
 ```bash
-helm upgrade --install system-configuration-operator oci://ghcr.io/younsl/charts/system-configuration-operator --namespace kube-system
+helm upgrade --install system-configuration-operator \
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --namespace kube-system
 ```
 
 ```yaml
@@ -56,7 +58,7 @@ spec:
         mode: "4750"
 ```
 
-Volume autoscaling needs `storage.region` and, for root volumes, an [IAM role](docs/storage/installation.md).
+Root volumes need an [IAM role](docs/storage/installation.md), and claims need `storage.metrics.url`.
 
 ```yaml
 apiVersion: storage.system-configuration-operator.sh/v1alpha1

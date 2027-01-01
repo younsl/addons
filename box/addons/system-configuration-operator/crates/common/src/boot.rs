@@ -1,6 +1,3 @@
-//! The process plumbing of both binaries: the shared flags, logging, the
-//! shutdown signal, and the health and metrics server around the work loop.
-
 use std::future::Future;
 use std::sync::Arc;
 
@@ -15,7 +12,7 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use crate::telemetry::server::{self, Health};
 
-/// Flags the controller and the agent share, each backed by an environment
+/// Flags every binary takes, each backed by an environment
 /// variable so the Helm chart configures the binary through `env`.
 #[derive(Args, Debug, Clone)]
 pub struct CommonArgs {
@@ -32,7 +29,6 @@ pub struct CommonArgs {
     pub http_port: u16,
 }
 
-/// What a binary knows about its own build.
 #[derive(Clone, Copy, Debug)]
 pub struct Build {
     pub name: &'static str,
@@ -53,9 +49,6 @@ impl Build {
     };
 }
 
-/// Runs `work` until it ends or a shutdown signal arrives, and exits the
-/// process with 1 when it fails. `work` registers its metrics before the
-/// server starts and returns the loop to run.
 pub async fn start<F, Fut>(build: &Build, common: &CommonArgs, work: F)
 where
     F: FnOnce(Client, &mut Registry, CancellationToken) -> Fut,

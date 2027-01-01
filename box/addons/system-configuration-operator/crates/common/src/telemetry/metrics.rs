@@ -1,5 +1,3 @@
-//! Prometheus metrics the controller and the agent both expose.
-
 use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::Family;
@@ -20,23 +18,25 @@ struct BuildLabels {
     rust_version: &'static str,
 }
 
-/// Reconciles of the controller or runs of the agent by result, next to the
-/// build information of the binary.
+pub fn register_build(registry: &mut Registry, name: &str, build: &Build) {
+    registry.register(
+        name,
+        "Build information",
+        Info::new(BuildLabels {
+            version: build.version,
+            revision: build.commit,
+            rust_version: build.rustc_version,
+        }),
+    );
+}
+
 #[derive(Clone, Default)]
 pub struct Reconciles(Family<ReconcileLabels, Counter>);
 
 impl Reconciles {
     pub fn new(registry: &mut Registry, build: &Build) -> Self {
         let reconciles = Self::default();
-        registry.register(
-            "node_configuration_build",
-            "Build information",
-            Info::new(BuildLabels {
-                version: build.version,
-                revision: build.commit,
-                rust_version: build.rustc_version,
-            }),
-        );
+        register_build(registry, "node_configuration_build", build);
         registry.register(
             "node_configuration_reconcile",
             "Reconciles in the controller and runs in the agent by result",

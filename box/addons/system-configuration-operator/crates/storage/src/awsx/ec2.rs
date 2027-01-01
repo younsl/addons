@@ -1,5 +1,3 @@
-//! Instance discovery and the mutating volume operations the resizer needs.
-
 use std::time::{Duration, Instant};
 
 use aws_sdk_ec2::types::{Filter, Instance as SdkInstance};
@@ -7,13 +5,9 @@ use chrono::{DateTime, Utc};
 
 use super::{ApiError, Clients, Instance, ModifySpec, VolumeModification};
 
-/// Volume IDs per `DescribeVolumes` call.
 const VOLUME_BATCH: usize = 100;
 
 impl Clients {
-    /// Returns every running instance in the account/region, resolving each
-    /// instance's root EBS volume ID and current size. Which of them are
-    /// resized is decided by the `InstanceVolumeAutoscalers`.
     pub async fn describe_target_instances(&self) -> Result<Vec<Instance>, ApiError> {
         let ec2_filters = vec![
             Filter::builder()
@@ -61,8 +55,6 @@ impl Clients {
         Ok(instances)
     }
 
-    /// The size of each volume in GiB, read in batches rather than one call
-    /// per volume.
     async fn volume_sizes(
         &self,
         volume_ids: &[String],
@@ -93,9 +85,6 @@ impl Clients {
         Ok(sizes)
     }
 
-    /// Requests the changes in `spec` for the given EBS volume in a single
-    /// EC2 call. Zero-valued spec fields are omitted from the request, so a
-    /// size-only spec behaves exactly as a plain size change.
     pub async fn modify_volume(&self, volume_id: &str, spec: ModifySpec) -> Result<(), ApiError> {
         let throughput = (spec.throughput_mibps > 0).then_some(spec.throughput_mibps);
         let iops = (spec.iops > 0).then_some(spec.iops);
@@ -111,19 +100,13 @@ impl Clients {
             })
     }
 
-    /// Returns the most recent modification for a volume, or `None` if the
-    /// volume has never been modified.
     pub async fn describe_last_modification(
         &self,
         volume_id: &str,
     ) -> Result<Option<VolumeModification>, ApiError> {
         let out = match self.ec2.describe_volumes_modifications(volume_id).await {
             Ok(out) => out,
-            // A volume that has never been modified has no modification
-            // history, and EC2 signals this with an
-            // InvalidVolumeModification.NotFound error rather than an empty
-            // result. Treat it as "no modification" so a never-resized volume
-            // is not stuck failing the cooldown check.
+            // EC2 reports a volume without any modification as an error, not as an empty result.
             Err(e) if e.code.as_deref() == Some("InvalidVolumeModification.NotFound") => {
                 return Ok(None);
             }
@@ -146,9 +129,6 @@ impl Clients {
         }))
     }
 
-    /// Polls until the volume modification reaches `optimizing` or
-    /// `completed` (filesystem extension is safe from optimizing onward), or
-    /// the timeout elapses.
     pub async fn wait_for_modification(
         &self,
         volume_id: &str,
@@ -178,7 +158,6 @@ impl Clients {
     }
 }
 
-/// Converts an SDK timestamp to chrono.
 pub(super) fn to_chrono(t: &aws_smithy_types::DateTime) -> Option<DateTime<Utc>> {
     DateTime::from_timestamp(t.secs(), t.subsec_nanos())
 }

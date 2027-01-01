@@ -1,9 +1,3 @@
-//! Posts annotations about resize operations to the Grafana HTTP API
-//! (`POST /api/annotations`). Annotations are tag-based and global (no
-//! dashboard UID), so any dashboard that subscribes to the configured tags
-//! renders the resize markers. A completed resize is a region annotation
-//! spanning its duration; a failure is a point annotation.
-
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
@@ -15,9 +9,7 @@ use crate::alertmanager::{Preflight, snippet};
 const ANNOTATIONS_PATH: &str = "/api/annotations";
 const HEALTH_PATH: &str = "/api/health";
 
-/// Posts annotations to a Grafana endpoint. Delivery is best-effort: failures
-/// are logged, never returned, so annotating never blocks or fails a
-/// reconcile.
+/// Best-effort: a failure is logged, never returned, so annotating never fails a reconcile.
 pub struct Client {
     base: String,
     endpoint: String,
@@ -27,10 +19,6 @@ pub struct Client {
 }
 
 impl Client {
-    /// Builds a client targeting `base_url`. `token` is a Grafana service
-    /// account token sent as a Bearer credential. `base_tags` are merged into
-    /// every annotation's tags and are what dashboards subscribe to;
-    /// per-annotation tags are appended after them.
     #[must_use]
     pub fn new(base_url: &str, token: &str, timeout: Duration, base_tags: Vec<String>) -> Self {
         let timeout = if timeout.is_zero() {
@@ -59,9 +47,6 @@ impl Client {
         }
     }
 
-    /// Performs a one-time health check against the Grafana health endpoint.
-    /// The token is sent so the request also exercises the auth path, though
-    /// `/api/health` itself does not require authentication.
     pub async fn preflight(&self) -> Result<Preflight, (Preflight, String)> {
         let endpoint = format!("{}{HEALTH_PATH}", self.base);
         let start = Instant::now();
@@ -92,10 +77,6 @@ impl Client {
         }
     }
 
-    /// Builds and posts a single annotation. `text` is the marker body; `tags`
-    /// are appended to the client's base tags. `start` is the marker time;
-    /// when `end` is set the annotation is a region spanning start..end,
-    /// otherwise it is a point annotation at `start`.
     pub async fn annotate(
         &self,
         text: &str,
@@ -131,8 +112,6 @@ impl Client {
     }
 }
 
-/// The JSON shape of a single Grafana annotation. `time` and `timeEnd` are
-/// epoch milliseconds; `timeEnd` is omitted for a point annotation.
 #[derive(Debug, Serialize)]
 struct WireAnnotation {
     time: i64,

@@ -1,5 +1,3 @@
-//! The `NodeConfiguration` custom resource.
-
 pub mod binding;
 pub mod validate;
 
@@ -13,7 +11,6 @@ use serde::{Deserialize, Serialize};
 pub const GROUP: &str = "node.system-configuration-operator.sh";
 
 const ABSOLUTE_PATH: &str = r"^/[^*?]+$";
-/// Wildcards are confined to the last segment so a glob lists one directory.
 const GLOB_PATH: &str = r"^(/[^/*?]+)*/[^/]+$";
 const OCTAL_MODE: &str = r"^[0-7]{3,4}$";
 pub const DNS_LABEL: &str = r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$";
@@ -102,7 +99,6 @@ pub struct NodeConfigurationSpec {
 }
 
 impl NodeConfigurationSpec {
-    /// Whether a node is cordoned while it moves to a new revision.
     pub fn cordons(&self) -> bool {
         !self.dry_run
             && self.strategy.type_ == StrategyType::RollingUpdate
@@ -185,7 +181,6 @@ pub struct Target {
     pub exclude_nodes: Vec<String>,
 }
 
-/// The rules of a `NodeConfiguration`, run in list order.
 pub type Rules = Vec<NamedRule>;
 
 /// One named, idempotent action on the node.
@@ -241,7 +236,6 @@ impl FailurePolicy {
     }
 }
 
-/// The single action of a rule.
 #[derive(Clone, Copy, Debug)]
 pub enum RuleAction<'a> {
     FileMode(&'a FileModeRule),
@@ -298,7 +292,6 @@ impl NamedRule {
         self.failure_policy == FailurePolicy::Ignore
     }
 
-    /// The action of the rule, or nothing unless exactly one is set.
     pub fn action(&self) -> Option<RuleAction<'_>> {
         let mut actions = [
             self.file_mode.as_ref().map(RuleAction::FileMode),
@@ -524,7 +517,6 @@ pub struct Condition {
     pub last_transition_time: String,
 }
 
-/// Fixtures for the tests of every crate.
 #[doc(hidden)]
 pub mod testing {
     use super::{NodeConfiguration, NodeConfigurationSpec, RolloutStrategy, Rules, Target};

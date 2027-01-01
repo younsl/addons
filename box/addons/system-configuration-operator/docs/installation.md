@@ -15,14 +15,16 @@ crane ls ghcr.io/younsl/charts/system-configuration-operator
 ```
 
 ```bash
-helm upgrade --install system-configuration-operator oci://ghcr.io/younsl/charts/system-configuration-operator --namespace kube-system
+helm upgrade --install system-configuration-operator \
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --namespace kube-system
 ```
 
-The chart installs the node-configuration controller and the agent template in the release namespace. The controller creates the agent DaemonSet once the first NodeConfiguration exists, on the nodes the resources target and on no Karpenter node. Pod settings of the agent are the `agent` chart values.
+The chart installs the node controller, the agent template, and the storage controllers in the release namespace. The node controller creates the agent DaemonSet once the first NodeConfiguration exists, on the nodes the resources target and on no Karpenter node. Pod settings of the agent are the `agent` chart values.
 
 ## Choose the controllers
 
-The `controllers` value names the controllers to run, and only `node-configuration` runs by default. Node configuration and storage never share a pod.
+The `controllers` value names the controllers to run, and all of them run by default. To leave one out, list the others. Node configuration and storage never share a pod.
 
 | Controller | Resources | Purpose |
 | --- | --- | --- |
@@ -33,15 +35,16 @@ The `controllers` value names the controllers to run, and only `node-configurati
 
 The chart installs one Deployment per responsibility, and only for the controllers listed.
 
-| Deployment | Runs | Pod settings |
-| --- | --- | --- |
-| `system-configuration-operator` | `node-configuration`, which creates the agent DaemonSet | Top-level values |
-| `system-configuration-operator-storage` | The three storage controllers | `storageController` |
+| Deployment | Image | Runs | Image and pod settings |
+| --- | --- | --- | --- |
+| `system-configuration-operator` | system-configuration-operator | `node-configuration`, which creates the agent DaemonSet | Top-level values |
+| `system-configuration-operator-storage` | system-configuration-storage | The three storage controllers | `storageController` |
 
-- Each Deployment has its own ServiceAccount, RBAC, Lease, replicas, and resources, so a crash, a bad config, or a permission of one never reaches the other.
+- Each Deployment has its own image, ServiceAccount, RBAC, Lease, replicas, and resources, so a crash, a bad config, or a permission of one never reaches the other.
 - The chart refuses one ServiceAccount for both.
-- Both run the same image, and share the `image`, `logging`, `leaderElection`, and `podMonitor` values.
-- The storage controllers need `storage.region`, see [Installing the storage controllers](storage/installation.md).
+- Both share the `logging`, `leaderElection`, and `podMonitor` values.
+- The storage controllers start without any setting. They need an IAM role for root volumes and `storage.metrics.url` for claims, see [Installing the storage controllers](storage/installation.md).
+- Without an autoscaler, the only writes of the storage controllers are the annotations and Events of `unused-volume-scan` on claims and volumes no workload uses. Leave it out to avoid them.
 
 ## Declare resources in the chart
 
@@ -64,7 +67,13 @@ Every value is described in the [chart README](../charts/system-configuration-op
 
 ## Private registry
 
-The controllers and the agent are two images, system-configuration-operator and system-configuration-agent, released together under the same version and pulled with the same `imagePullSecrets`. Mirror both and set `image.registry` and `agent.image.registry`.
+The component has three images, released together under the same version and pulled with the same `imagePullSecrets`. Mirror the ones you run and set their registry.
+
+| Image | Registry value | Needed for |
+| --- | --- | --- |
+| system-configuration-operator | `image.registry` | Node configuration |
+| system-configuration-agent | `agent.image.registry` | Node configuration |
+| system-configuration-storage | `storageController.image.registry` | Storage controllers |
 
 ## RBAC
 

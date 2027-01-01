@@ -1,18 +1,3 @@
-//! Recommends an EBS throughput (and the IOPS it requires) for each
-//! Kubernetes Node in the cluster the addon runs in, and publishes the
-//! recommendation as annotations on the Node object.
-//!
-//! It only ever recommends. No EC2 mutation happens here and the module has
-//! no access to one: the AWS surface it depends on is read-only by
-//! construction. Whether a recommendation is ever applied is the consumer's
-//! decision: an operator reading the annotation, or the resizer folding an
-//! increase into a size expansion it is already making (the `applyOnResize`
-//! hand-off through the recommendation store).
-//!
-//! The recommendation is intentionally undefined for anything but a single
-//! gp3 volume per node. A node with more than one attached volume is reported
-//! as `multiple_attached_volumes` and left alone.
-
 pub mod annotations;
 pub mod decide;
 pub mod defaults;
@@ -39,7 +24,6 @@ pub use observation::Observation;
 pub use probe::Probe;
 pub use query::{NODE_BATCH, Query};
 
-/// The subset of the Prometheus-compatible query API this module depends on.
 #[async_trait]
 pub trait MetricsApi: Send + Sync {
     async fn query(&self, query: &str) -> Result<Vec<Sample>, QueryError>;
@@ -52,8 +36,6 @@ impl MetricsApi for crate::promql::Client {
     }
 }
 
-/// The read-only EC2 surface this module depends on. It deliberately
-/// excludes every mutating operation.
 #[async_trait]
 pub trait Ec2Api: Send + Sync {
     async fn describe_attached_volumes(
@@ -82,7 +64,6 @@ impl Ec2Api for Clients {
     }
 }
 
-/// Receives metrics observations. `observability::Metrics` implements it.
 pub trait Recorder: Send + Sync {
     fn reset_node_throughput(&self);
     fn observe_node_throughput(
@@ -129,18 +110,13 @@ impl Recorder for crate::observability::Metrics {
     }
 }
 
-/// The Kubernetes Event reason published against a Node as its evaluation
-/// begins. Repeating it every pass does not create a new Event object: the
-/// emitter aggregates it.
 const REASON_MEASUREMENT_STARTED: &str = "ThroughputMeasurementStarted";
 
-/// Outcomes of one node's annotation attempt.
 pub const OUTCOME_WRITTEN: &str = "written";
 pub const OUTCOME_UNCHANGED: &str = "unchanged";
 pub const OUTCOME_DRY_RUN: &str = "dry_run";
 pub const OUTCOME_NOT_APPLICABLE: &str = "not_applicable";
 
-/// Evaluates every Node in the cluster once per pass.
 pub struct Recommender {
     cfg: Config,
     query: Query,
@@ -150,17 +126,11 @@ pub struct Recommender {
     ec2: Arc<dyn Ec2Api>,
     rec: Arc<dyn Recorder>,
     events: Option<Emitter>,
-    /// The in-process hand-off of decisions to the resizer. `None` disables
-    /// it.
     sink: Option<Arc<Store>>,
-    /// Injectable so tests control the observed-at timestamp and the
-    /// staleness refresh.
     now: Box<dyn Fn() -> DateTime<Utc> + Send + Sync>,
 }
 
 impl Recommender {
-    /// Constructs a recommender, deriving the query and the decision tunables
-    /// from the operator-facing config and the fixed policy constants.
     #[must_use]
     pub fn new(
         cfg: Config,
@@ -194,20 +164,12 @@ impl Recommender {
         self
     }
 
-    /// The Event emitter, for the wiring code to flush on shutdown.
     #[must_use]
     pub const fn events(&self) -> Option<&Emitter> {
         self.events.as_ref()
     }
 
-    /// Evaluates every in-scope Node and publishes its recommendation,
-    /// returning the number of Nodes considered. It gathers the whole
-    /// cluster's data with four calls (two queries, two EC2 describes) rather
-    /// than per node. Per-node annotation failures are logged and counted but
-    /// never abort the pass.
     pub async fn reconcile(&self) -> Result<usize, anyhow::Error> {
-        // Every Node is evaluated. Nodes that cannot carry a recommendation
-        // report why rather than being filtered out up front.
         let node_list = match self.nodes.list("").await {
             Ok(list) => list,
             Err(err) => {
@@ -217,18 +179,12 @@ impl Recommender {
         };
         if node_list.is_empty() {
             info!("no nodes found to evaluate");
-            // With no nodes there is no volume a recommendation could still
-            // apply to, so the hand-off store is emptied.
             if let Some(sink) = &self.sink {
                 sink.retain(&HashSet::new());
             }
             return Ok(0);
         }
 
-        // Nodes too young to hold enough history are not queried at all: a
-        // node created an hour ago can only ever come back as
-        // insufficient_samples, so reading a multi-day window for it is pure
-        // waste. Under Karpenter this is most of the saving available.
         let (names, too_young) = self.split_by_age(&node_list);
         if !too_young.is_empty() {
             info!(
@@ -240,9 +196,6 @@ impl Recommender {
             );
         }
 
-        // The queries are scoped to this cluster's node names, so a metrics
-        // backend shared by several clusters only ever reads the series that
-        // belong here.
         let peaks = match self.query_per_batch(&names, |b| self.query.peak(b)).await {
             Ok(p) => p,
             Err(err) => {
@@ -265,10 +218,7 @@ impl Recommender {
 
         self.rec.reset_node_throughput();
         let young: HashSet<&String> = too_young.iter().collect();
-        // Every volume evaluated this pass, so the hand-off store can be
-        // swept down to exactly the volumes that still exist. Applied only
-        // after the loop completes: an aborted pass has not seen every
-        // volume, and sweeping on partial knowledge would drop live entries.
+        // Swept only after a full pass, because an aborted one has not seen every volume.
         let mut seen = HashSet::with_capacity(node_list.len());
         for n in &node_list {
             self.event_measurement_started(n);
@@ -303,12 +253,6 @@ impl Recommender {
         Ok(node_list.len())
     }
 
-    /// Forwards one node's decision to the in-process sink. A decision the
-    /// resizer could act on is published; a volume that can no longer be
-    /// decided has its entry deleted, so no earlier recommendation outlives
-    /// the conditions that produced it. The hand-off ignores dry run on
-    /// purpose: writing process-local memory is not a mutation, and the
-    /// consumer sits behind the same global dry-run gate.
     fn hand_off(&self, obs: &Observation, d: &Decision) {
         let Some(sink) = &self.sink else {
             return;
@@ -335,8 +279,6 @@ impl Recommender {
         );
     }
 
-    /// Publishes a Node Event as that Node's evaluation begins, so the
-    /// measurement is visible in `kubectl describe node`.
     fn event_measurement_started(&self, n: &Node) {
         if let Some(events) = &self.events {
             events.event(
@@ -351,7 +293,6 @@ impl Recommender {
         }
     }
 
-    /// Fetches the volume and instance-type data for the node set.
     async fn describe(
         &self,
         node_list: &[Node],
@@ -387,9 +328,6 @@ impl Recommender {
         Ok((volumes, caps))
     }
 
-    /// Records metrics and logs one node's outcome. An actionable
-    /// recommendation logs at info; everything else stays at debug, since a
-    /// large cluster is mostly nodes with nothing to do.
     fn report(&self, obs: &Observation, d: &Decision) {
         self.rec.observe_recommendation(&d.action, &d.reason);
         if obs.blocked.is_empty() {
@@ -422,10 +360,7 @@ impl Recommender {
         }
     }
 
-    /// Writes the node's annotations and reports which outcome happened. A
-    /// node that is not an EC2 instance is never annotated: writing a
-    /// `not_an_ec2_node` annotation onto every Fargate or virtual node would
-    /// be noise.
+    /// A node that is not an EC2 instance, such as Fargate, is never annotated.
     async fn publish(
         &self,
         obs: &Observation,
@@ -452,9 +387,6 @@ impl Recommender {
         Ok((OUTCOME_WRITTEN, Some(desired)))
     }
 
-    /// Separates the Nodes worth querying from those too young to hold
-    /// enough history. A Node with no creation timestamp is queried: an
-    /// unknown age is not evidence of youth.
     fn split_by_age(&self, node_list: &[Node]) -> (Vec<String>, Vec<String>) {
         let min_age = chrono::TimeDelta::from_std(self.cfg.min_node_age()).unwrap_or_default();
         let now = (self.now)();
@@ -469,9 +401,6 @@ impl Recommender {
         (query, too_young)
     }
 
-    /// Evaluates `build` once per batch of node names and merges the
-    /// results. Batching bounds the expression size on a large cluster
-    /// without changing the total work.
     async fn query_per_batch(
         &self,
         names: &[String],
@@ -484,10 +413,7 @@ impl Recommender {
         Ok(out)
     }
 
-    /// Runs one query and keys the result by the node name carried in the
-    /// configured node label. Series missing that label are dropped with a
-    /// warning: silently ignoring them would understate the peak for
-    /// whichever node they belong to.
+    /// Dropping a series silently would understate the peak of its node.
     async fn query_by_node(&self, query: &str) -> Result<HashMap<String, f64>, QueryError> {
         debug!(query, "querying metrics backend");
         let result = self.prom.query(query).await?;
@@ -517,9 +443,6 @@ impl Recommender {
     }
 }
 
-/// Assembles one node's decision input from the gathered data, or records
-/// why the node cannot be evaluated. `too_young` marks a node the queries
-/// deliberately skipped.
 fn observe(
     n: &Node,
     volumes: &HashMap<String, Vec<Volume>>,
@@ -543,15 +466,12 @@ fn observe(
         }
         Some([one]) => obs.volume = one.clone(),
         Some(_) => {
-            // The volume is known but which one carries the measured IO is
-            // not, so the current provisioning is deliberately not reported.
+            // Which volume carries the measured IO is unknown, so the provisioning is not reported.
             obs.blocked = REASON_MULTIPLE_VOLUMES.into();
             return obs;
         }
     }
-    // Checked after the volume is resolved so the current provisioning is
-    // still reported, and before the metrics lookup so a node that was never
-    // queried does not read as a missing scrape.
+    // Before the metrics lookup, so a node never queried does not read as a missing scrape.
     if too_young {
         obs.blocked = REASON_NODE_TOO_YOUNG.into();
         return obs;
@@ -578,8 +498,6 @@ fn observe(
     obs
 }
 
-/// Returns the blocked reason as an unknown decision, or runs the decision
-/// when the node is evaluable.
 fn decide_or_block(obs: &Observation, s: &Settings) -> Decision {
     if obs.blocked.is_empty() {
         decide(&obs.input, s)
@@ -592,9 +510,6 @@ fn decide_or_block(obs: &Observation, s: &Settings) -> Decision {
     }
 }
 
-/// Logs what happened to one node's annotations. A write is logged at info
-/// because it is a cluster mutation, and it carries the values so the log
-/// alone is enough to reconstruct what landed on the Node.
 fn log_annotation_outcome(
     obs: &Observation,
     d: &Decision,
@@ -670,7 +585,6 @@ mod tests {
 
     #[derive(Default)]
     pub(crate) struct FakeProm {
-        /// Keyed by a substring of the query.
         pub responses: Mutex<Vec<(&'static str, Result<Vec<Sample>, String>)>>,
         pub queries: Mutex<Vec<String>>,
     }
@@ -908,7 +822,6 @@ mod tests {
         assert_eq!(entry.throughput_mibps, 375);
         assert_eq!(entry.node_name, "n1");
         assert_eq!(entry.current_mibps, 125);
-        // Both queries are scoped to the cluster's node names.
         let queries = h.prom.queries.lock().unwrap().clone();
         assert_eq!(queries.len(), 2);
         assert!(
@@ -1030,7 +943,6 @@ mod tests {
             h.sink.node_ref("vol-gone").is_none(),
             "unseen volume is swept"
         );
-        // Only the old, EC2-backed nodes are queried.
         let q = &h.prom.queries.lock().unwrap()[0];
         assert!(!q.contains("young"), "{q}");
         assert!(
@@ -1131,7 +1043,6 @@ mod tests {
             h.nodes.patches.lock().unwrap().is_empty(),
             "dry run writes nothing"
         );
-        // The hand-off ignores dry run.
         assert_eq!(
             h.sink
                 .lookup("vol-dry", Duration::from_secs(1))
@@ -1147,7 +1058,6 @@ mod tests {
             ACTION_NONE
         );
 
-        // Same cluster, live: only the stale and the changed node are patched.
         let h = harness(
             h.nodes.nodes.lock().unwrap().clone(),
             HashMap::from([
@@ -1281,7 +1191,6 @@ mod tests {
             assert_eq!(rec.errors.lock().unwrap().len(), 1);
         }
 
-        // An annotation failure does not abort the pass.
         let nodes = Arc::new(FakeNodes {
             nodes: Mutex::new(vec![node("n1", "i-1", 30, now), node("n2", "i-2", 30, now)]),
             fail_annotate: true,
@@ -1382,7 +1291,6 @@ mod tests {
             (d.action.as_str(), d.reason.as_str()),
             (ACTION_UNKNOWN, REASON_NODE_TOO_YOUNG)
         );
-        // Samples absent for a node with a peak read as zero, not a crash.
         let obs = observe(&n, &volumes, &caps, &peaks, &HashMap::new(), false);
         assert_eq!(obs.input.samples, 0);
         log_annotation_outcome(&obs, &d, OUTCOME_WRITTEN, Some(&AnnotationSet::default()));
@@ -1498,7 +1406,6 @@ mod tests {
         let (_, err) = r.probe().await.unwrap_err();
         assert_eq!(err, "forbidden");
 
-        // Only the first batch is queried.
         let many: Vec<Node> = (0..(NODE_BATCH + 5))
             .map(|i| node(&format!("n{i}"), &format!("i-{i}"), 30, now))
             .collect();
@@ -1511,7 +1418,6 @@ mod tests {
 
 #[cfg(test)]
 pub(crate) mod tests_support {
-    //! Fakes shared with the wiring tests.
 
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -1522,7 +1428,6 @@ pub(crate) mod tests_support {
     use super::tests::{FakeEc2, FakeNodes, FakeProm, Rec, config, node};
     use super::*;
 
-    /// A recommender over one old node and the given backend responses.
     pub fn probe_recommender(
         responses: Vec<(&'static str, Result<Vec<Sample>, String>)>,
         with_node: bool,

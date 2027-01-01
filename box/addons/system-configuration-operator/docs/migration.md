@@ -6,8 +6,9 @@ system-configuration-operator replaces node-configuration-operator and volume-au
 | --- | --- |
 | `node.node-configuration-operator.sh` NodeConfiguration, NodeConfigurationBinding | `node.system-configuration-operator.sh` |
 | `storage.volume-autoscaler.sh` InstanceVolumeAutoscaler, PersistentVolumeClaimAutoscaler | `storage.system-configuration-operator.sh` |
-| Images node-configuration-operator and volume-autoscaler | system-configuration-operator |
+| Image node-configuration-operator | system-configuration-operator |
 | Image node-configuration-agent | system-configuration-agent |
+| Image volume-autoscaler | system-configuration-storage |
 
 The specs, kinds, and short names (`nc`, `ncb`, `iva`, `pvca`) are unchanged. Only `apiVersion` differs.
 
@@ -48,15 +49,15 @@ The values of node-configuration-operator keep their keys. They apply to the nod
 
 | volume-autoscaler | system-configuration-operator |
 | --- | --- |
-| `controllers` (all three on by default) | `controllers`, name each one next to `node-configuration` |
+| `controllers` (all three on by default) | `controllers`, with `node-configuration` next to them (all four on by default) |
 | `config.*` | `storage.*` |
 | `config.logLevel`, `config.logFormat` | `logging.level`, `logging.format` |
 | `instanceVolumeAutoscalers`, `persistentVolumeClaimAutoscalers` | unchanged |
 | `serviceMonitor` | `podMonitor` |
 | `service` | removed, the PodMonitor scrapes the pods |
-| `replicaCount`, `serviceAccount`, `resources`, `extraEnv`, and the other pod settings | `storageController.*` |
+| `image`, `replicaCount`, `serviceAccount`, `resources`, `extraEnv`, and the other pod settings | `storageController.*` |
 
-The environment variable `CONFIG_FILE` is now `STORAGE_CONFIG_FILE`, and `volume-autoscaler unused` is now `system-configuration-operator storage unused`.
+The environment variable `CONFIG_FILE` is now `STORAGE_CONFIG_FILE`, and `volume-autoscaler unused` is now `system-configuration-storage unused`.
 
 ## What to expect
 

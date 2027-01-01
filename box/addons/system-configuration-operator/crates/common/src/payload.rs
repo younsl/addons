@@ -1,6 +1,3 @@
-//! The part of the spec that decides what a node looks like, and the revision
-//! hash that names it.
-
 use serde::Serialize;
 
 use crate::crd::{NodeConfigurationSpec, Rules};
@@ -16,8 +13,7 @@ pub struct AgentPayload {
     pub rules: Rules,
 }
 
-/// FNV-1a, written out so the revision of a spec never changes with the
-/// toolchain the way the standard hasher may.
+/// The standard hasher may change with the toolchain, and with it every revision.
 pub fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -39,7 +35,6 @@ impl AgentPayload {
         serde_json::to_string(self).expect("a payload serializes")
     }
 
-    /// Ten hex characters naming this payload, like a pod template hash.
     pub fn revision(&self) -> String {
         format!("{:016x}", fnv1a(self.to_json().as_bytes()))[..10].to_string()
     }

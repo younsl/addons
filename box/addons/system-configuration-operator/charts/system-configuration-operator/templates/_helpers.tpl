@@ -66,27 +66,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "system-configuration-operator.image" -}}
-{{- $registry := .Values.image.registry | trimSuffix "/" -}}
-{{- $tag := .Values.image.tag | default .Chart.AppVersion -}}
+{{- $registry := .image.registry | trimSuffix "/" -}}
+{{- $tag := .image.tag | default .root.Chart.AppVersion -}}
 {{- if $registry -}}
-{{- printf "%s/%s:%s" $registry .Values.image.repository $tag -}}
+{{- printf "%s/%s:%s" $registry .image.repository $tag -}}
 {{- else -}}
-{{- printf "%s:%s" .Values.image.repository $tag -}}
+{{- printf "%s:%s" .image.repository $tag -}}
 {{- end -}}
-{{- with .Values.image.digest -}}
-@{{ . }}
-{{- end -}}
-{{- end -}}
-
-{{- define "system-configuration-operator.agentImage" -}}
-{{- $registry := .Values.agent.image.registry | trimSuffix "/" -}}
-{{- $tag := .Values.agent.image.tag | default .Chart.AppVersion -}}
-{{- if $registry -}}
-{{- printf "%s/%s:%s" $registry .Values.agent.image.repository $tag -}}
-{{- else -}}
-{{- printf "%s:%s" .Values.agent.image.repository $tag -}}
-{{- end -}}
-{{- with .Values.agent.image.digest -}}
+{{- with .image.digest -}}
 @{{ . }}
 {{- end -}}
 {{- end -}}
@@ -155,7 +142,7 @@ spec:
       {{- end }}
       containers:
         - name: agent
-          image: {{ include "system-configuration-operator.agentImage" . | quote }}
+          image: {{ include "system-configuration-operator.image" (dict "root" . "image" .Values.agent.image) | quote }}
           imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
           env:
             - name: LOG_LEVEL

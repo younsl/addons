@@ -1,7 +1,3 @@
-//! The two autoscalers of the `storage.system-configuration-operator.sh` group, and
-//! the API types and helpers they share: quantities, cooldowns, the HPA-style
-//! conditions, and the `behavior.scaleUp` rules.
-
 pub mod instance_volume;
 pub mod persistent_volume_claim;
 
@@ -18,11 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::k8s::{from_k8s_time, k8s_time};
 
 pub const API_VERSION: &str = "storage.system-configuration-operator.sh/v1alpha1";
-/// The Kubernetes quantity grammar, as `controller-gen` emits it for a
-/// `resource.Quantity` field. Quantity's own schema carries no pattern.
 pub const QUANTITY_PATTERN: &str = r"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$";
 
-/// The `CustomResourceDefinitions` kube derives from the Rust types.
 #[must_use]
 pub fn crds() -> [CustomResourceDefinition; 2] {
     [
@@ -31,14 +24,9 @@ pub fn crds() -> [CustomResourceDefinition; 2] {
     ]
 }
 
-/// Field manager for every status write.
 pub const FIELD_MANAGER: &str = "volume-autoscaler";
 
-/// The default utilization target when `metrics` is empty, as in an HPA
-/// without metrics.
 pub const DEFAULT_UTILIZATION_PERCENT: i32 = 80;
-/// The default step policies when `behavior.scaleUp.policies` is empty: grow
-/// by 10 percent, at least 1 GiB.
 pub const DEFAULT_STEP_PERCENT: i32 = 10;
 pub const DEFAULT_STEP_GIB: i32 = 1;
 
@@ -132,14 +120,12 @@ pub struct ScalingPolicy {
     pub value: i32,
 }
 
-/// One step policy, normalized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Percent(i32),
     GiB(i32),
 }
 
-/// Normalizes `behavior.scaleUp.policies`. Empty means 10 percent and 1 GiB.
 pub fn compile_steps(policies: &[ScalingPolicy]) -> Result<Vec<Step>, String> {
     if policies.is_empty() {
         return Ok(vec![
@@ -164,9 +150,6 @@ pub fn compile_steps(policies: &[ScalingPolicy]) -> Result<Vec<Step>, String> {
         .collect()
 }
 
-/// The capacity in GiB after one scale-up step from `current`. Each policy
-/// proposes a step (`Percent` rounds up to whole GiB), and the largest wins
-/// unless `select_min`. The result is always at least one GiB larger.
 #[must_use]
 pub fn step_up(current: i32, steps: &[Step], select_min: bool) -> i32 {
     let current = i64::from(current);
@@ -178,13 +161,9 @@ pub fn step_up(current: i32, steps: &[Step], select_min: bool) -> i32 {
     i32::try_from((current + step).max(current + 1)).unwrap_or(i32::MAX)
 }
 
-/// EBS allows four modifications per volume in a rolling 24 hours, and
-/// modifications at least six hours apart never exceed it. The floor stands in
-/// for counting, since `DescribeVolumesModifications` returns only the latest
-/// modification of a volume.
+/// EBS allows four modifications per volume in 24 hours, and the API returns only the latest one to count.
 pub const MIN_COOLDOWN: std::time::Duration = std::time::Duration::from_hours(6);
 
-/// Parses a cooldown in hours, minutes, and seconds, such as `6h30m`.
 pub fn parse_cooldown(raw: &str) -> Result<std::time::Duration, String> {
     let mut total = 0u64;
     let mut digits = String::new();
@@ -217,7 +196,6 @@ pub fn parse_cooldown(raw: &str) -> Result<std::time::Duration, String> {
     Ok(std::time::Duration::from_secs(total))
 }
 
-// Per-target and condition reasons both autoscalers report.
 pub const REASON_BELOW_TARGET: &str = "BelowTarget";
 pub const REASON_SUCCEEDED_RESCALE: &str = "SucceededRescale";
 pub const REASON_FAILED_RESCALE: &str = "FailedRescale";
@@ -232,11 +210,8 @@ pub const REASON_VALID_METRIC: &str = "ValidMetricFound";
 pub const REASON_READY_FOR_NEW_SCALE: &str = "ReadyForNewScale";
 pub const REASON_WITHIN_RANGE: &str = "DesiredWithinRange";
 
-/// The longest message written into status. SDK errors carry the whole HTTP
-/// response, which belongs in the logs rather than in `kubectl describe`.
 pub const MAX_MESSAGE_CHARS: usize = 256;
 
-/// Cuts `s` to `MAX_MESSAGE_CHARS`, marking the cut.
 #[must_use]
 pub fn brief(s: &str) -> String {
     if s.chars().count() <= MAX_MESSAGE_CHARS {
@@ -247,11 +222,8 @@ pub fn brief(s: &str) -> String {
     out
 }
 
-/// The `reason` an autoscaler shows when every condition is healthy.
 pub const REASON_READY: &str = "Ready";
 
-/// Picks the reason an operator should look at first: an inactive autoscaler,
-/// then one unable to scale, then one at its ceiling.
 #[must_use]
 pub fn summary_reason(conditions: &[Condition]) -> String {
     if conditions.is_empty() {
@@ -268,8 +240,6 @@ pub fn summary_reason(conditions: &[Condition]) -> String {
         .unwrap_or_else(|| REASON_READY.to_string())
 }
 
-/// Renders a cooldown with only its non-zero units, as `6h`, `6h30m`, or
-/// `1h0m30s`.
 #[must_use]
 pub fn format_cooldown(d: std::time::Duration) -> String {
     let s = d.as_secs();
@@ -281,7 +251,6 @@ pub fn format_cooldown(d: std::time::Duration) -> String {
     if out.is_empty() { "0s".into() } else { out }
 }
 
-/// Renders whole GiB as a Kubernetes quantity.
 #[must_use]
 pub fn gib_quantity(gib: i32) -> Quantity {
     Quantity(format!("{gib}Gi"))
@@ -289,9 +258,6 @@ pub fn gib_quantity(gib: i32) -> Quantity {
 
 pub const GIB: f64 = 1_073_741_824.0;
 
-/// Parses a quantity into bytes. Accepts the binary (`Ki` to `Ei`) and
-/// decimal (`n` to `E`) suffixes, a decimal exponent (`1e12`), and plain
-/// bytes.
 pub fn quantity_bytes(q: &Quantity) -> Result<f64, String> {
     let raw = q.0.trim();
     let split = raw
@@ -327,7 +293,6 @@ pub fn quantity_bytes(q: &Quantity) -> Result<f64, String> {
     Ok(value * multiplier)
 }
 
-/// Parses a quantity and rounds it up to whole GiB.
 pub fn quantity_gib(q: &Quantity) -> Result<i32, String> {
     let gib = (quantity_bytes(q)? / GIB).ceil();
     if !(gib >= 0.0 && gib <= f64::from(i32::MAX)) {
@@ -337,8 +302,6 @@ pub fn quantity_gib(q: &Quantity) -> Result<i32, String> {
     Ok(gib as i32)
 }
 
-/// Inserts or updates the condition of `type_`. `lastTransitionTime` moves only
-/// when the status changes, as the API conventions require.
 pub fn set_condition(
     conditions: &mut Vec<Condition>,
     type_: &str,
@@ -365,13 +328,11 @@ pub fn set_condition(
     conditions.sort_by(|a, b| a.type_.cmp(&b.type_));
 }
 
-/// The condition of `type_`, if present.
 #[must_use]
 pub fn condition<'a>(conditions: &'a [Condition], type_: &str) -> Option<&'a Condition> {
     conditions.iter().find(|c| c.type_ == type_)
 }
 
-/// The later of two optional times.
 #[must_use]
 pub fn latest(a: Option<Time>, b: Option<&Time>) -> Option<Time> {
     match (a, b) {

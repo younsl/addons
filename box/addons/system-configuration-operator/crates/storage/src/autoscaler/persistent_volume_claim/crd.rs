@@ -1,11 +1,3 @@
-//! The `PersistentVolumeClaimAutoscaler` custom resource. Like the
-//! `InstanceVolumeAutoscaler` it follows the `HorizontalPodAutoscaler`:
-//! `scaleTargetRef` names the claims (a `StatefulSet`'s claims, as the gardener
-//! pvc-autoscaler targets them, or one claim), `metrics` sets the space and
-//! inode utilization targets that topolvm pvc-autoresizer reads from
-//! `kubelet_volume_stats_*`, `maxCapacity` caps growth, and `behavior.scaleUp`
-//! holds the step policies and cooldown.
-
 use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{Condition, Time};
 use kube::{CustomResource, KubeSchema};
@@ -19,7 +11,6 @@ use crate::autoscaler::{
 
 pub const KIND: &str = "PersistentVolumeClaimAutoscaler";
 
-/// The cooldown when `behavior.scaleUp.cooldownDuration` is unset.
 pub const DEFAULT_COOLDOWN: std::time::Duration = std::time::Duration::from_mins(30);
 
 /// Grows the `PersistentVolumeClaims` selected by `scaleTargetRef` when their
@@ -230,7 +221,6 @@ pub struct ClaimStatus {
     pub message: String,
 }
 
-/// The scale target in one line.
 #[must_use]
 pub fn target_summary(r: &ClaimTargetRef) -> String {
     let kind = match r.kind {
@@ -240,8 +230,6 @@ pub fn target_summary(r: &ClaimTargetRef) -> String {
     format!("{kind}/{}", r.name)
 }
 
-/// The utilization target of one resource, `None` when the spec sets none.
-/// An empty `metrics` list means `storage` at the default target.
 #[must_use]
 pub fn target_utilization(
     spec: &PersistentVolumeClaimAutoscalerSpec,
@@ -257,7 +245,6 @@ pub fn target_utilization(
 }
 
 impl PersistentVolumeClaimAutoscalerStatus {
-    /// Recomputes the one-line fields `kubectl get` prints.
     pub fn refresh_summary(&mut self, spec: &PersistentVolumeClaimAutoscalerSpec) {
         self.target = target_summary(&spec.scale_target_ref);
         let used = self
@@ -268,8 +255,7 @@ impl PersistentVolumeClaimAutoscalerStatus {
         let goal = target_utilization(spec, ClaimResourceName::Storage);
         let shown = used.map_or_else(|| "<unknown>".to_string(), |u| format!("{u}%"));
         self.utilization = goal.map_or_else(|| shown.clone(), |g| format!("{shown}/{g}%"));
-        // A StorageClass that blocks expansion is a setup error no pass can
-        // fix, so it outranks the generic order.
+        // A setup error no pass can fix, so it outranks the generic order.
         self.reason = crate::autoscaler::condition(
             &self.conditions,
             crate::autoscaler::CONDITION_ABLE_TO_SCALE,

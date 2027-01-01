@@ -1,8 +1,3 @@
-//! Loads and validates runtime configuration from a single YAML file. A small
-//! number of runtime-injected values (the Pod identity from the downward API
-//! and the Grafana and Prometheus tokens from Secrets) are read from the
-//! environment instead, since they cannot live in a plain `ConfigMap` file.
-
 pub mod parse;
 mod validate;
 
@@ -13,10 +8,8 @@ use std::time::Duration;
 use serde::Deserialize;
 use thiserror::Error;
 
-/// Where the chart mounts the config file.
 pub const DEFAULT_CONFIG_FILE: &str = "/etc/system-configuration-operator/storage.yaml";
 
-/// Alertmanager notify-on and Grafana annotate-on policy values.
 pub const NOTIFY_ON_ALL: &str = "all";
 pub const NOTIFY_ON_SUCCESS: &str = "success";
 pub const NOTIFY_ON_FAILURE: &str = "failure";
@@ -24,7 +17,6 @@ pub const ANNOTATE_ON_ALL: &str = "all";
 pub const ANNOTATE_ON_SUCCESS: &str = "success";
 pub const ANNOTATE_ON_FAILURE: &str = "failure";
 
-/// A configuration that could not be loaded.
 #[derive(Debug, Error)]
 pub enum ConfigError {
     #[error("read config file {path}: {source}")]
@@ -43,59 +35,25 @@ pub enum ConfigError {
     Invalid(String),
 }
 
-/// The settings of the node EBS throughput recommender. It is a separate
-/// subsystem from the resizer: it reads a Prometheus-compatible metrics backend
-/// and the Kubernetes API, targets the in-cluster Nodes rather than the
-/// standalone EC2 instances the resizer manages, and never mutates an EBS
-/// volume. Disabled by default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ThroughputRecommendation {
     pub enabled: bool,
-    /// How often recommendations are recomputed. Separate from
-    /// `reconcile_interval` and higher by default: the observation window spans
-    /// days, so a much shorter interval would re-derive the same answer while
-    /// repeatedly running the most expensive query the addon issues.
     pub interval: Duration,
-    /// The metric label carrying the Kubernetes node name.
-    /// kube-prometheus-stack relabels it to `node`, while a plain node exporter
-    /// scrape leaves only `instance`.
     pub metric_node_name_label: String,
-    /// How far back the observation window reaches, as a Prometheus duration
-    /// string (which accepts units Go durations do not, such as `7d`).
     pub lookback_window: String,
-    /// `lookback_window` parsed, used to derive how many data points a full
-    /// window holds.
     pub lookback_duration: Duration,
-    /// Lets the resizer fold a fresh increase recommendation into a volume
-    /// modification it is already making for a size expansion. Enabled by
-    /// default whenever the recommender is; this key is the kill switch that
-    /// turns the recommender advisory-only without losing it.
     pub apply_on_resize: bool,
 }
 
-/// The Prometheus-compatible backend every metric query goes to: a
-/// cluster-local Prometheus, or a central Mimir shared by many clusters.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MetricsBackend {
-    /// The base URL of a Prometheus server or a Mimir query-frontend/gateway.
-    /// The `/prometheus` API prefix may be included or omitted; the client
-    /// probes for it at startup.
     pub url: String,
-    /// Sent as the `X-Scope-OrgID` header, which Mimir requires when
-    /// multi-tenancy is enabled. Empty for Prometheus, which ignores it.
     pub tenant_id: String,
-    /// Sent as an `Authorization: Bearer` header. Read from the environment
-    /// only (never the config file) so the token stays out of the `ConfigMap`.
+    /// From the environment only, so the token stays out of the `ConfigMap`.
     pub bearer_token: String,
-    /// Label matchers added to every query, so a central backend that holds
-    /// many clusters' series answers for this cluster only, for example
-    /// `cluster: prd-cluster`. Empty for a cluster-local Prometheus.
     pub label_selector: BTreeMap<String, String>,
 }
 
-/// Orphan PVC cleanup: opt-in deletion of the `PersistentVolumeClaims` the
-/// unused volume scan reports. Disabled by default. Only claims are deleted,
-/// never a volume.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OrphanPvcCleanup {
     pub enabled: bool,
@@ -104,22 +62,15 @@ pub struct OrphanPvcCleanup {
     pub include_namespaces: Vec<String>,
     pub exclude_namespaces: Vec<String>,
     pub max_deletions_per_pass: usize,
-    /// Sends Alertmanager alerts for scheduled, deleted, and failed
-    /// deletions. `alertmanager.enabled` remains the master gate.
     pub alert_enabled: bool,
     pub alert_before: Duration,
-    /// Name of the `ConfigMap` in the Pod's namespace that holds the unused
-    /// clock and the deadline of every claim.
     pub state_config_map: String,
     pub final_snapshot: FinalSnapshot,
 }
 
-/// Final snapshot: a Velero `Backup` of each bound claim that must complete
-/// before orphan PVC cleanup deletes it. Disabled by default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FinalSnapshot {
     pub enabled: bool,
-    /// The namespace Velero watches for `Backup` objects.
     pub namespace: String,
     pub ttl: Duration,
     pub storage_location: String,
@@ -127,69 +78,43 @@ pub struct FinalSnapshot {
     pub snapshot_move_data: bool,
 }
 
-/// All runtime settings for the resizer.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Config {
     pub region: String,
     pub reconcile_interval: Duration,
-    /// How often each `PersistentVolumeClaimAutoscaler` is re-evaluated.
     pub claim_reconcile_interval: Duration,
-    /// Bounds how many instances are reconciled in parallel within one pass.
     pub reconcile_concurrency: usize,
-    /// The delay between status polls for SSM command invocations and EBS
-    /// volume modifications.
     pub ssm_poll_interval: Duration,
     pub ssm_command_timeout: Duration,
     pub volume_modify_timeout: Duration,
-    /// Measures and decides but never mutates AWS resources.
     pub dry_run: bool,
-    /// The controller's own Pod, for Kubernetes Event publishing. Populated
-    /// via the downward API; when empty, Event publishing is disabled.
     pub pod_name: String,
     pub pod_namespace: String,
     pub pod_uid: String,
     pub alertmanager_enabled: bool,
     pub alertmanager_url: String,
     pub alertmanager_timeout: Duration,
-    /// Static labels merged into every alert for routing.
     pub alertmanager_labels: BTreeMap<String, String>,
-    /// Which resize outcomes are alerted: all, success, or failure.
     pub alertmanager_notify_on: String,
-    /// An optional dashboard URL template appended to each alert's description
-    /// as a Slack mrkdwn link. `{key}` placeholders are substituted with the
-    /// alert's labels.
     pub alertmanager_dashboard_url: String,
     pub grafana_annotation_enabled: bool,
     pub grafana_url: String,
-    /// Read from the environment only, so the token stays out of the
-    /// `ConfigMap`.
     pub grafana_api_token: String,
     pub grafana_timeout: Duration,
     pub grafana_annotation_tags: Vec<String>,
-    /// Which resize outcomes are annotated: all, success, or failure.
     pub grafana_annotate_on: String,
     pub throughput_recommendation: ThroughputRecommendation,
     pub metrics: MetricsBackend,
     pub orphan_pvc_cleanup: OrphanPvcCleanup,
-    /// Invalid values that were replaced instead of failing startup, logged
-    /// once the logger is installed.
     pub warnings: Vec<String>,
 }
 
-/// The on-disk YAML shape. Durations are strings (Go duration syntax plus `d`
-/// for days) parsed
-/// during `load`. Every optional key carries its default here, so a key
-/// omitted from the file keeps its default and a key present overrides it,
-/// including with an explicit zero. Parsing is strict: an unknown key is an
-/// error.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct FileSchema {
     region: String,
-    /// Retired: `InstanceVolumeAutoscaler` `scaleTargetRef` scopes targets.
     tag_filters: Option<serde_yaml::Value>,
-    /// Retired: an instance is managed only when an autoscaler targets it.
     #[serde(rename = "excludeEKSNodes")]
     exclude_eks_nodes: Option<serde_yaml::Value>,
     reconcile_interval: String,
@@ -197,20 +122,15 @@ struct FileSchema {
     reconcile_concurrency: i64,
     #[serde(rename = "ssmPollInterval")]
     ssm_poll_interval: String,
-    /// Retired: resize settings live in `InstanceVolumeAutoscaler`
-    /// resources. Kept as a key so an old file fails with a pointer to them.
     default_policy: Option<serde_yaml::Value>,
     #[serde(rename = "ssmCommandTimeout")]
     ssm_command_timeout: String,
     volume_modify_timeout: String,
     dry_run: bool,
-    /// Retired: one server serves the probes and the metrics.
     health_port: Option<serde_yaml::Value>,
     metrics_port: Option<serde_yaml::Value>,
-    /// Retired: every controller of the process shares one Lease.
     leader_elect: Option<serde_yaml::Value>,
     lease_name: Option<serde_yaml::Value>,
-    /// Retired: every controller of the process shares one logger.
     log_level: Option<serde_yaml::Value>,
     log_format: Option<serde_yaml::Value>,
     alertmanager: AlertmanagerFile,
@@ -219,7 +139,6 @@ struct FileSchema {
     metrics: MetricsFile,
     orphan_pvc_cleanup: OrphanPvcCleanupFile,
     policies: Option<serde_yaml::Value>,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -264,7 +183,6 @@ struct AlertmanagerFile {
     labels: BTreeMap<String, String>,
     notify_on: String,
     dashboard_url: String,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -291,7 +209,6 @@ struct GrafanaFile {
     timeout: String,
     tags: Vec<String>,
     annotate_on: String,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -315,7 +232,6 @@ struct MetricsFile {
     url: String,
     tenant_id: String,
     label_selector: BTreeMap<String, String>,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -324,15 +240,12 @@ struct MetricsFile {
 #[serde(rename_all = "camelCase", default)]
 struct ThroughputFile {
     enabled: bool,
-    /// Retired: the backend moved to the top-level `metrics` block.
     prometheus_url: Option<serde_yaml::Value>,
-    /// Retired: the backend moved to the top-level `metrics` block.
     prometheus_tenant_id: Option<serde_yaml::Value>,
     interval: String,
     metric_node_name_label: String,
     lookback_window: String,
     apply_on_resize: bool,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -344,14 +257,9 @@ impl Default for ThroughputFile {
             prometheus_url: None,
             prometheus_tenant_id: None,
             interval: "30m".into(),
-            // "node" is the label kube-prometheus-stack relabels onto node
-            // exporter series. A plain node exporter scrape leaves only
-            // "instance", in which case this needs overriding.
+            // kube-prometheus-stack relabels to `node`, and a plain node exporter scrape has only `instance`.
             metric_node_name_label: "node".into(),
             lookback_window: "7d".into(),
-            // Piggybacking rides the recommender's own enabled switch; an
-            // explicit false here is the kill switch that keeps it
-            // advisory-only.
             apply_on_resize: true,
             extra: BTreeMap::new(),
         }
@@ -363,7 +271,6 @@ impl Default for ThroughputFile {
 struct OrphanPvcCleanupFile {
     enabled: bool,
     min_unused_age: String,
-    /// Retired: deletion happens at `minUnusedAge`.
     notice_period: Option<serde_yaml::Value>,
     reasons: Vec<String>,
     include_namespaces: Vec<String>,
@@ -373,7 +280,6 @@ struct OrphanPvcCleanupFile {
     alert_before: String,
     state_config_map: String,
     final_snapshot: FinalSnapshotFile,
-    /// Keys this version does not know, reported and ignored.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_yaml::Value>,
 }
@@ -456,8 +362,6 @@ impl OrphanPvcCleanupFile {
     }
 }
 
-/// Collects the problems corrected while loading, so an invalid value is
-/// replaced and reported rather than failing startup.
 #[derive(Debug, Default)]
 struct Fixes(Vec<String>);
 
@@ -466,7 +370,6 @@ impl Fixes {
         self.0.push(msg);
     }
 
-    /// Parses `raw`, or falls back to `default` and records why.
     fn duration(&mut self, name: &str, raw: &str, default: &str) -> Duration {
         parse::parse_duration(name, raw).unwrap_or_else(|err| {
             self.push(format!("{err}, using {default}"));
@@ -503,8 +406,6 @@ impl Default for OrphanPvcCleanupFile {
     }
 }
 
-/// The environment-injected runtime values: the Pod identity and the tokens
-/// that never live in the config file.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
     pub pod_name: String,
@@ -515,7 +416,6 @@ pub struct Env {
 }
 
 impl Env {
-    /// Reads the values from the process environment.
     #[must_use]
     pub fn from_process() -> Self {
         let get = |k: &str| std::env::var(k).unwrap_or_default();
@@ -529,8 +429,6 @@ impl Env {
     }
 }
 
-/// Reads, parses, and validates the YAML config file at `path`, then layers in
-/// the environment-injected runtime values.
 pub fn load(path: &Path, env: &Env) -> Result<Config, ConfigError> {
     let raw = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
         path: path.display().to_string(),
@@ -545,16 +443,11 @@ pub fn load(path: &Path, env: &Env) -> Result<Config, ConfigError> {
     })
 }
 
-/// Where a retired resize key now lives.
 const TO_CRD: &str = "declare targets and resize settings as autoscaler resources";
-/// Where a retired metrics backend key now lives.
 const TO_METRICS: &str = "set the backend under metrics.url and metrics.tenantId";
 
-/// Where a retired process key now lives.
 const TO_FLAGS: &str = "the operator sets it for every controller with its own flags";
 
-/// Records every key the file sets that this version ignores: retired keys,
-/// with where their setting moved, and unknown keys.
 fn report_ignored(f: &FileSchema, fx: &mut Fixes) {
     for (key, present, hint) in [
         ("defaultPolicy", f.default_policy.is_some(), TO_CRD),
@@ -594,7 +487,6 @@ fn report_ignored(f: &FileSchema, fx: &mut Fixes) {
     );
 }
 
-/// Parses the throughput observation window, falling back to the default.
 fn lookback_window(raw: &str, default: &str, fx: &mut Fixes) -> (String, Duration) {
     const KEY: &str = "throughputRecommendation.lookbackWindow";
     parse::parse_prom_duration(KEY, raw).unwrap_or_else(|err| {
@@ -603,10 +495,7 @@ fn lookback_window(raw: &str, default: &str, fx: &mut Fixes) -> (String, Duratio
     })
 }
 
-/// Parses a config document. `load` wraps it with the file path. Malformed
-/// YAML, a value of the wrong type, and a missing `region` fail. Every other
-/// invalid value is replaced by its default or clamped into range, and listed
-/// in `Config::warnings`, so a bad value never keeps the controller down.
+/// A bad value is replaced and listed in `Config::warnings`, so it never keeps the controller down.
 pub fn parse(raw: &str, env: &Env) -> Result<Config, ConfigError> {
     let f: FileSchema = serde_yaml::from_str(raw).map_err(|source| ConfigError::Parse {
         path: String::new(),
@@ -693,14 +582,13 @@ pub fn parse(raw: &str, env: &Env) -> Result<Config, ConfigError> {
         warnings: Vec::new(),
     };
 
-    // The observation window is a Prometheus duration, not a Go duration: "7d"
-    // is valid PromQL and invalid Go, while "1.5h" is the reverse.
+    // A Prometheus duration, not a Go one: `7d` is invalid Go and `1.5h` is invalid `PromQL`.
     let (window, window_duration) =
         lookback_window(&tr.lookback_window, &dtr.lookback_window, &mut fx);
     c.throughput_recommendation.lookback_window = window;
     c.throughput_recommendation.lookback_duration = window_duration;
 
-    c.sanitize(&mut fx)?;
+    c.sanitize(&mut fx);
     c.warnings = fx.0;
     Ok(c)
 }
@@ -721,7 +609,6 @@ mod tests {
         Env::default()
     }
 
-    /// `MINIMAL` followed by extra top-level keys.
     fn with(extra: &str) -> String {
         format!("{MINIMAL}{extra}")
     }
@@ -959,12 +846,9 @@ mod tests {
     #[test]
     #[allow(clippy::too_many_lines)]
     fn invalid_values_fail_open() {
-        assert!(
-            parse("dryRun: true\n", &env())
-                .unwrap_err()
-                .to_string()
-                .contains("region is required")
-        );
+        let empty = parse("dryRun: true\n", &env()).unwrap();
+        assert_eq!(empty.region, "");
+        assert!(empty.warnings.is_empty(), "{:?}", empty.warnings);
         let cases: Vec<(String, &str, Check)> = vec![
             (
                 with("reconcileInterval: 5min\n"),

@@ -1,7 +1,3 @@
-//! Wraps the AWS SDK with the narrow EC2 and SSM operations the resizer needs,
-//! and centralizes credential resolution. The SDK surface sits behind small
-//! traits so the discovery, polling, and caching logic is testable with fakes.
-
 pub mod ebs;
 pub mod ec2;
 pub mod ssm;
@@ -20,11 +16,10 @@ use aws_sdk_ec2::types::{Filter, InstanceType};
 use aws_sdk_ssm::operation::get_command_invocation::GetCommandInvocationOutput;
 use aws_sdk_ssm::operation::send_command::SendCommandOutput;
 use thiserror::Error;
+use tracing::{info, warn};
 
 pub use types::*;
 
-/// An AWS call that failed. `code` carries the service error code when the
-/// service answered with one, so callers can special-case known codes.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 #[error("{message}")]
 pub struct ApiError {
@@ -41,7 +36,6 @@ impl ApiError {
         }
     }
 
-    /// Reduces an SDK error to its code and rendered message.
     pub fn from_sdk<E, R>(err: &aws_sdk_ec2::error::SdkError<E, R>) -> Self
     where
         E: std::error::Error + aws_sdk_ec2::error::ProvideErrorMetadata + 'static,
@@ -55,9 +49,6 @@ impl ApiError {
     }
 }
 
-/// The subset of the EC2 SDK client used here. The concrete client satisfies
-/// it; tests provide fakes. Pagination is driven by the caller through
-/// `next_token`, so a fake can hand back several pages.
 #[async_trait]
 pub trait Ec2Sdk: Send + Sync {
     async fn describe_instances(
@@ -89,7 +80,6 @@ pub trait Ec2Sdk: Send + Sync {
     ) -> Result<DescribeVolumesModificationsOutput, ApiError>;
 }
 
-/// The subset of the SSM SDK client used here.
 #[async_trait]
 pub trait SsmSdk: Send + Sync {
     async fn send_command(
@@ -108,35 +98,34 @@ pub trait SsmSdk: Send + Sync {
 
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Bundles the AWS service clients used by the resizer.
 pub struct Clients {
     pub ec2: Box<dyn Ec2Sdk>,
     pub ssm: Box<dyn SsmSdk>,
-    /// The delay between status polls for volume modifications and SSM
-    /// command invocations.
     pub poll_interval: Duration,
-    /// Caches instance-type EBS bandwidth caps for the process lifetime. The
-    /// data is static AWS catalog information, and reconcile passes run
-    /// concurrently, so access is mutex-guarded.
     ebs_caps: Mutex<HashMap<String, EbsCaps>>,
 }
 
 impl Clients {
-    /// Builds AWS service clients for the given region. Credentials resolve
-    /// via the default chain, which in-cluster is the Pod's own IRSA or Pod
-    /// Identity role; the Pod always operates under its own identity.
+    /// An empty region falls back to `AWS_REGION`, then to the instance metadata.
     pub async fn new(region: &str) -> Self {
-        let cfg = aws_config::defaults(aws_config::BehaviorVersion::latest())
-            .region(aws_config::Region::new(region.to_string()))
-            .load()
-            .await;
+        let mut loader = aws_config::defaults(aws_config::BehaviorVersion::latest());
+        if !region.is_empty() {
+            loader = loader.region(aws_config::Region::new(region.to_string()));
+        }
+        let cfg = loader.load().await;
+        if let Some(region) = cfg.region() {
+            info!(%region, "AWS region resolved");
+        } else {
+            warn!(
+                "No AWS region found, set region or AWS_REGION before creating an InstanceVolumeAutoscaler"
+            );
+        }
         Self::from_parts(
             Box::new(aws_sdk_ec2::Client::new(&cfg)),
             Box::new(aws_sdk_ssm::Client::new(&cfg)),
         )
     }
 
-    /// Builds a client bundle over the given SDK surfaces, for tests.
     #[must_use]
     pub fn from_parts(ec2: Box<dyn Ec2Sdk>, ssm: Box<dyn SsmSdk>) -> Self {
         Self {
@@ -265,7 +254,6 @@ impl SsmSdk for aws_sdk_ssm::Client {
 
 #[cfg(test)]
 pub(crate) mod fake {
-    //! In-memory SDK surfaces for tests.
 
     use std::sync::Mutex;
 
@@ -278,12 +266,10 @@ pub(crate) mod fake {
 
     use super::*;
 
-    /// `(volume_id, size_gib, throughput, iops)` of one `ModifyVolume` call.
     pub type ModifyCall = (String, i32, Option<i32>, Option<i32>);
 
     #[derive(Default)]
     pub struct FakeEc2 {
-        /// Pages of instances; each inner Vec is one page.
         pub instance_pages: Mutex<Vec<Vec<Instance>>>,
         pub volumes: Mutex<Vec<Volume>>,
         pub instance_types: Mutex<Vec<InstanceTypeInfo>>,
@@ -294,9 +280,6 @@ pub(crate) mod fake {
         pub modify_calls: Mutex<Vec<ModifyCall>>,
         pub describe_volume_calls: Mutex<Vec<(Vec<String>, Vec<Filter>)>>,
         pub describe_type_calls: Mutex<Vec<Vec<String>>>,
-        /// Each call pops the next modification list; when empty the last
-        /// entry of `modifications` is served. Lets a wait test progress
-        /// through states.
         pub modification_sequence: Mutex<Vec<Vec<VolumeModification>>>,
     }
 
@@ -516,7 +499,6 @@ pub(crate) mod fake {
     pub struct FakeSsm {
         pub send_error: Mutex<Option<ApiError>>,
         pub sent: Mutex<Vec<(String, String, i32, String)>>,
-        /// Each poll returns the next invocation; the last one repeats.
         pub invocations: Mutex<Vec<GetCommandInvocationOutput>>,
         pub invocation_error: Mutex<Option<ApiError>>,
     }
@@ -648,8 +630,6 @@ pub(crate) mod fake {
         }
     }
 
-    /// Builds a client bundle over shared fakes, so a test keeps handles to
-    /// inspect the calls made.
     pub fn clients(
         ec2: FakeEc2,
         ssm: FakeSsm,

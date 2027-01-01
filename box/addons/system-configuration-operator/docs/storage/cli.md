@@ -2,47 +2,46 @@
 
 ## Overview
 
-The `system-configuration-operator` binary ships `storage` subcommands alongside the controllers. They validate the storage config file and list unused volumes, from a laptop before deploying or inside the [Pod][k8s-pod] with `kubectl exec` after. What each autoscaler targets and does is in its status: `kubectl get iva` and `kubectl get pvca`, with per-target detail in `kubectl describe`. See [InstanceVolumeAutoscaler](instance-volume-autoscaler.md#status) and [PersistentVolumeClaimAutoscaler](persistent-volume-claim-autoscaler.md#status).
+The `system-configuration-storage` binary ships subcommands alongside the controllers. They validate the config file and list unused volumes, from a laptop before deploying or inside the [Pod][k8s-pod] with `kubectl exec` after. What each autoscaler targets and does is in its status: `kubectl get iva` and `kubectl get pvca`, with per-target detail in `kubectl describe`. See [InstanceVolumeAutoscaler](instance-volume-autoscaler.md#status) and [PersistentVolumeClaimAutoscaler](persistent-volume-claim-autoscaler.md#status).
 
 | Command | Purpose |
 | --- | --- |
-| `system-configuration-operator` | Run the controllers `--controllers` enables |
-| `system-configuration-operator storage validate` | Load and validate the storage config file, then exit |
-| `system-configuration-operator storage unused` | List unused PersistentVolumeClaims and PersistentVolumes. Reads the Kubernetes API, writes nothing |
+| `system-configuration-storage` | Run the controllers `--controllers` enables |
+| `system-configuration-storage validate` | Load and validate the config file, then exit |
+| `system-configuration-storage unused` | List unused PersistentVolumeClaims and PersistentVolumes. Reads the Kubernetes API, writes nothing |
 
 Every command exits `0` on success and non-zero on any error, so they compose with CI checks and shell scripts.
 
-## The --storage-config flag
+## The --config flag
 
 Every command reads the same config file, resolved in this order:
 
-1. `--storage-config <path>` flag
+1. `--config <path>` flag
 2. `STORAGE_CONFIG_FILE` environment variable
 3. `/etc/system-configuration-operator/storage.yaml` (the chart's [ConfigMap][k8s-configmap] mount)
 
 ## The --controllers flag
 
-One image runs every controller. `--controllers` (env `CONTROLLERS`, chart value `controllers`) picks which ones this process runs, comma separated:
+`--controllers` (env `CONTROLLERS`) picks which ones this process runs, comma separated. The chart sets it from the `controllers` value, without `node-configuration`, which has an image of its own.
 
-- `node-configuration`: rolls NodeConfigurations out to nodes. See [How it works](../how-it-works.md).
 - `instance-volume-autoscaler`: grows EC2 root volumes. The throughput recommender runs with it when `throughputRecommendation.enabled` is set.
-- `persistent-volume-claim-autoscaler`: grows PersistentVolumeClaims. Requires `metrics.url`.
+- `persistent-volume-claim-autoscaler`: grows PersistentVolumeClaims. Reports `FailedGetResourceMetric` without `metrics.url`.
 - `unused-volume-scan`: reports unused claims and volumes.
 
-Only `node-configuration` runs by default. An unknown name fails at startup. The chart grants RBAC only for the enabled controllers.
+All three run by default, and an unknown name fails at startup. The chart grants RBAC only for the enabled controllers.
 
 ```bash
-system-configuration-operator --controllers persistent-volume-claim-autoscaler
+system-configuration-storage --controllers persistent-volume-claim-autoscaler
 ```
 
 ## Commands
 
 ### validate
 
-Loads the config file, applies defaults, and validates every field. Each invalid value the controller would correct at startup is printed as a `warning:` line. It exits non-zero only when the controller could not start: a missing `region`, malformed YAML, or a value of the wrong type. Never contacts AWS or the Kubernetes API.
+Loads the config file, applies defaults, and validates every field. Each invalid value the controller would correct at startup is printed as a `warning:` line. It exits non-zero only when the controller could not start: malformed YAML or a value of the wrong type. Never contacts AWS or the Kubernetes API.
 
 ```console
-$ system-configuration-operator storage validate --storage-config config.example.yaml
+$ system-configuration-storage validate --config config.example.yaml
 config config.example.yaml is valid: region=ap-northeast-2
 ```
 
@@ -55,7 +54,7 @@ sorted longest-unused first. It reads the Kubernetes API and writes nothing, so
 it is safe to run at any time. It uses the in-cluster config, else the local kubeconfig.
 
 ```console
-$ kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-operator storage unused
+$ kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-storage unused
 KIND                   NAMESPACE  NAME               REASON                   UNUSED_FOR  CAPACITY  STORAGE_CLASS  EBS_VOLUME             BOUND_TO
 persistentvolume       -          pvc-9f2c1a4b       released                 512h0m0s    100.0Gi   gp3            vol-0a1b2c3d4e5f67890  legacy/reports
 persistentvolumeclaim  analytics  data-clickhouse-3  statefulset_scaled_down  336h0m0s    500.0Gi   gp3            vol-0123456789abcdef0  pvc-3d7e2b91
@@ -89,7 +88,7 @@ will ever read again look identical from here.
 The container image ships the same binary, so every command works via `kubectl exec` against the mounted ConfigMap:
 
 ```bash
-kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-operator storage unused
+kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-storage unused
 ```
 
 `unused` needs no AWS credentials, only the [ClusterRole][k8s-rbac] rules the chart creates with the `unused-volume-scan` controller.
@@ -100,11 +99,11 @@ kubectl exec deploy/system-configuration-operator-storage -- /app/system-configu
 
 ## Conclusion
 
-- Is the config valid? `storage validate`
-- Which volumes does no workload use? `storage unused`
+- Is the config valid? `validate`
+- Which volumes does no workload use? `unused`
 - What does each autoscaler target, and why did it (not) resize? `kubectl get iva`, `kubectl get pvca`, and `kubectl describe`
 
-Wire `storage validate` into CI for config changes.
+Wire `validate` into CI for config changes.
 
 [k8s-pod]: https://kubernetes.io/docs/concepts/workloads/pods/
 [k8s-configmap]: https://kubernetes.io/docs/concepts/configuration/configmap/

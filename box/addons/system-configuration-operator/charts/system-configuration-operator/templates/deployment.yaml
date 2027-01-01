@@ -1,3 +1,3 @@
 {{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
-{{- include "system-configuration-operator.controllerDeployment" (dict "root" . "values" .Values "name" (include "system-configuration-operator.fullname" .) "selectorLabels" "system-configuration-operator.selectorLabels" "serviceAccountName" (include "system-configuration-operator.serviceAccountName" .) "controllers" (list "node-configuration") "storage" false) }}
+{{- include "system-configuration-operator.controllerDeployment" (dict "root" . "values" .Values "name" (include "system-configuration-operator.fullname" .) "selectorLabels" "system-configuration-operator.selectorLabels" "serviceAccountName" (include "system-configuration-operator.serviceAccountName" .) "storage" false) }}
 {{- end }}

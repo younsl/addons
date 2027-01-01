@@ -2,14 +2,15 @@
 
 ## Layout
 
-The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html) of four crates under `crates/`, next to the chart. The root `Cargo.toml` holds the version, the dependency versions, the lints, and the release profile, and one `Cargo.lock` pins both images to the same dependencies. Each image is built from the directory of its crate.
+The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html) of five crates under `crates/`, next to the chart. The root `Cargo.toml` holds the version, the dependency versions, the lints, and the release profile, and one `Cargo.lock` pins every image to the same dependencies. Each image is built from the directory of its crate.
 
 | Path | Role |
 | --- | --- |
-| `crates/operator/` | The controller: crate, Dockerfile, and the `crdgen` binary |
-| `crates/agent/` | The agent: crate and Dockerfile |
-| `crates/storage/` | The storage controllers, a library the operator runs |
-| `crates/common/` | What both share: the resource types, the revision hash, and the process plumbing |
+| `crates/node-controller/` | The node controller: crate and Dockerfile of the system-configuration-operator image |
+| `crates/node-agent/` | The agent: crate and Dockerfile of the system-configuration-agent image |
+| `crates/storage/` | The storage controllers: crate and Dockerfile of the system-configuration-storage image |
+| `crates/common/` | What the images share: the NodeConfiguration types, the revision hash, leader election, and the process plumbing |
+| `crates/crdgen/` | The build tool that renders the chart CRDs, in no image |
 | `charts/` | The Helm chart, with the generated CRDs |
 | `Cargo.toml` | The [workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html): shared package fields, dependency versions, lints, and the release profile |
 
@@ -20,18 +21,21 @@ The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference
 | `crates/common/src/crd/binding.rs` | The NodeConfigurationBinding type |
 | `crates/common/src/payload.rs` | The revision hash |
 | `crates/common/src/boot.rs` | Shared flags, logging, the shutdown signal, and the startup log with the build information |
+| `crates/common/src/leader.rs` | Leader election over a Lease |
 | `crates/common/src/telemetry/` | Health and metrics server |
-| `crates/operator/src/controller/rollout.rs` | Which node gets which revision, within the budget |
-| `crates/operator/src/controller/status.rs` | Conditions and counts |
-| `crates/operator/src/controller/cordon.rs` | Cordon and uncordon of a node that moves, with the Node events |
-| `crates/operator/src/controller/cleanup.rs` | Bindings and cordons a deleted NodeConfiguration left behind |
-| `crates/operator/src/controller/leader.rs` | Leader election over a Lease |
-| `crates/operator/src/controller/agentset.rs` | The agent DaemonSet and its PodMonitor |
-| `crates/operator/src/chart.rs` | Renders the chart CRDs |
-| `crates/agent/src/reconcile.rs` | One run of a binding and its status |
-| `crates/agent/src/hostfs.rs` | Path resolution and atomic writes inside the host mount |
-| `crates/agent/src/rules.rs` | The rule actions |
-| `crates/agent/src/script.rs` | The script runner and its host helper |
+| `crates/node-controller/src/controller/rollout.rs` | Which node gets which revision, within the budget |
+| `crates/node-controller/src/controller/status.rs` | Conditions and counts |
+| `crates/node-controller/src/controller/cordon.rs` | Cordon and uncordon of a node that moves, with the Node events |
+| `crates/node-controller/src/controller/cleanup.rs` | Bindings and cordons a deleted NodeConfiguration left behind |
+| `crates/node-controller/src/controller/agentset.rs` | The agent DaemonSet and its PodMonitor |
+| `crates/node-agent/src/reconcile.rs` | One run of a binding and its status |
+| `crates/node-agent/src/hostfs.rs` | Path resolution and atomic writes inside the host mount |
+| `crates/node-agent/src/rules.rs` | The rule actions |
+| `crates/node-agent/src/script.rs` | The script runner and its host helper |
+| `crates/storage/src/daemon.rs` | Builds the storage controllers and runs their loops |
+| `crates/storage/src/autoscaler/` | The two autoscaler types and their controllers |
+| `crates/storage/src/pvscan.rs` | The unused volume scan |
+| `crates/crdgen/src/lib.rs` | Renders the chart CRDs |
 
 ## Commands
 
@@ -43,7 +47,7 @@ The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference
 | `make emulator-test` | EC2 and SSM tests against AWS Emulator, needs docker or podman |
 | `make validate` | Check the example storage config file |
 | `make crd` | Regenerate the chart CRDs from the Rust types |
-| `make zigbuild` | Static musl binaries of both images for amd64 and arm64 |
+| `make zigbuild` | Static musl binaries of every image for amd64 and arm64 |
 
 The chart CRDs are generated. Change the Rust type, run `make crd`, and commit both. The drift test fails when they differ.
 
@@ -61,7 +65,7 @@ The emulated guest shell has no `df`, `growpart`, or `xfs_growfs`, so the reconc
 
 ## Release
 
-Bump `org.opencontainers.image.version` in both `crates/operator/Dockerfile` and `crates/agent/Dockerfile` for the images, and `version` in `Chart.yaml` for the chart. The two images share a version, and the chart pulls both at its app version. Each release runs on push to `main`. The release workflow tests the whole workspace for the controller image and the agent crate for the agent image.
+Bump `org.opencontainers.image.version` in the Dockerfiles of `crates/node-controller`, `crates/node-agent`, and `crates/storage` for the images, and `version` in `Chart.yaml` for the chart. The images share a version, and the chart pulls them at its app version. Each release runs on push to `main`. The release workflow tests the whole workspace for the node controller image, and its own crate for each of the others.
 
 ## Conclusion
 

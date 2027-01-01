@@ -3132,18 +3132,32 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "thiserror",
  "tokio",
  "tokio-util",
  "tower",
  "tracing",
  "tracing-subscriber",
+ "wiremock",
+]
+
+[[package]]
+name = "system-configuration-crdgen"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "k8s-openapi",
+ "kube",
+ "serde_json",
+ "serde_yaml",
+ "system-configuration-common",
+ "system-configuration-storage",
 ]
 
 [[package]]
 name = "system-configuration-operator"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "chrono",
  "clap",
  "futures",
@@ -3155,7 +3169,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "system-configuration-common",
- "system-configuration-storage",
  "thiserror",
  "tokio",
  "tokio-util",
@@ -3175,6 +3188,7 @@ dependencies = [
  "aws-sdk-ssm",
  "aws-smithy-types",
  "chrono",
+ "clap",
  "futures",
  "indoc",
  "k8s-openapi",
@@ -3187,6 +3201,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "system-configuration-common",
  "tempfile",
  "thiserror",
  "tokio",

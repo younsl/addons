@@ -12,7 +12,7 @@ API) and `GRAFANA_API_TOKEN` (from a [Secret][k8s-secret]), so the token never l
 ConfigMap.
 
 ```yaml
-region: ap-northeast-2                 # required
+region: ""                             # defaults to AWS_REGION, then the instance metadata
 reconcileInterval: 5m                  # duration: 30s, 5m, 1h, 1h30m
 claimReconcileInterval: 1m             # PersistentVolumeClaimAutoscaler re-evaluation, at least 10s
 reconcileConcurrency: 10               # max instances reconciled in parallel per pass
@@ -84,7 +84,7 @@ Every duration key takes whole numbers with a unit: `s`, `m`, `h`, or `d` (24 ho
 
 ## Invalid values
 
-An invalid value never keeps the controller down. It is replaced, logged at WARN once at startup (`configuration value corrected, the controller starts anyway`), and printed by `system-configuration-operator storage validate` as a `warning:` line:
+An invalid value never keeps the controller down. It is replaced, logged at WARN once at startup (`configuration value corrected, the controller starts anyway`), and printed by `system-configuration-storage validate` as a `warning:` line:
 
 | Problem | What happens |
 |---------|--------------|
@@ -94,7 +94,7 @@ An invalid value never keeps the controller down. It is replaced, logged at WARN
 | Unknown key or retired key | Ignored |
 | Unknown `orphanPvcCleanup.reasons` entry | Dropped. An empty result falls back to every reason |
 
-Only three problems still fail startup, because no default can stand in for them: a missing `region`, malformed YAML, and a value of the wrong type (`dryRun: maybe`). The Helm chart's `values.schema.json` still rejects invalid values at install time, so a chart install catches them before they reach the controller.
+Only two problems still fail startup, because no default can stand in for them: malformed YAML and a value of the wrong type (`dryRun: maybe`). The Helm chart's `values.schema.json` still rejects invalid values at install time, so a chart install catches them before they reach the controller.
 
 ## Resize settings
 

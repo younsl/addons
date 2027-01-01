@@ -1,6 +1,6 @@
 # Installing the storage controllers
 
-The AWS prerequisites, the IAM policy, and the chart values that turn the storage controllers on. The operator itself is installed as in [Installation](../installation.md).
+The AWS prerequisites, the IAM policy, and the chart values of the storage controllers. The operator itself is installed as in [Installation](../installation.md).
 
 ## Prerequisites
 
@@ -96,33 +96,29 @@ Target instances must have the SSM Agent running and the
 
 Complete the [Prerequisites](#prerequisites) and [IAM](#iam) steps first, then install the chart.
 
-Name the controllers to run in the `controllers` value. Only `node-configuration` runs by default, and the chart grants Kubernetes permissions only for the ones listed.
+Every controller runs by default. To leave one out, list the others in the `controllers` value. The chart grants Kubernetes permissions only for the ones listed.
 
 ```yaml
-controllers:
-  - node-configuration
-  - instance-volume-autoscaler
-  - persistent-volume-claim-autoscaler
-  - unused-volume-scan
 storage:
-  region: ap-northeast-2
   metrics:
     url: http://prometheus.monitoring:9090
 ```
 
 ```bash
 helm upgrade --install system-configuration-operator \
-  oci://ghcr.io/younsl/charts/system-configuration-operator \
-  --version x.y.z \
-  --namespace kube-system \
-  -f values.yaml
+    oci://ghcr.io/younsl/charts/system-configuration-operator \
+    --version x.y.z \
+    --namespace kube-system \
+    -f values.yaml
 ```
 
-| Controller | AWS IAM policy | `storage.region` | `storage.metrics.url` |
-| --- | --- | --- | --- |
-| `instance-volume-autoscaler` | needed | needed | for throughput recommendations |
-| `persistent-volume-claim-autoscaler` | none | needed | needed |
-| `unused-volume-scan` | none | needed | none |
+| Controller | AWS IAM policy | `storage.metrics.url` |
+| --- | --- | --- |
+| `instance-volume-autoscaler` | needed | for throughput recommendations |
+| `persistent-volume-claim-autoscaler` | none | needed |
+| `unused-volume-scan` | none | none |
+
+A missing setting stops no controller. Without an InstanceVolumeAutoscaler no AWS API is called, and without `storage.metrics.url` every PersistentVolumeClaimAutoscaler reports `FailedGetResourceMetric`. The region comes from `storage.region`, else from `AWS_REGION`, which EKS Pod Identity and IRSA inject, else from the instance metadata.
 
 They run in the Deployment `system-configuration-operator-storage`, apart from node configuration, with their pod settings under `storageController`. To run only the storage controllers, leave `node-configuration` out. The chart then installs no agent template and no agent RBAC.
 
@@ -152,4 +148,4 @@ events on Grafana dashboards.
 
 ## Conclusion
 
-Before the first install, create an IAM role with the policy above, install the EKS Pod Identity Agent, associate the role with the ServiceAccount `system-configuration-operator-storage`, and make sure every target instance runs the SSM Agent with `AmazonSSMManagedInstanceCore` attached. Then list the controllers in the chart values with `storage.region`, and apply an InstanceVolumeAutoscaler for every instance group to grow. The throughput recommender additionally needs `ec2:DescribeInstanceTypes`, while the protective auto-cordon needs no IAM permission at all.
+Before the first install, create an IAM role with the policy above, install the EKS Pod Identity Agent, associate the role with the ServiceAccount `system-configuration-operator-storage`, and make sure every target instance runs the SSM Agent with `AmazonSSMManagedInstanceCore` attached. Then set `storage.metrics.url` in the chart values, and apply an InstanceVolumeAutoscaler for every instance group to grow. The throughput recommender additionally needs `ec2:DescribeInstanceTypes`, while the protective auto-cordon needs no IAM permission at all.

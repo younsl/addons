@@ -79,23 +79,37 @@ The following table lists the configurable parameters and their default values.
 | crds.keep | bool | `true` | Keep the CRDs on uninstall |
 | crds.annotations | object | `{}` | Annotations |
 | crds.additionalLabels | object | `{}` | Labels |
-| controllers | list | `["node-configuration"]` | `node-configuration`, and for storage `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan` |
-| replicaCount | int | `1` | Replicas, above 1 requires leader election |
+| controllers | list | `["node-configuration","instance-volume-autoscaler","persistent-volume-claim-autoscaler","unused-volume-scan"]` | Controllers to run, all by default |
 | leaderElection.enabled | bool | `true` | Act only while holding a Lease |
 | leaderElection.leaseDurationSeconds | int | `15` | Seconds until an expired Lease is taken over |
 | leaderElection.renewDeadlineSeconds | int | `10` | Seconds to retry a renewal, below the duration |
 | leaderElection.retryPeriodSeconds | int | `2` | Seconds between attempts, below the deadline |
+| revisionHistoryLimit | int | `5` | Old revisions to keep |
+| imagePullSecrets | list | `[]` | Pull secrets of every pod |
+| logging.level | string | `"info"` | `trace`, `debug`, `info`, `warn`, or `error` |
+| logging.format | string | `"json"` | `json` or `text` |
+| podMonitor.enabled | bool | `false` | Create one per controller Deployment |
+| podMonitor.interval | string | `""` | Scrape interval |
+| podMonitor.scrapeTimeout | string | `""` | Scrape timeout |
+| podMonitor.additionalLabels | object | `{}` | Labels |
+| podMonitor.relabelings | list | `[]` | Target relabelings |
+| podMonitor.metricRelabelings | list | `[]` | Sample relabelings |
+| prometheusRule.enabled | bool | `false` | Create a PrometheusRule |
+| prometheusRule.namespace | string | `""` | Defaults to the release namespace |
+| prometheusRule.additionalLabels | object | `{}` | Labels |
+| prometheusRule.annotations | object | `{}` | Annotations |
+| prometheusRule.groups | list | `[]` | Rule groups |
+| extraObjects | list | `[]` | Extra Kubernetes resources |
+| replicaCount | int | `1` | Replicas, above 1 requires leader election |
 | podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget, for 2 or more replicas |
 | podDisruptionBudget.minAvailable | int/string | `""` | Count or percentage, replaces `maxUnavailable` |
 | podDisruptionBudget.maxUnavailable | int/string | `1` | Count or percentage |
 | podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` or `AlwaysAllow` |
-| revisionHistoryLimit | int | `5` | Old revisions to keep |
 | image.registry | string | `"ghcr.io"` | Registry host |
 | image.repository | string | `"younsl/system-configuration-operator"` | Image repository |
 | image.pullPolicy | string | `"IfNotPresent"` | Pull policy |
 | image.tag | string | `""` | Defaults to `appVersion` |
 | image.digest | string | `""` | Digest, wins over the tag |
-| imagePullSecrets | list | `[]` | Pull secrets of every pod |
 | serviceAccount.create | bool | `true` | Create it |
 | serviceAccount.annotations | object | `{}` | Annotations |
 | serviceAccount.name | string | `""` | Defaults to the fullname |
@@ -115,8 +129,6 @@ The following table lists the configurable parameters and their default values.
 | extraPodSpec | object | `{}` | Extra Pod spec fields |
 | extraEnv | list | `[]` | Extra environment variables |
 | extraEnvFrom | list | `[]` | Extra envFrom sources |
-| logging.level | string | `"info"` | `trace`, `debug`, `info`, `warn`, or `error` |
-| logging.format | string | `"json"` | `json` or `text` |
 | agent.image.registry | string | `"ghcr.io"` | Registry host |
 | agent.image.repository | string | `"younsl/system-configuration-agent"` | Image repository |
 | agent.image.pullPolicy | string | `"IfNotPresent"` | Pull policy |
@@ -147,20 +159,12 @@ The following table lists the configurable parameters and their default values.
 | agent.podMonitor.additionalLabels | object | `{}` | Labels |
 | agent.podMonitor.relabelings | list | `[{"sourceLabels":["__meta_kubernetes_pod_node_name"],"targetLabel":"node"}]` | Target relabelings |
 | agent.podMonitor.metricRelabelings | list | `[]` | Sample relabelings |
-| podMonitor.enabled | bool | `false` | Create one per controller Deployment |
-| podMonitor.interval | string | `""` | Scrape interval |
-| podMonitor.scrapeTimeout | string | `""` | Scrape timeout |
-| podMonitor.additionalLabels | object | `{}` | Labels |
-| podMonitor.relabelings | list | `[]` | Target relabelings |
-| podMonitor.metricRelabelings | list | `[]` | Sample relabelings |
-| prometheusRule.enabled | bool | `false` | Create a PrometheusRule |
-| prometheusRule.namespace | string | `""` | Defaults to the release namespace |
-| prometheusRule.additionalLabels | object | `{}` | Labels |
-| prometheusRule.annotations | object | `{}` | Annotations |
-| prometheusRule.groups | list | `[]` | Rule groups |
 | nodeConfigurations | list | `[]` | NodeConfigurations to create |
-| instanceVolumeAutoscalers | list | `[]` | InstanceVolumeAutoscalers to create |
-| persistentVolumeClaimAutoscalers | list | `[]` | PersistentVolumeClaimAutoscalers to create |
+| storageController.image.registry | string | `"ghcr.io"` | Registry host |
+| storageController.image.repository | string | `"younsl/system-configuration-storage"` | Image repository |
+| storageController.image.pullPolicy | string | `"IfNotPresent"` | Pull policy |
+| storageController.image.tag | string | `""` | Defaults to `appVersion` |
+| storageController.image.digest | string | `""` | Digest, wins over the tag |
 | storageController.replicaCount | int | `1` | Replicas, above 1 requires leader election |
 | storageController.podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget, for 2 or more replicas |
 | storageController.podDisruptionBudget.minAvailable | int/string | `""` | Count or percentage, replaces `maxUnavailable` |
@@ -185,7 +189,7 @@ The following table lists the configurable parameters and their default values.
 | storageController.extraPodSpec | object | `{}` | Extra Pod spec fields |
 | storageController.extraEnv | list | `[]` | Extra environment variables, e.g. `PROMETHEUS_BEARER_TOKEN` |
 | storageController.extraEnvFrom | list | `[]` | Extra envFrom sources |
-| storage.region | string | `""` | AWS region, required |
+| storage.region | string | `""` | AWS region, defaults to `AWS_REGION` of the pod, then the instance metadata |
 | storage.reconcileInterval | string | `"5m"` | InstanceVolumeAutoscaler interval |
 | storage.claimReconcileInterval | string | `"1m"` | PersistentVolumeClaimAutoscaler interval, at least 10s |
 | storage.reconcileConcurrency | int | `10` | Instances reconciled in parallel |
@@ -207,7 +211,7 @@ The following table lists the configurable parameters and their default values.
 | storage.grafanaAnnotation.apiToken | string | `""` | Token, prefer `existingSecret` |
 | storage.grafanaAnnotation.existingSecret | string | `""` | Secret with the token |
 | storage.grafanaAnnotation.existingSecretKey | string | `"token"` | Key in the Secret |
-| storage.metrics.url | string | `""` | Prometheus or Mimir base URL |
+| storage.metrics.url | string | `""` | Prometheus or Mimir base URL, needed to resize claims |
 | storage.metrics.tenantId | string | `""` | Mimir tenant (`X-Scope-OrgID`) |
 | storage.metrics.labelSelector | object | `{}` | Label matchers of every query |
 | storage.throughputRecommendation.enabled | bool | `false` | Recommend gp3 throughput, requires `metrics.url` |
@@ -230,7 +234,8 @@ The following table lists the configurable parameters and their default values.
 | storage.orphanPvcCleanup.finalSnapshot.storageLocation | string | `""` | BackupStorageLocation |
 | storage.orphanPvcCleanup.finalSnapshot.volumeSnapshotLocations | list | `[]` | VolumeSnapshotLocations |
 | storage.orphanPvcCleanup.finalSnapshot.snapshotMoveData | bool | `false` | Move snapshot data |
-| extraObjects | list | `[]` | Extra Kubernetes resources |
+| instanceVolumeAutoscalers | list | `[]` | InstanceVolumeAutoscalers to create |
+| persistentVolumeClaimAutoscalers | list | `[]` | PersistentVolumeClaimAutoscalers to create |
 
 ## Source Code
 

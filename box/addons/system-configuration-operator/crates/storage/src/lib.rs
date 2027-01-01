@@ -1,12 +1,6 @@
-//! The storage controllers of `system-configuration-operator`. They grow the
-//! root EBS volume and filesystem of EC2
-//! instances (`InstanceVolumeAutoscaler`) and the `PersistentVolumeClaims`
-//! of workloads (`PersistentVolumeClaimAutoscaler`) when usage crosses a
-//! threshold, and report volumes no workload uses.
+//! The system-configuration-storage image: the storage controllers.
 
-// Nursery lints that only add noise here: every module but the entry points
-// is private, so `pub(crate)` is never load-bearing, and the mutex guards in
-// question are held for a few instructions.
+// Every module but the entry points is private, and the guards are held for a few instructions.
 #![allow(
     clippy::redundant_pub_crate,
     clippy::significant_drop_tightening,
@@ -15,14 +9,16 @@
 
 mod alertmanager;
 mod annotations;
+mod app;
 pub mod autoscaler;
 #[cfg(test)]
 mod aws_emulator;
 mod awsx;
-pub mod cli;
-pub mod config;
+mod cli;
+mod commands;
+mod config;
 mod controller;
-pub mod daemon;
+mod daemon;
 mod grafana;
 mod humanize;
 mod k8s;
@@ -34,4 +30,14 @@ mod scripts;
 mod sinks;
 mod throughput;
 
-pub use observability::Metrics;
+pub use app::start;
+
+use system_configuration_common::boot::Build;
+
+const BUILD: Build = Build {
+    name: env!("CARGO_PKG_NAME"),
+    version: env!("CARGO_PKG_VERSION"),
+    commit: env!("BUILD_COMMIT"),
+    build_date: env!("BUILD_DATE"),
+    rustc_version: env!("BUILD_RUSTC_VERSION"),
+};

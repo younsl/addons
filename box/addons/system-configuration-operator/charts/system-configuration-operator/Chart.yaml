@@ -24,4 +24,4 @@ keywords:
 annotations:
   artifacthub.io/changes: |
     - kind: added
-      description: "First release. Combines the node-configuration-operator and volume-autoscaler charts, with the API groups node.system-configuration-operator.sh and storage.system-configuration-operator.sh. Node configuration and the storage controllers run in separate Deployments with their own ServiceAccount, RBAC, and Lease"
+      description: "First release. Combines the node-configuration-operator and volume-autoscaler charts, with the API groups node.system-configuration-operator.sh and storage.system-configuration-operator.sh. Node configuration and the storage controllers run in separate Deployments with their own image, ServiceAccount, RBAC, and Lease"

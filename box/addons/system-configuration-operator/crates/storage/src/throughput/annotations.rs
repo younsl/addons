@@ -1,5 +1,3 @@
-//! The annotations written on each Node.
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -10,8 +8,6 @@ use super::defaults::ANNOTATION_PREFIX;
 use super::observation::Observation;
 use crate::pvscan::annotations::observed_at_is_stale;
 
-/// Annotation key suffixes written on each Node, joined to the prefix as
-/// `<prefix>/<suffix>`. Keys are stable identifiers.
 pub const KEY_VOLUME_ID: &str = "volume-id";
 pub const KEY_CURRENT_MIBPS: &str = "throughput-current-mibps";
 pub const KEY_PEAK_MIBPS: &str = "throughput-observed-peak-mibps";
@@ -25,7 +21,6 @@ pub const KEY_WINDOW: &str = "throughput-observation-window";
 pub const KEY_SAMPLES: &str = "throughput-observation-samples";
 pub const KEY_OBSERVED_AT: &str = "throughput-observed-at";
 
-/// Every key except throughput-observed-at, in a fixed order.
 const DATA_KEYS: [&str; 11] = [
     KEY_VOLUME_ID,
     KEY_CURRENT_MIBPS,
@@ -40,29 +35,19 @@ const DATA_KEYS: [&str; 11] = [
     KEY_SAMPLES,
 ];
 
-/// How stale throughput-observed-at may get before the annotations are
-/// rewritten even though nothing changed.
 const REFRESH_INTERVAL: Duration = Duration::from_hours(24);
 
-/// Joins the prefix and a key suffix.
 #[must_use]
 pub fn key(suffix: &str) -> String {
     format!("{ANNOTATION_PREFIX}/{suffix}")
 }
 
-/// One Node's desired annotations: values to write and keys to remove.
-/// Removal matters when a Node drops from a full recommendation to unknown:
-/// leaving the last numbers behind would present a stale recommendation as a
-/// current one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AnnotationSet {
     pub set: BTreeMap<String, String>,
     pub remove: Vec<String>,
 }
 
-/// Renders one node's decision into annotation values. Numeric keys are only
-/// written when the underlying value is actually known; every other key is
-/// queued for removal so no stale value survives.
 #[must_use]
 pub fn build_annotations(obs: &Observation, d: &Decision, window: &str) -> AnnotationSet {
     let mut set = BTreeMap::from([
@@ -82,9 +67,7 @@ pub fn build_annotations(obs: &Observation, d: &Decision, window: &str) -> Annot
         set.insert(key(KEY_PEAK_MIBPS), format!("{:.1}", obs.input.peak_mibps));
         set.insert(key(KEY_SAMPLES), obs.input.samples.to_string());
     }
-    // Utilization is derivable from the two keys above, but only outside
-    // kubectl: custom-columns cannot divide. It needs a volume with a
-    // provisioned throughput to divide by and a finite peak.
+    // kubectl custom-columns cannot divide.
     if !obs.volume.id.is_empty()
         && obs.has_metrics
         && obs.volume.throughput_mibps > 0
@@ -113,9 +96,6 @@ pub fn build_annotations(obs: &Observation, d: &Decision, window: &str) -> Annot
 }
 
 impl AnnotationSet {
-    /// Reports whether the Node's annotations have to be patched: any data
-    /// value differs, a key queued for removal is still present, or
-    /// throughput-observed-at has gone stale past the refresh interval.
     #[must_use]
     pub fn needs_write(&self, existing: &BTreeMap<String, String>, now: DateTime<Utc>) -> bool {
         if self.set.iter().any(|(k, v)| existing.get(k) != Some(v)) {
@@ -196,7 +176,6 @@ mod tests {
         let a = build_annotations(&obs(false, false, 0.0), &d, "7d/p99");
         assert_eq!(a.set.len(), 3);
         assert_eq!(a.remove.len(), 8);
-        // A NaN peak omits utilization but still writes the peak.
         let a = build_annotations(&obs(true, true, f64::NAN), &d, "7d/p99");
         assert!(!a.set.contains_key(&key(KEY_UTILIZATION)));
         assert_eq!(a.set[&key(KEY_PEAK_MIBPS)], "NaN");

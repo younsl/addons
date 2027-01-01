@@ -14,10 +14,13 @@
 {{- end }}
 {{- if include "system-configuration-operator.storageEnabled" . }}
 
-Storage region: {{ .Values.storage.region }}. Dry run: {{ .Values.storage.dryRun }}.
+Storage region: {{ .Values.storage.region | default "from the environment of the pod" }}. Dry run: {{ .Values.storage.dryRun }}.
 {{- end }}
 {{- if has "instance-volume-autoscaler" .Values.controllers }}
-The instance-volume-autoscaler controller needs an IAM role, through EKS Pod Identity or IRSA, for the ServiceAccount {{ include "system-configuration-operator.storageServiceAccountName" . }}.
+Before you create an InstanceVolumeAutoscaler, associate an IAM role, through EKS Pod Identity or IRSA, with the ServiceAccount {{ include "system-configuration-operator.storageServiceAccountName" . }}.
+{{- end }}
+{{- if and (has "persistent-volume-claim-autoscaler" .Values.controllers) (not .Values.storage.metrics.url) }}
+Before you create a PersistentVolumeClaimAutoscaler, set storage.metrics.url to Prometheus or Mimir.
 {{- end }}
 {{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
 

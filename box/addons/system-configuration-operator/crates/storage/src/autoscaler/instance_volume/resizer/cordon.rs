@@ -1,12 +1,3 @@
-//! Protective cordon: while an in-cluster Node's root filesystem is at or
-//! above its policy's usage threshold, the Node is cordoned so the scheduler
-//! stops placing new Pods on a filling disk, and it is uncordoned once usage
-//! is back under. It brackets the resize rather than replacing it: the
-//! cordon stays on through a cooldown or a max-size skip, which are exactly
-//! the cases where the volume cannot grow in time. It is always on for a
-//! measured instance that maps to a Node, and the `ProtectiveCordon` Node
-//! condition mirrors whether the addon holds the cordon.
-
 use std::collections::HashMap;
 
 use chrono::Utc;
@@ -29,9 +20,6 @@ const REASON_MARK_REMOVED: &str = "ProtectiveCordonMarkRemoved";
 const REASON_NOT_NEEDED: &str = "ProtectiveCordonNotNeeded";
 
 impl Resizer {
-    /// Lists the cluster's EC2-backed Nodes once per pass, keyed by instance
-    /// ID. A failed list only costs this pass its cordon decisions: the
-    /// resize itself never depends on a Node.
     pub(super) async fn protective_cordon_nodes(&self) -> HashMap<String, CordonNode> {
         let Some(api) = &self.cordon else {
             return HashMap::new();
@@ -46,7 +34,6 @@ impl Resizer {
         }
     }
 
-    /// Cordons the instance's Node, then brings its condition in line.
     pub(super) async fn apply_protective_cordon(
         &self,
         inst: &Instance,
@@ -58,7 +45,6 @@ impl Resizer {
         self.sync_protective_condition(inst, node, usage, eff).await;
     }
 
-    /// Lifts the addon's own cordon, then brings the Node's condition in line.
     pub(super) async fn release_protective_cordon(
         &self,
         inst: &Instance,
@@ -70,9 +56,7 @@ impl Resizer {
         self.sync_protective_condition(inst, node, usage, eff).await;
     }
 
-    /// A Node that is already unschedulable without the addon's mark belongs
-    /// to someone else's cordon and is left alone, so it is never later
-    /// uncordoned by the addon either.
+    /// A cordon without the mark of this controller belongs to someone else and is never lifted.
     async fn cordon_node(
         &self,
         inst: &Instance,
@@ -145,8 +129,6 @@ impl Resizer {
         n.protective = true;
     }
 
-    /// Lifts the addon's own cordon once usage is back under the threshold.
-    /// A mark left on a Node someone else already uncordoned is just dropped.
     async fn uncordon_node(
         &self,
         inst: &Instance,
@@ -217,18 +199,6 @@ impl Resizer {
         n.protective = false;
     }
 
-    /// Writes the `ProtectiveCordon` condition when it disagrees with the
-    /// mark: `True` while the addon holds the cordon, `False` once it no
-    /// longer does. `False` says who ended it: `ProtectiveCordonReleased` when
-    /// the Node is schedulable again with usage back under the threshold,
-    /// `ProtectiveCordonMarkRemoved` when someone else removed the mark. A
-    /// Node that never carried the condition gets `False` with
-    /// `ProtectiveCordonNotNeeded` on its first measurement under the
-    /// threshold, so a missing condition means the Node was never measured.
-    /// One at or above the threshold without the mark (a failed cordon or
-    /// someone else's) stays unwritten until the addon cordons it or usage
-    /// falls back under. A failed write is retried on the next pass, which
-    /// also backfills cordons applied before the condition existed.
     async fn sync_protective_condition(
         &self,
         inst: &Instance,
@@ -314,8 +284,6 @@ mod tests {
     use crate::awsx::VolumeModification;
     use crate::config::Config;
 
-    /// A Node in a consistent state: the condition is `True` exactly when the
-    /// addon holds the cordon.
     fn node(unschedulable: bool, protective: bool) -> CordonNode {
         CordonNode {
             name: "n1".into(),

@@ -1,0 +1,34 @@
+[package]
+name = "system-configuration-crdgen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Build tool that renders the CRDs of system-configuration-operator into the Helm chart"
+repository.workspace = true
+publish = false
+
+[lib]
+name = "system_configuration_crdgen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "crdgen"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+system-configuration-common.workspace = true
+system-configuration-storage.workspace = true
+
+kube.workspace = true
+k8s-openapi.workspace = true
+
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+anyhow.workspace = true
+
+[lints]
+workspace = true

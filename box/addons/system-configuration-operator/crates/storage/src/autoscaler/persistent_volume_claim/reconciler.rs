@@ -1,8 +1,3 @@
-//! The `PersistentVolumeClaimAutoscaler` controller. Each autoscaler is
-//! reconciled when it changes and again every `claimReconcileInterval`: its
-//! target claims are resolved, measured on the metrics backend, grown where a
-//! target is crossed, and the outcome is written to status.
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,7 +29,6 @@ use crate::k8s::events::{Emitter, Target};
 use crate::k8s::from_k8s_time;
 use crate::observability::Metrics;
 
-/// The `ScalingActive` reason for a spec the controller rejects.
 pub const REASON_INVALID_SPEC: &str = "InvalidSpec";
 
 #[derive(Debug, Error)]
@@ -43,11 +37,9 @@ pub enum ReconcileError {
     Api(String),
 }
 
-/// Everything a reconcile needs.
 pub struct Context {
     pub api: Arc<dyn ClaimApi>,
     pub usage: Arc<dyn UsageSource>,
-    /// Scopes every query to this cluster on a shared backend.
     pub label_selector: BTreeMap<String, String>,
     pub dry_run: bool,
     pub interval: Duration,
@@ -68,8 +60,6 @@ impl Context {
     }
 }
 
-/// The claims of every other autoscaler in the namespace that `mine` shares,
-/// as `claim -> other autoscaler`.
 fn overlaps(
     me: &PersistentVolumeClaimAutoscaler,
     mine: &BTreeSet<String>,
@@ -94,7 +84,6 @@ fn overlaps(
     shared
 }
 
-/// A status for an autoscaler that cannot evaluate its claims.
 fn halted(
     pvca: &PersistentVolumeClaimAutoscaler,
     entries: Vec<crate::autoscaler::persistent_volume_claim::crd::ClaimStatus>,
@@ -113,7 +102,6 @@ fn halted(
     s
 }
 
-/// One claim set to a single reason, for a status written without measuring.
 fn uniform(
     claims: &[Claim],
     recorded: &HashMap<String, LastScale>,
@@ -138,8 +126,6 @@ fn uniform(
         .collect()
 }
 
-/// Evaluates one autoscaler, grows its claims, and returns the status to
-/// write.
 pub async fn evaluate(
     pvca: &PersistentVolumeClaimAutoscaler,
     ctx: &Context,
@@ -234,7 +220,6 @@ pub async fn evaluate(
     Ok(s)
 }
 
-/// Decides, resizes, and records every target claim.
 async fn decide_claims(
     ctx: &Context,
     pvca: &PersistentVolumeClaimAutoscaler,
@@ -262,7 +247,6 @@ async fn decide_claims(
     entries
 }
 
-/// What the previous status recorded about each claim's last resize.
 fn recorded(pvca: &PersistentVolumeClaimAutoscaler) -> HashMap<String, LastScale> {
     pvca.status
         .iter()
@@ -282,8 +266,6 @@ fn recorded(pvca: &PersistentVolumeClaimAutoscaler) -> HashMap<String, LastScale
         .collect()
 }
 
-/// Turns `AbleToScale` false while a `StorageClass` blocks expansion, and
-/// warns once when that starts.
 fn block_unexpandable(
     ctx: &Context,
     pvca: &PersistentVolumeClaimAutoscaler,
@@ -318,17 +300,14 @@ fn block_unexpandable(
     );
 }
 
-/// The Warning Event reason for a resize Argo CD will see as drift.
 pub const REASON_GITOPS_DRIFT: &str = "GitOpsDriftExpected";
 
-/// What an operator must do so Argo CD accepts a resized claim.
 fn drift_warning(app: &str, namespace: &str, claim: &str, size: &str) -> String {
     format!(
         "Argo CD Application {app} tracks this claim and now sees spec.resources.requests.storage {size} as drift. Unless it sets ignoreDifferences {{kind: PersistentVolumeClaim, name: {claim}, namespace: {namespace}, jsonPointers: [/spec/resources/requests/storage]}}, a sync tries to shrink the claim and the API server rejects it"
     )
 }
 
-/// Sends the resize the outcome asks for and returns when it was sent.
 async fn apply(
     ctx: &Context,
     pvca: &PersistentVolumeClaimAutoscaler,
@@ -429,8 +408,6 @@ fn error_policy(
     Action::requeue(ctx.interval)
 }
 
-/// Runs the controller until `shutdown` fires. Leader-only, like every other
-/// writer.
 pub async fn run(client: Client, ctx: Arc<Context>, shutdown: CancellationToken) {
     tokio::select! {
         () = shutdown.cancelled() => return,
@@ -697,6 +674,15 @@ mod tests {
             REASON_FAILED_METRIC
         );
         assert!(s.claims[0].message.contains("503"));
+
+        let (mut c, _, _) = ctx(cluster(), FakeUsage::default(), false);
+        c.usage = Arc::new(metrics::NoBackend);
+        let s = evaluate(&pvca(base()), &c, now).await.unwrap();
+        assert_eq!(
+            reason_of(&s, CONDITION_SCALING_ACTIVE),
+            REASON_FAILED_METRIC
+        );
+        assert!(s.claims[0].message.contains("metrics.url is not set"));
 
         let mut down = cluster();
         down.fail_list = true;

@@ -1,8 +1,3 @@
-//! Reads claim utilization from `kubelet_volume_stats_*` on the shared
-//! metrics backend, a cluster-local Prometheus or a central Mimir. The
-//! configured label selector (for example `cluster="prd"`) scopes every query
-//! to this cluster when the backend holds several.
-
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
@@ -11,10 +6,8 @@ use async_trait::async_trait;
 use crate::autoscaler::persistent_volume_claim::policy::Usage;
 use crate::promql::{self, Sample};
 
-/// The label kubelet puts the claim name in.
 const CLAIM_LABEL: &str = "persistentvolumeclaim";
 
-/// Instant queries against the metrics backend.
 #[async_trait]
 pub trait UsageSource: Send + Sync {
     async fn query(&self, expr: &str) -> Result<Vec<Sample>, String>;
@@ -27,10 +20,15 @@ impl UsageSource for promql::Client {
     }
 }
 
-/// Used percent of `used` against `total` for `claims` in `namespace`.
-/// `max by` collapses the duplicates two scrapers of the same kubelet
-/// produce. Naming the claims keeps the response to the targets in a
-/// namespace holding many other claims.
+pub struct NoBackend;
+
+#[async_trait]
+impl UsageSource for NoBackend {
+    async fn query(&self, _: &str) -> Result<Vec<Sample>, String> {
+        Err("metrics.url is not set".into())
+    }
+}
+
 #[must_use]
 pub fn ratio_query(
     used: &str,
@@ -45,8 +43,6 @@ pub fn ratio_query(
     )
 }
 
-/// The label matchers every query shares: the namespace, the backend
-/// selector, and the target claims.
 fn scope(namespace: &str, claims: &[&str], selector: &BTreeMap<String, String>) -> String {
     let mut labels = BTreeMap::from([("namespace".to_string(), namespace.to_string())]);
     labels.extend(selector.iter().map(|(k, v)| (k.clone(), v.clone())));
@@ -58,7 +54,6 @@ fn scope(namespace: &str, claims: &[&str], selector: &BTreeMap<String, String>) 
     m
 }
 
-/// The filesystem size kubelet reports per claim.
 #[must_use]
 pub fn capacity_query(
     namespace: &str,
@@ -69,7 +64,6 @@ pub fn capacity_query(
     format!("max by ({CLAIM_LABEL}) (kubelet_volume_stats_capacity_bytes{{{m}}})")
 }
 
-/// The storage utilization query.
 #[must_use]
 pub fn storage_query(
     namespace: &str,
@@ -85,7 +79,6 @@ pub fn storage_query(
     )
 }
 
-/// The inode utilization query.
 #[must_use]
 pub fn inodes_query(
     namespace: &str,
@@ -101,8 +94,6 @@ pub fn inodes_query(
     )
 }
 
-/// Keys samples by claim name, dropping the non-finite values a zero total
-/// produces.
 fn by_claim(samples: Vec<Sample>) -> HashMap<String, f64> {
     samples
         .into_iter()
@@ -111,18 +102,14 @@ fn by_claim(samples: Vec<Sample>) -> HashMap<String, f64> {
         .collect()
 }
 
-/// Which series a reconcile needs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Wanted {
     pub storage: bool,
     pub inodes: bool,
-    /// The filesystem size, recorded at each resize to tell a grown
-    /// filesystem from a stale measurement.
     pub capacity: bool,
 }
 
-/// Utilization of `claims` in `namespace` for the resources asked for.
 pub async fn usage(
     source: &dyn UsageSource,
     namespace: &str,
@@ -172,7 +159,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// Answers each query from a fixed table and records what was asked.
     #[derive(Default)]
     pub(crate) struct Fake {
         pub(crate) answers: Vec<(&'static str, Result<Vec<Sample>, String>)>,

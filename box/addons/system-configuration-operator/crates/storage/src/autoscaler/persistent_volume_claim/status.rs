@@ -1,7 +1,3 @@
-//! Turns one reconcile's per-claim outcomes into
-//! `PersistentVolumeClaimAutoscaler` status, with the same three conditions
-//! an HPA reports.
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
@@ -20,8 +16,6 @@ use crate::autoscaler::{
 };
 use crate::k8s::k8s_time;
 
-/// Why an autoscaler as a whole is not scaling, overriding what its claims
-/// report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inactive {
     pub reason: &'static str,
@@ -33,7 +27,6 @@ fn bytes_quantity(b: f64) -> k8s_openapi::apimachinery::pkg::api::resource::Quan
     k8s_openapi::apimachinery::pkg::api::resource::Quantity(format!("{}", b.max(0.0) as u64))
 }
 
-/// The status entry for `claim`.
 #[must_use]
 pub fn entry(claim: &Claim, o: &Outcome, scaled_at: Option<DateTime<Utc>>) -> ClaimStatus {
     ClaimStatus {
@@ -55,9 +48,7 @@ pub fn entry(claim: &Claim, o: &Outcome, scaled_at: Option<DateTime<Utc>>) -> Cl
     }
 }
 
-/// Marks the autoscaler unable to scale because a `StorageClass` it depends
-/// on does not allow expansion. CEL cannot see other objects, so this is the
-/// check's only surface.
+/// CEL cannot see other objects, so this condition is the only surface of the check.
 pub fn block_expansion(
     status: &mut PersistentVolumeClaimAutoscalerStatus,
     blockers: &[String],
@@ -79,7 +70,6 @@ const fn plural(n: usize) -> &'static str {
     if n == 1 { "claim" } else { "claims" }
 }
 
-/// Builds the next status from the previous one and this reconcile's entries.
 #[must_use]
 #[allow(clippy::too_many_lines)]
 pub fn build(

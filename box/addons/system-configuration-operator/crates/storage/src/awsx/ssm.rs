@@ -1,5 +1,3 @@
-//! Runs shell scripts on target instances via SSM Run Command.
-
 use std::time::{Duration, Instant};
 
 use aws_sdk_ssm::types::CommandInvocationStatus;
@@ -7,12 +5,9 @@ use aws_sdk_ssm::types::CommandInvocationStatus;
 use super::{ApiError, Clients, CommandResult};
 use crate::humanize::go_duration;
 
-/// The AWS-managed document for ad-hoc shell execution.
 const RUN_SHELL_DOCUMENT: &str = "AWS-RunShellScript";
 
 impl Clients {
-    /// Runs a shell script on the instance via SSM `RunShellScript` and polls
-    /// until the invocation reaches a terminal state or the timeout elapses.
     pub async fn run_script(
         &self,
         instance_id: &str,
@@ -42,8 +37,7 @@ impl Clients {
             {
                 Ok(inv) => inv,
                 Err(e) => {
-                    // The invocation may not be registered immediately after
-                    // SendCommand.
+                    // The invocation may not be registered immediately after SendCommand.
                     if Instant::now() > deadline {
                         return Err(ApiError::new(format!(
                             "get command invocation {command_id}: {}",
@@ -169,7 +163,6 @@ mod tests {
             .unwrap_err();
         assert!(err.message.contains("did not finish within 10ms"), "{err}");
 
-        // An invocation that never registers times out too.
         let ssm = FakeSsm::default();
         *ssm.invocation_error.lock().unwrap() = Some(ApiError::new("InvocationDoesNotExist"));
         let (c, _, ssm) = clients(FakeEc2::default(), ssm);

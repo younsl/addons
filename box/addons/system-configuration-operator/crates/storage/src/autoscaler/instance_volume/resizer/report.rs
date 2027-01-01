@@ -1,6 +1,3 @@
-//! The single place where resize outcomes fan out to the observation sinks:
-//! metrics, Kubernetes Events, Alertmanager alerts, and Grafana annotations.
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -17,9 +14,6 @@ use crate::humanize::{go_duration, round_duration};
 use crate::k8s::events::{TYPE_NORMAL, TYPE_WARNING, Target};
 use crate::recstore::Entry;
 
-/// Sends alerts about resize operations to an external sink such as
-/// Alertmanager. `labels` carry per-alert identifying labels; `starts_at` is
-/// the alert's start time.
 #[async_trait]
 pub trait AlertNotifier: Send + Sync {
     async fn notify(
@@ -57,8 +51,6 @@ impl AlertNotifier for crate::alertmanager::Client {
     }
 }
 
-/// Posts annotations about resize operations to a sink such as Grafana.
-/// `end`, when set, makes it a region annotation spanning start..end.
 #[async_trait]
 pub trait Annotator: Send + Sync {
     async fn annotate(
@@ -83,15 +75,11 @@ impl Annotator for crate::grafana::Client {
     }
 }
 
-/// Alert severities and names used for the alerts sent per resize operation.
 const SEVERITY_WARNING: &str = "warning";
 const SEVERITY_INFO: &str = "info";
 const ALERT_RESIZE_FAILED: &str = "EBSRootVolumeAutoresizeFailed";
 const ALERT_RESIZE_COMPLETED: &str = "EBSRootVolumeAutoresizeCompleted";
 
-/// Event reasons. The Resize* reasons go to the addon's own Pod (standalone
-/// EC2 instances have no Kubernetes object to attach to); the Volume*
-/// reasons go to the target Node when the volume belongs to one.
 const REASON_RESIZE_STARTED: &str = "ResizeStarted";
 const REASON_RESIZE_COMPLETED: &str = "ResizeCompleted";
 const REASON_RESIZE_FAILED: &str = "ResizeFailed";
@@ -100,30 +88,21 @@ const REASON_VOLUME_MODIFY_FAILED: &str = "VolumeModifyFailed";
 const REASON_SUCCESSFUL_RESCALE: &str = "SuccessfulRescale";
 const REASON_FAILED_RESCALE: &str = "FailedRescale";
 
-/// One attempted volume modification: every dimension it would change and
-/// the Node the volume belongs to, so each report sink states exactly what
-/// was (or would have been) modified, instead of the size alone.
 #[derive(Debug, Clone, Default)]
 pub(super) struct ModSummary {
-    /// Addresses the Node event; empty when the volume's node is unknown.
     pub node_name: String,
     pub node_uid: String,
     pub volume_id: String,
     pub size_from_gib: i32,
     pub size_to_gib: i32,
-    /// `tp_to_mibps` zero means no throughput change was attempted.
     pub tp_from_mibps: i32,
     pub tp_to_mibps: i32,
     pub iops_from: i32,
     pub iops_to: i32,
-    /// The combined request was rejected and the size change was applied
-    /// alone.
     pub fallback: bool,
 }
 
 impl ModSummary {
-    /// Renders every dimension the modification touches. Dimensions that stay
-    /// untouched are omitted rather than reported unchanged.
     fn changes(&self) -> String {
         let mut s = format!(
             "size {} GiB to {} GiB",
@@ -142,8 +121,6 @@ impl ModSummary {
         s
     }
 
-    /// Names the throughput change that was attempted but not applied, or
-    /// "" when there was none.
     fn fallback_note(&self) -> String {
         if !self.fallback {
             return String::new();
@@ -154,9 +131,6 @@ impl ModSummary {
         )
     }
 
-    /// Describes the throughput change carried on the modification as a
-    /// sentence for the alert description, or "" when the request was
-    /// size-only.
     fn piggyback_note(&self) -> String {
         if self.tp_to_mibps == 0 || self.fallback {
             return self.fallback_note();
@@ -173,7 +147,6 @@ impl ModSummary {
 }
 
 impl Resizer {
-    /// Assembles the modification summary for one resize attempt.
     pub(super) fn new_mod_summary(
         &self,
         volume_id: &str,
@@ -201,8 +174,6 @@ impl Resizer {
         m
     }
 
-    /// Publishes an Event against the volume's Node, when both the node and
-    /// an emitter are known.
     fn emit_node(&self, m: &ModSummary, event_type: &str, reason: &str, message: String) {
         let Some(events) = &self.node_events else {
             return;
@@ -218,8 +189,6 @@ impl Resizer {
         );
     }
 
-    /// Publishes an Event on the autoscaler that owns the instance, as the HPA
-    /// controller does on an HPA.
     fn emit_autoscaler(&self, eff: &Effective, event_type: &str, reason: &str, message: String) {
         if let Some(events) = &self.autoscaler_events {
             events.event(
@@ -231,7 +200,6 @@ impl Resizer {
         }
     }
 
-    /// Publishes a Kubernetes Event on the controller's own Pod.
     fn emit(&self, event_type: &str, reason: &str, message: String) {
         if let Some(e) = &self.events {
             e.emitter
@@ -239,7 +207,6 @@ impl Resizer {
         }
     }
 
-    /// Announces a resize attempt before the first mutating AWS call.
     pub(super) fn report_started(&self, inst: &Instance, current: i32, target: i32, usage: i32) {
         self.emit(
             TYPE_NORMAL,
@@ -251,9 +218,6 @@ impl Resizer {
         );
     }
 
-    /// Records one failed resize attempt across every sink. `stage` is the
-    /// reconcile stage that failed (modify, wait, resize); `cause` names what
-    /// went wrong.
     #[allow(clippy::too_many_arguments)]
     pub(super) async fn report_failure(
         &self,
@@ -278,7 +242,6 @@ impl Resizer {
                 inst.root_volume_id, inst.id
             ),
         );
-        // The Node event names every dimension the failed request attempted.
         self.emit_node(
             m,
             TYPE_WARNING,
@@ -299,11 +262,9 @@ impl Resizer {
             start,
         )
         .await;
-        // A failure is a point annotation at start.
         self.annotate(false, &desc, inst, start, None).await;
     }
 
-    /// Records one completed resize across every sink.
     pub(super) async fn report_success(
         &self,
         inst: &Instance,
@@ -315,8 +276,6 @@ impl Resizer {
     ) {
         let target = m.size_to_gib;
         self.rec.observe_resize(true, &eff.policy);
-        // Reflect the new size immediately instead of waiting for the next
-        // pass.
         self.rec.observe_volume_size(
             &inst.id,
             &inst.root_device_name,
@@ -371,15 +330,10 @@ impl Resizer {
             start,
         )
         .await;
-        // A completed resize is a region annotation spanning the time the
-        // resize took.
         self.annotate(true, &desc, inst, start, Some(Utc::now()))
             .await;
     }
 
-    /// Sends an alert when a notifier is configured, the instance's effective
-    /// policy has alerting enabled, and the resize outcome matches the
-    /// configured notify-on policy.
     #[allow(clippy::too_many_arguments)]
     async fn notify(
         &self,
@@ -406,8 +360,6 @@ impl Resizer {
             .await;
     }
 
-    /// Posts a Grafana annotation when an annotator is configured and the
-    /// resize outcome matches the configured annotate-on policy.
     async fn annotate(
         &self,
         success: bool,
@@ -429,9 +381,6 @@ impl Resizer {
     }
 }
 
-/// The per-annotation tags identifying the instance and outcome, appended to
-/// the configured base tags so dashboards can filter resize markers down to a
-/// single disk or outcome.
 fn annotation_tags(inst: &Instance, success: bool) -> Vec<String> {
     vec![
         format!("instance_id:{}", inst.id),
@@ -442,7 +391,6 @@ fn annotation_tags(inst: &Instance, success: bool) -> Vec<String> {
     ]
 }
 
-/// The identifying labels attached to alerts for an instance.
 fn alert_labels(inst: &Instance) -> BTreeMap<String, String> {
     BTreeMap::from([
         ("instance_id".to_string(), inst.id.clone()),
@@ -452,8 +400,6 @@ fn alert_labels(inst: &Instance) -> BTreeMap<String, String> {
     ])
 }
 
-/// The alert description for a failed resize. The volume is not resized on
-/// failure, so only the pre-resize usage is reported.
 fn failure_description(inst: &Instance, usage: i32, reason: &str) -> String {
     format!(
         "Instance {} ({}) device {} failed to autoresize at {usage}% root filesystem usage. Cause: {reason}.",

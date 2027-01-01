@@ -1,21 +1,14 @@
-//! Kubernetes access: the in-cluster client, Event publishing, the Node client of the throughput recommender, and the
-//! protective cordon client of the resizer.
-
 pub mod cordon;
 pub mod events;
 pub mod nodes;
 
 use anyhow::{Context as _, Result};
 
-/// Builds a client from the in-cluster config. It fails outside a cluster,
-/// which every caller treats as "disable this feature" rather than a fatal
-/// error, so the resize loop still runs from a laptop.
 pub fn in_cluster_client() -> Result<kube::Client> {
     let config = kube::Config::incluster().context("in-cluster config")?;
     kube::Client::try_from(config).context("kubernetes client")
 }
 
-/// Renders a chrono instant as a k8s-openapi `Time`.
 pub(crate) fn k8s_time(
     t: chrono::DateTime<chrono::Utc>,
 ) -> k8s_openapi::apimachinery::pkg::apis::meta::v1::Time {
@@ -24,16 +17,12 @@ pub(crate) fn k8s_time(
     )
 }
 
-/// Converts a k8s-openapi `Time` to chrono.
 pub(crate) fn from_k8s_time(
     t: &k8s_openapi::apimachinery::pkg::apis::meta::v1::Time,
 ) -> Option<chrono::DateTime<chrono::Utc>> {
     chrono::DateTime::from_timestamp_millis(t.0.as_millisecond())
 }
 
-/// Builds the merge patch that sets and removes annotations in one request.
-/// A merge patch deletes a key by mapping it to JSON null. Returns `None`
-/// when there is nothing to write.
 pub(crate) fn annotation_patch(
     set: &std::collections::BTreeMap<String, String>,
     remove: &[String],
@@ -59,7 +48,6 @@ mod tests {
 
     #[tokio::test]
     async fn in_cluster_client_fails_outside_a_cluster() {
-        // The test process has no service account token mounted.
         if std::env::var("KUBERNETES_SERVICE_HOST").is_ok() {
             return;
         }

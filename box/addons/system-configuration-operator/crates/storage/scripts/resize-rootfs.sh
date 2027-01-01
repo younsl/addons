@@ -1,16 +1,8 @@
 #!/bin/sh
-# Grow the root partition and extend its filesystem in place.
-# Handles both Nitro (nvme0n1p1) and Xen (xvda1) device naming, and both
-# ext2/3/4 (resize2fs) and XFS (xfs_growfs) root filesystems. Amazon Linux 2
-# and 2023 default to XFS, where resize2fs fails with "Bad magic number in
-# super-block".
-#
-# Invoked via SSM Run Command (AWS-RunShellScript), which the SSM Agent runs as
-# root by default (unlike interactive Session Manager, which uses ssm-user).
-# We still fall back to sudo for hardened AMIs that run commands as a non-root
-# but sudo-capable user.
+# XFS is the default of Amazon Linux 2 and 2023, where resize2fs fails.
 set -eu
 
+# Hardened AMIs may run SSM commands as a non-root user.
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
 	if command -v sudo >/dev/null 2>&1; then

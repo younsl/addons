@@ -1,17 +1,3 @@
-//! Identifies `PersistentVolumeClaims` and `PersistentVolumes` that no
-//! workload is using, so the EBS volumes behind them stop billing unnoticed.
-//!
-//! By default it only identifies. "Unused" is an observation about the current
-//! state of the cluster, not a statement that the data is disposable, so
-//! deleting a claim is opt-in through orphan PVC cleanup, and nothing here ever deletes
-//! a volume or touches EC2.
-//!
-//! The report is deliberately conservative about what counts as in use. A
-//! claim mounted by a Pod in a terminal phase is unused (a completed Job's Pod
-//! object outlives its run and mounts nothing), while a `volumeClaimTemplate`
-//! claim inside its `StatefulSet`'s replica range is in use even with no Pod
-//! at all, because every rolling update passes through that gap.
-
 pub mod annotations;
 pub mod decide;
 pub mod defaults;
@@ -40,8 +26,6 @@ pub use orphan_pvc_cleanup::{
 };
 pub use types::*;
 
-/// The subset of Kubernetes operations this module depends on. Lists and
-/// annotation patches, plus the claim deletion that only orphan PVC cleanup calls.
 #[async_trait]
 pub trait KubeApi: Send + Sync {
     async fn inventory(&self) -> Result<Inventory, String>;
@@ -58,15 +42,10 @@ pub trait KubeApi: Send + Sync {
         set: &std::collections::BTreeMap<String, String>,
         remove: &[String],
     ) -> Result<(), String>;
-    /// `namespace/name` of every claim a workload's Pod template names.
     async fn workload_claim_references(&self) -> Result<std::collections::HashSet<String>, String>;
-    /// Whether a live Pod mounts the claim right now.
     async fn claim_mounted(&self, namespace: &str, name: &str) -> Result<bool, String>;
     async fn delete_pvc(&self, namespace: &str, name: &str, uid: &str) -> Result<(), String>;
-    /// Reads the controller-owned orphan PVC cleanup state. A missing store
-    /// reads as empty.
     async fn load_orphan_state(&self) -> Result<OrphanPvcState, String>;
-    /// Replaces the controller-owned orphan PVC cleanup state.
     async fn save_orphan_state(&self, state: &OrphanPvcState) -> Result<(), String>;
     async fn label_pvc(
         &self,
@@ -75,9 +54,7 @@ pub trait KubeApi: Send + Sync {
         label: &str,
         value: &str,
     ) -> Result<(), String>;
-    /// Whether the cluster serves the Velero `Backup` API.
     async fn backup_api_available(&self) -> Result<bool, String>;
-    /// Reads a Velero `Backup`, `None` when it does not exist.
     async fn get_backup(
         &self,
         namespace: &str,
@@ -90,7 +67,6 @@ pub trait KubeApi: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// Receives metrics observations. `observability::Metrics` implements it.
 pub trait Recorder: Send + Sync {
     fn reset_unused_volumes(&self);
     #[allow(clippy::too_many_arguments)]
@@ -190,8 +166,6 @@ impl Recorder for crate::observability::Metrics {
     }
 }
 
-/// A recorder that drops every observation, for the CLI, which reports to
-/// stdout rather than to the metrics registry the daemon serves.
 pub struct DiscardRecorder;
 
 impl Recorder for DiscardRecorder {
@@ -227,58 +201,34 @@ impl Recorder for DiscardRecorder {
     fn observe_error(&self, _: &str) {}
 }
 
-/// Kubernetes Event reasons published against a claim or a volume. Both are
-/// Normal, not Warning: an unused claim is a cost observation, and a cluster
-/// with a hundred of them would drown the Warnings that mean something is
-/// failing.
+/// Normal, not Warning: a hundred unused claims would drown the real Warnings.
 pub const REASON_UNUSED_DETECTED: &str = "UnusedVolumeDetected";
 pub const REASON_UNUSED_CLEARED: &str = "UnusedVolumeCleared";
-/// Cleanup Events. Scheduled is a Warning because it is the last chance to
-/// keep the data. It replaces `UnusedVolumeDetected` while it stands.
 pub const REASON_DELETION_SCHEDULED: &str = "OrphanPvcDeletionScheduled";
 pub const REASON_DELETION_CANCELED: &str = "OrphanPvcDeletionCanceled";
 pub const REASON_DELETED: &str = "OrphanPvcDeleted";
 pub const REASON_FINAL_SNAPSHOT_STARTED: &str = "OrphanPvcFinalSnapshotStarted";
-/// Alertmanager alert names. Upcoming is sent once, `alertBefore` ahead of
-/// the deadline. Deleted reuses the Event reason.
 pub const ALERT_DELETION_UPCOMING: &str = "OrphanPvcDeletionUpcoming";
 pub const ALERT_DELETION_FAILED: &str = "OrphanPvcDeletionFailed";
 
-/// Outcomes of one object's annotation attempt.
 pub const OUTCOME_WRITTEN: &str = "written";
 pub const OUTCOME_UNCHANGED: &str = "unchanged";
 pub const OUTCOME_DRY_RUN: &str = "dry_run";
 
-/// Evaluates every claim and volume in the cluster once per pass.
 pub struct Scanner {
-    /// Suppresses the annotation patches and the Events. The scan itself
-    /// still runs and still reports: reading the cluster is not a mutation.
     dry_run: bool,
     kube: Arc<dyn KubeApi>,
     rec: Arc<dyn Recorder>,
     events: Option<Emitter>,
-    /// `MIN_UNUSED_AGE`, held as a field so tests can exercise the threshold
-    /// without waiting a day.
     min_unused_age: Duration,
-    /// Injectable so tests control the unused clock.
     now: Box<dyn Fn() -> DateTime<Utc> + Send + Sync>,
-    /// `None` keeps the scanner identify-only and cancels every deletion an
-    /// earlier run scheduled.
     orphan_pvc_cleanup: Option<OrphanPvcCleanupPolicy>,
-    /// Alertmanager alerts for scheduled, deleted, and failed orphan PVC
-    /// deletions. `None` while alerts are off.
     orphan_pvc_alerts: Option<Arc<dyn AlertNotifier>>,
-    /// `Some` holds every deletion of a bound claim until a Velero backup of
-    /// it has completed.
     final_snapshot: Option<FinalSnapshotSettings>,
 }
 
-/// What orphan PVC cleanup may do in one pass.
 enum OrphanPvcCleanupState<'a> {
     Off,
-    /// Enabled, but the workload references or the stored state could not
-    /// be read. Nothing is scheduled, canceled, or deleted until a pass can
-    /// read them.
     Hold,
     Active(
         &'a OrphanPvcCleanupPolicy,
@@ -288,8 +238,6 @@ enum OrphanPvcCleanupState<'a> {
 }
 
 impl Scanner {
-    /// Constructs a scanner. `events` may be `None` to disable Kubernetes
-    /// Events.
     #[must_use]
     pub fn new(
         dry_run: bool,
@@ -339,9 +287,6 @@ impl Scanner {
         self
     }
 
-    /// Classifies every claim and volume and publishes the result, returning
-    /// the number of objects considered. Per-object annotation failures are
-    /// logged and counted but never abort the pass.
     pub async fn reconcile(&self) -> Result<usize, anyhow::Error> {
         let inv = match self.kube.inventory().await {
             Ok(inv) => inv,
@@ -355,10 +300,7 @@ impl Scanner {
         let mut findings = classify(&inv, self.min_unused_age, now);
         let state = self.orphan_pvc_cleanup_state().await;
 
-        // The reset is what keeps a deleted claim from staying exported
-        // forever and reading as a live one. It runs before the loop so a pass
-        // that aborts partway leaves the gauges holding only what it managed
-        // to observe, never a mix of two passes.
+        // Before the loop, so an aborted pass never leaves a mix of two passes.
         self.rec.reset_unused_volumes();
         let mut due = Vec::new();
         let mut scheduled = 0usize;
@@ -433,8 +375,6 @@ impl Scanner {
         }
     }
 
-    /// Counts and logs a scheduling or cancellation once the annotation that
-    /// carries it has been written.
     fn record_orphan_pvc_cleanup(
         &self,
         f: &Finding,
@@ -470,10 +410,7 @@ impl Scanner {
         }
     }
 
-    /// Deletes the claims past their notice, longest unused first, at most
-    /// `max_deletions_per_pass` of them. Each claim is checked for a Pod
-    /// mounting it right before the delete, since the inventory is up to a
-    /// pass old, and any error skips the claim rather than guessing.
+    /// The inventory is up to a pass old, so each claim is checked again right before the delete.
     async fn delete_due(
         &self,
         findings: &[Finding],
@@ -580,10 +517,7 @@ impl Scanner {
         deleted
     }
 
-    /// Checks every pass that Velero can take a final snapshot, so a cluster
-    /// without it is reported on the first pass and not when the first claim
-    /// reaches its deadline. Returns why bound claims must be kept, `None`
-    /// when final snapshots are off or Velero is there.
+    /// Checked every pass, so a missing Velero shows before the first claim is due.
     async fn final_snapshot_preflight(&self) -> Option<String> {
         let settings = self.final_snapshot.as_ref()?;
         let why = match self.kube.backup_api_available().await {
@@ -601,9 +535,6 @@ impl Scanner {
         Some(why)
     }
 
-    /// Returns the Velero backup holding the claim once it has completed. A
-    /// pass that finds none creates it and returns `None`, as does a backup
-    /// still running or failed, so the claim is kept until a later pass.
     async fn ensure_final_snapshot(
         &self,
         settings: &FinalSnapshotSettings,
@@ -700,12 +631,6 @@ impl Scanner {
         .await;
     }
 
-    /// Marks a scheduled claim inside its alert window that has not alerted
-    /// yet, so the same patch that publishes its annotations records the
-    /// alert. Returns whether to send it once that patch is written.
-    /// Marks a scheduled claim inside its alert window that has not alerted
-    /// yet, recording the alert in its stored record. Returns the record to
-    /// keep and whether to send the alert.
     fn mark_upcoming(
         &self,
         mut record: OrphanPvcRecord,
@@ -796,8 +721,6 @@ impl Scanner {
         );
     }
 
-    /// Records one finding's metrics and logs it. Only a reportable finding
-    /// (unused for at least `MIN_UNUSED_AGE`) is exported or logged at info.
     fn report(&self, f: &Finding) {
         if !f.reportable {
             return;
@@ -839,11 +762,6 @@ impl Scanner {
         );
     }
 
-    /// Publishes one finding's Kubernetes Event against the object itself. A
-    /// reported finding is a standing state, republished every pass and
-    /// aggregated by the emitter. Coming back into use is a transition,
-    /// published once by the pass that erases the mark. A dry run emits
-    /// nothing, and neither does a finding below the threshold.
     fn emit(&self, f: &Finding, outcome: &str, verdict: Option<Verdict>) {
         let Some(events) = &self.events else {
             return;
@@ -906,10 +824,6 @@ impl Scanner {
         }
     }
 
-    /// Publishes the per-reason counts and the total capacity they hold, then
-    /// logs the pass. Every known reason is published even when it matched
-    /// nothing, so a query for a reason that has stopped occurring reads as
-    /// zero rather than as no data.
     fn summarize(&self, findings: &[Finding]) {
         let mut counts: HashMap<String, (usize, i64)> = HashMap::new();
         for f in findings.iter().filter(|f| f.reportable) {
@@ -946,11 +860,6 @@ impl Scanner {
         );
     }
 
-    /// Writes the object's annotations and reports which outcome happened.
-    /// The patch is skipped when nothing changed and unused-observed-at is
-    /// still fresh. Annotations are written from the first pass that sees an
-    /// object unused, not from the pass that first reports it: the annotation
-    /// is where the clock lives.
     async fn publish(&self, f: &Finding, now: DateTime<Utc>) -> Result<&'static str, String> {
         let mut desired = build_annotations(f);
         if !desired.needs_write(&f.annotations, now) {
@@ -980,9 +889,6 @@ impl Scanner {
         Ok(OUTCOME_WRITTEN)
     }
 
-    /// Runs one classification pass and returns its results without touching
-    /// the cluster's annotations or the metrics. It is what the CLI
-    /// subcommand reports.
     pub async fn findings(&self) -> Result<Vec<Finding>, anyhow::Error> {
         let inv = self
             .kube
@@ -993,9 +899,6 @@ impl Scanner {
     }
 }
 
-/// Applies one pass's orphan PVC cleanup state to a finding: sets the
-/// deadline its annotations will show and returns the verdict, why a claim is
-/// not a candidate, and the record to keep for it.
 fn plan(
     f: &mut Finding,
     state: &OrphanPvcCleanupState<'_>,
@@ -1026,9 +929,6 @@ fn plan(
     }
 }
 
-/// Renders the finding's size and backing volume for an Event message. A
-/// claim that never bound has neither, and saying so beats printing a zero
-/// that reads like a measurement.
 fn describe_capacity(f: &Finding) -> String {
     if f.capacity_bytes == 0 {
         return "no provisioned capacity".into();
@@ -1070,20 +970,15 @@ mod tests {
         fail_mounted: bool,
         fail_delete: bool,
         deletes: Mutex<Vec<(String, String)>>,
-        /// An explicit stored state. `None` derives one from the inventory, as
-        /// if earlier passes had recorded every claim's annotated clock and
-        /// deadline.
         state: Mutex<Option<OrphanPvcState>>,
         fail_state: bool,
         saved: Mutex<Vec<OrphanPvcState>>,
         backups: Mutex<BTreeMap<String, serde_json::Value>>,
         fail_backup: bool,
-        /// `Some(false)` is a cluster without Velero, `None` one with it.
         backup_api: Option<Result<bool, String>>,
         labels: Mutex<Vec<(String, String, String)>>,
     }
 
-    /// The state earlier passes would have written for the inventory.
     fn derived_state(inv: &Inventory) -> OrphanPvcState {
         let at = |c: &Pvc, k: &str| {
             c.annotations
@@ -1354,7 +1249,6 @@ mod tests {
     async fn reconcile_reports_only_past_the_threshold_and_writes_annotations() {
         let now = Utc::now();
         let mut inv = inventory();
-        // uploads has been marked for two days already.
         inv.pvcs[1].annotations.insert(
             key("unused-since"),
             (now - chrono::TimeDelta::days(2)).to_rfc3339_opts(SecondsFormat::Secs, true),
@@ -1609,8 +1503,6 @@ mod tests {
         t.to_rfc3339_opts(SecondsFormat::Secs, true)
     }
 
-    /// `inventory()` with `legacy/uploads` unused for three days, plus the
-    /// given deadline on it.
     fn orphan_inventory(now: DateTime<Utc>, delete_after: Option<DateTime<Utc>>) -> Inventory {
         let mut inv = inventory();
         let a = &mut inv.pvcs[1].annotations;

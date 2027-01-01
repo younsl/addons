@@ -1,7 +1,3 @@
-//! The low-level value parsers used by `load`: durations
-//! and Prometheus durations. They are deliberately free of any `Config`
-//! knowledge so each parser is testable in isolation.
-
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -9,12 +5,6 @@ use regex::Regex;
 
 use super::ConfigError;
 
-/// Parses a duration string: whole numbers with a unit, `d` for 24-hour days
-/// alongside the Go units (`30s`, `5m`, `1h30m`, `7d`, `1d12h`). Fractions
-/// (`1.5h`) are rejected. An
-/// invalid value (including empty) is a hard error so misconfiguration
-/// (`1hour`, `5min`, or a unitless `300`) fails at startup instead of running
-/// with a surprising value.
 pub fn parse_duration(name: &str, raw: &str) -> Result<Duration, ConfigError> {
     parse_go_duration(raw.trim()).ok_or_else(|| {
         ConfigError::Invalid(format!(
@@ -23,8 +13,6 @@ pub fn parse_duration(name: &str, raw: &str) -> Result<Duration, ConfigError> {
     })
 }
 
-/// The `time.ParseDuration` grammar: a sequence of decimal numbers, each with
-/// an optional fraction and a mandatory unit suffix. A bare `0` is accepted.
 pub fn parse_go_duration(s: &str) -> Option<Duration> {
     if s == "0" {
         return Some(Duration::ZERO);
@@ -69,18 +57,12 @@ pub fn parse_go_duration(s: &str) -> Option<Duration> {
     Some(Duration::from_nanos(total_nanos.round() as u64))
 }
 
-/// The Prometheus duration grammar: at least one unit-suffixed integer, units
-/// in descending order, no sign and no fraction. Validating rather than
-/// parsing keeps these values as the strings `PromQL` needs, and because they
-/// are interpolated into a query, the pattern is also what stops an
-/// operator-supplied value from injecting arbitrary `PromQL`.
+/// Interpolated into a query, so the grammar is what stops a `PromQL` injection.
 static PROM_DURATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^([0-9]+y)?([0-9]+w)?([0-9]+d)?([0-9]+h)?([0-9]+m)?([0-9]+s)?([0-9]+ms)?$")
         .expect("valid regex")
 });
 
-/// Each Prometheus duration unit and its length, in descending order (the
-/// order of the capture groups above).
 const PROM_UNITS: [(&str, u64); 7] = [
     ("y", 365 * 24 * 3600 * 1000),
     ("w", 7 * 24 * 3600 * 1000),
@@ -91,10 +73,6 @@ const PROM_UNITS: [(&str, u64); 7] = [
     ("ms", 1),
 ];
 
-/// Validates a Prometheus duration string and returns it trimmed alongside its
-/// length. Both forms are needed: the string goes into the query verbatim,
-/// while the length is what the confidence gate uses to work out how many data
-/// points a full window holds.
 pub fn parse_prom_duration(name: &str, raw: &str) -> Result<(String, Duration), ConfigError> {
     let s = raw.trim();
     if s.is_empty() {
@@ -126,13 +104,10 @@ pub fn parse_prom_duration(name: &str, raw: &str) -> Result<(String, Duration), 
     Ok((s.to_string(), Duration::from_millis(total_ms)))
 }
 
-/// The Prometheus label name grammar. A configured node label is interpolated
-/// into a `sum by (...)` clause, where it cannot be quoted, so it must be
-/// checked against the grammar rather than escaped.
+/// Interpolated into `sum by (...)`, where it cannot be quoted.
 static LABEL_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_]*$").expect("valid regex"));
 
-/// Reports whether `s` is a valid Prometheus label name.
 #[must_use]
 pub fn is_label_name(s: &str) -> bool {
     LABEL_NAME.is_match(s)
