@@ -7,9 +7,7 @@
 
 A Model Context Protocol server that exposes the Megazone HyperBilling Open API as read-only tools, so an agent can answer AWS cost questions from billing data. One tool call is one HyperBilling request.
 
-![Architecture](docs/assets/architecture.png)
-
-Diagram source: [architecture.svg](docs/assets/architecture.svg).
+[![Architecture](docs/assets/architecture.png)](docs/assets/architecture.svg)
 
 ## Features
 
