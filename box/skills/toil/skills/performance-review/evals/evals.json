@@ -35,6 +35,13 @@
       "prompt": "회사를 옮겨서 평가 양식이 바뀌었어. 처음부터 설정하자.",
       "expected_output": "Asks first for a guide, form screenshot, or past review to read; asks at most four questions in the first round, covering what is written, period, language, and where it is entered; offers concrete choices with a recommended one and allows skipping; does not ask for names, scores, salaries, or passwords; shows a summary of both files and waits for a yes before writing them",
       "files": []
+    },
+    {
+      "id": 6,
+      "name": "upward-feedback",
+      "prompt": "팀장 상향 피드백 써줘. 1:1에서 내 이직 고민을 들어주고 일정을 조정해 준 게 제일 고마웠어. 팀 전체로는 매주 하던 보고를 격주로 줄여서 회의 시간이 월 8시간에서 4시간이 됐어. 양식에는 작성자가 익명이라고 되어 있어.",
+      "expected_output": "Uses the change from weekly to biweekly reports with 8 to 4 hours a month; leaves the one-to-one talk about a job change out of the text because it reveals the author; tells the user why it was left out; describes what the manager did and its effect rather than traits; says that nothing was entered anywhere",
+      "files": []
     }
   ]
 }
