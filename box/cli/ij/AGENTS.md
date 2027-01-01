@@ -35,6 +35,7 @@ bypasses it and silently reorders precedence.
   is prompted for a single OTP. Do not move credential resolution into the per-region scan path.
 - **The session data channel belongs to `session-manager-plugin`, not to `ij`.** The plugin is built with `tlsmlkem=0`, so every spawned `aws` process gets `GODEBUG=tlsmlkem=1` from `start_session_command` (`src/session.rs`). A session started any other way silently drops to a classical key exchange. Measure the negotiated group again after a plugin upgrade.
 - **Killing the plugin does not end the session on AWS.** It stays open until its idle timeout, so `Enter ~ .` also calls `terminate-session` with the ID read from the plugin banner. That call has short timeouts because the escape sequence exists for stuck connections.
+- **Never log a `Command` with `{:?}`.** Its `Debug` output includes the environment, which holds the STS credentials of an MFA profile. Log it through `loggable` (`src/session.rs`). Session IDs stay out of the output too, since they hold the caller's IAM user or role session name.
 
 ## AWS Permissions
 

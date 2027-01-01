@@ -17,7 +17,7 @@ mod pty;
 /// When present, the credentials are passed via `AWS_*` environment variables
 /// and `--profile` is omitted, so the AWS CLI skips its own credential
 /// resolution (and any MFA prompt that would imply).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SessionCredentials {
     pub access_key_id: String,
     pub secret_access_key: String,
@@ -30,6 +30,15 @@ fn with_post_quantum_tls(godebug: Option<&str>) -> String {
         Some(current) if !current.is_empty() => format!("{current},tlsmlkem=1"),
         _ => "tlsmlkem=1".to_string(),
     }
+}
+
+/// The `Debug` output of a `Command` includes its environment, which holds the credentials.
+fn loggable(cmd: &Command) -> String {
+    std::iter::once(cmd.get_program())
+        .chain(cmd.get_args())
+        .map(std::ffi::OsStr::to_string_lossy)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Session manager for SSM connections.
@@ -127,7 +136,7 @@ impl SessionManager {
         );
 
         let cmd = self.connect_command(instance);
-        debug!("Executing: {:?}", cmd);
+        debug!("Executing: {}", loggable(&cmd));
 
         #[cfg(unix)]
         {
@@ -161,14 +170,20 @@ impl SessionManager {
             debug!("No session ID seen, nothing to terminate");
             return;
         };
-        let mut cmd = self.terminate_command(instance, session_id);
-        debug!("Executing: {:?}", cmd);
-        let reason = match cmd.stdin(Stdio::null()).output() {
+        debug!("Ending the session on {}", instance.instance_id);
+        let reason = match self
+            .terminate_command(instance, session_id)
+            .stdin(Stdio::null())
+            .output()
+        {
             Ok(output) if output.status.success() => return,
             Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_string(),
             Err(e) => e.to_string(),
         };
-        eprintln!("Session {session_id} stays open on AWS until its idle timeout: {reason}");
+        eprintln!(
+            "The session on {} stays open on AWS until its idle timeout: {reason}",
+            instance.instance_id
+        );
     }
 
     /// The escape sequence is for stuck connections, so the call gives up after a few seconds.
@@ -202,7 +217,7 @@ impl SessionManager {
         );
 
         let mut cmd = self.port_forward_command(instance, pf);
-        debug!("Executing: {:?}", cmd);
+        debug!("Executing: {}", loggable(&cmd));
 
         let status = cmd
             .status()
@@ -323,5 +338,24 @@ mod tests {
             cmd.get_envs()
                 .any(|(key, value)| key == "AWS_PROFILE" && value.is_none())
         );
+    }
+
+    #[test]
+    fn logged_commands_leave_out_the_credentials() {
+        let manager =
+            SessionManager::new(Some("prod".into()), vec![]).with_credentials(SessionCredentials {
+                access_key_id: "fake-id".into(),
+                secret_access_key: "fake-key".into(),
+                session_token: "fake-token".into(),
+            });
+        let forward = PortForward::parse("8080:80").unwrap();
+        for cmd in [
+            manager.connect_command(&instance()),
+            manager.port_forward_command(&instance(), &forward),
+        ] {
+            let line = loggable(&cmd);
+            assert!(line.starts_with("aws ssm start-session --target i-0123456789abcdef0"));
+            assert!(!line.contains("fake-"));
+        }
     }
 }
