@@ -1,10 +1,19 @@
 # Changelog
 
-Notable changes to the ij CLI (the release binaries), newest first. Entries are headed by the version and its release date (KST). Changes on main that no release binary contains yet are under Unreleased.
+Notable changes to the ij CLI (the release binaries), newest first. Entries are headed by the version and its release date (KST).
 
-## Unreleased
+## 0.1.0 (2026-10-11)
 
-Dependency updates for RUSTSEC advisories. No behavior change.
+Initial release. The binaries were rebuilt at the same version on 2027-01-01 with the Security and Changed entries below and no behavior change. `ij --version` prints the build date.
+
+- EC2 Connect: scans AWS regions in parallel, filters instances with fuzzy search, and opens an SSM session to the selected one. Instances can be started and stopped from the picker.
+- Port forwarding through SSM with the SSH-style `-L` flag, to an instance or to a remote host behind it.
+- AMI Cleanup: finds unused AMIs across regions and removes them with their EBS snapshots, from the TUI tab or `ij ami-cleanup`.
+- ASG Scaling: lists Auto Scaling groups across regions and changes their capacity.
+- Profiles with `mfa_serial` ask for one OTP per invocation.
+- `Enter ~ .` disconnects an unresponsive session.
+- `ij init` writes `~/.config/ij/config.yaml` interactively.
+- Binaries for Linux and macOS (amd64, arm64) with a `SHA256SUMS` file.
 
 ### Security
 
@@ -15,16 +24,3 @@ Dependency updates for RUSTSEC advisories. No behavior change.
 ### Changed
 
 - ratatui 0.30 and crossterm 0.29, because ratatui 0.29 pins an unsound lru.
-
-## 0.1.0 (2026-10-11)
-
-Initial release.
-
-- EC2 Connect: scans AWS regions in parallel, filters instances with fuzzy search, and opens an SSM session to the selected one. Instances can be started and stopped from the picker.
-- Port forwarding through SSM with the SSH-style `-L` flag, to an instance or to a remote host behind it.
-- AMI Cleanup: finds unused AMIs across regions and removes them with their EBS snapshots, from the TUI tab or `ij ami-cleanup`.
-- ASG Scaling: lists Auto Scaling groups across regions and changes their capacity.
-- Profiles with `mfa_serial` ask for one OTP per invocation.
-- `Enter ~ .` disconnects an unresponsive session.
-- `ij init` writes `~/.config/ij/config.yaml` interactively.
-- Binaries for Linux and macOS (amd64, arm64) with a `SHA256SUMS` file.
