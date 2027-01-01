@@ -15,6 +15,23 @@ Every addon README carries a maturity badge. The level names follow the [CNCF pr
 - **Graduated**: Stable and production ready
 - **Archived**: End of life. No further releases, and the artifacts can be removed
 
+<details>
+<summary>Maturity of every addon</summary>
+
+| Addon | Maturity | Reason |
+| --- | --- | --- |
+| [jenkins-inbound-agent](jenkins-inbound-agent) | Graduated | Thin layer of tools on the upstream LTS agent image |
+| [aurora-database-insights-exporter](aurora-database-insights-exporter) | Incubating | Past its first releases, still before 1.0 |
+| [aws-health-event-notifier](aws-health-event-notifier) | Incubating | Past its first releases, still before 1.0 |
+| [kagent-gateway](kagent-gateway) | Incubating | Regular releases, CRD still at v1alpha1 |
+| [argocd-canary-gate](argocd-canary-gate) | Sandbox | Early releases, Rollout detection still being refined |
+| [hyperbilling-mcp](hyperbilling-mcp) | Sandbox | Early releases |
+| [imds-bridge](imds-bridge) | Sandbox | Temporary workaround until Harbor supports EKS Pod Identity |
+| [system-configuration-operator](system-configuration-operator) | Sandbox | New, CRDs at v1alpha1 |
+| [ghes-site-admin-operator](ghes-site-admin-operator) | Archived | [End of support](ghes-site-admin-operator/docs/end-of-support.md) on 2027-01-04 (Mon) |
+
+</details>
+
 ## License
 
 Apache License 2.0. See [LICENSE](../../LICENSE).
