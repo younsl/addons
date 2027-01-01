@@ -73,9 +73,27 @@ More resources are in [examples](examples).
 
 ## Documentation
 
-- **Operator**: [Installation](docs/installation.md), [Migration](docs/migration.md), [Security](docs/security.md), [Metrics](docs/metrics.md), [Development](docs/development.md), [Changelog](CHANGELOG.md)
-- **Volume Autoscaling**: [Overview](docs/storage/overview.md), [Installation](docs/storage/installation.md), [Configuration](docs/storage/configuration.md)
-- **Node Configuration**: [How it works](docs/how-it-works.md), [Spec](docs/nodeconfiguration-spec.md), [Rules](docs/rules.md), [Rollout](docs/rollout.md)
+- Operator
+  - [Installation](docs/installation.md)
+  - [Migration](docs/migration.md)
+  - [Security](docs/security.md)
+  - [Metrics](docs/metrics.md)
+  - [Development](docs/development.md)
+  - [Changelog](CHANGELOG.md)
+- Volume Autoscaling
+  - [Overview](docs/storage/overview.md)
+  - [Installation](docs/storage/installation.md)
+  - [Configuration](docs/storage/configuration.md)
+- Node Configuration
+  - [How it works](docs/how-it-works.md)
+  - [Spec](docs/nodeconfiguration-spec.md)
+  - [Rollout](docs/rollout.md)
+  - [Rules](docs/rules.md)
+    - [fileMode](docs/rules/file-mode.md)
+    - [loginShell](docs/rules/login-shell.md)
+    - [lineEdit](docs/rules/line-edit.md)
+    - [file](docs/rules/file.md)
+    - [script](docs/rules/script.md)
 
 ## License
 

@@ -1,14 +1,14 @@
 # Rules
 
-A rule is one named action on the node OS. `spec.rules` of a [NodeConfiguration](nodeconfiguration-spec.md) is a flat list of them, and five actions are available.
+A rule is one named action on the node OS. `spec.rules` of a [NodeConfiguration](nodeconfiguration-spec.md) is a flat list of them. Five actions are available, each with its own page.
 
 | Action | Does | Like |
 | --- | --- | --- |
-| [fileMode](#filemode) | Sets or clears permission bits of existing files | `chmod` |
-| [loginShell](#loginshell) | Sets the login shell of local accounts | `usermod -s` |
-| [lineEdit](#lineedit) | Replaces a pattern on every line of an existing file | `sed -i` |
-| [file](#file) | Writes a file with exactly the given content | `cat > file` |
-| [script](#script) | Runs a shell script on the host, off by default | `sh -c` |
+| [fileMode](rules/file-mode.md) | Sets or clears permission bits of existing files | `chmod` |
+| [loginShell](rules/login-shell.md) | Sets the login shell of local accounts | `usermod -s` |
+| [lineEdit](rules/line-edit.md) | Replaces a pattern on every line of an existing file | `sed -i` |
+| [file](rules/file.md) | Writes a file with exactly the given content | `cat > file` |
+| [script](rules/script.md) | Runs a shell script on the host, off by default | `sh -c` |
 
 The first four are declarative: the agent compares before it writes, so a node already in line is left untouched and a dry run can report the difference. Each is implemented in Rust against the host mount, because the image holds no shell or tools.
 
@@ -72,89 +72,15 @@ Use `Ignore` for a rule that is nice to have, such as a tuning step that not eve
 
 A rule the schema or the controller rejects, such as an invalid regular expression, is an invalid spec whatever its policy. A missing target is `skipped` and never a failure.
 
-## fileMode
+## Writes
 
-Sets or clears permission bits of existing files, like `chmod`. A path that does not exist is skipped.
+`loginShell`, `lineEdit`, and `file` write a temporary file next to the target and rename it over the original, so a reader never sees half a file. The owner is kept, and so is the mode, which only a `file` rule sets itself. ACLs, extended attributes, and hard links of the original are not kept.
 
-| Field | Description |
-| --- | --- |
-| `paths` | Absolute paths. The last segment may hold `*` and `?` |
-| `mode` | The exact octal mode to set, such as `0640` or `4750` |
-| `clear` | Octal bits to remove from the current mode |
+Two rules that want different values for the same target correct each other on every run, and both report `changed`. Keep one rule per setting.
 
-Exactly one of `mode` and `clear` is required.
+## Symbolic links
 
-| Shell | Rule |
-| --- | --- |
-| `chmod 640 /root/.bash*` | `mode: "0640"` |
-| `chmod u-s /usr/bin/newgrp` | `clear: "4000"` |
-| `chmod o-x /usr/bin/gcc` | `clear: "0001"` |
-| `chmod 4750 /usr/bin/su` | `mode: "4750"` |
-
-## loginShell
-
-Sets the login shell of local accounts in `/etc/passwd`, like `usermod -s`. An account that does not exist is skipped.
-
-| Field | Description |
-| --- | --- |
-| `users` | Account names |
-| `shell` | The shell to set, such as `/sbin/nologin` |
-
-## lineEdit
-
-Replaces the first match of a regular expression on every line of an existing file, like `sed -i 's/pattern/replacement/'`. A file that does not exist is skipped.
-
-| Field | Description |
-| --- | --- |
-| `path` | Absolute path of the file |
-| `pattern` | A regular expression in the [Rust regex syntax](https://docs.rs/regex/latest/regex/#syntax), matched against each line without its line break |
-| `replacement` | The replacement. `$1` or `${1}` insert a capture group |
-
-Write the pattern so that the replaced line still matches or no longer needs a change. `^#?PermitRootLogin .*` replaced by `PermitRootLogin no` is stable, because the second run produces the same line.
-
-Two differences from sed: a capture group is `$1` instead of `\1`, and the syntax has no backreferences or lookaround.
-
-## file
-
-Writes a file with exactly the given content. Whatever is at the path is replaced, a symbolic link included, which matches `rm -f` followed by a write. The directory must exist.
-
-| Field | Default | Description |
-| --- | --- | --- |
-| `path` | | Absolute path of the file |
-| `content` | | The whole file content, up to 64 KiB |
-| `mode` | `0644` | The octal mode of the file |
-
-## script
-
-Runs a shell script as root inside the host root filesystem, through the `/bin/sh` of the node. Use it for what the other actions cannot express, such as reloading a service. It runs only when the chart value `agent.allowScripts` is on. Otherwise the rule fails and the other rules still run.
-
-| Field | Default | Description |
-| --- | --- | --- |
-| `run` | | The script. A non-zero exit status fails the rule |
-| `unless` | none | A check that must not change the node. Exit status 0 means the node is in line and `run` is skipped |
-| `timeoutSeconds` | `60` | Seconds each of `unless` and `run` may take, 1 to 600 |
-
-```yaml
-rules:
-  - name: deny-root-login
-    lineEdit:
-      path: /etc/ssh/sshd_config
-      pattern: '^#?PermitRootLogin .*'
-      replacement: PermitRootLogin no
-  - name: reload-sshd
-    script:
-      unless: test /run/node-configuration/sshd-reloaded -nt /etc/ssh/sshd_config
-      run: systemctl reload sshd && mkdir -p /run/node-configuration && touch /run/node-configuration/sshd-reloaded
-```
-
-The agent cannot see what a script changed, so a script gives up what the declarative actions provide.
-
-- Without `unless` the script runs on every interval and is reported as `changed` every time. Write `unless` so a configured node is left alone.
-- A dry run executes `unless` only. A failing check is reported as `pending`, and a script without `unless` is always `pending`.
-- The schema cannot check the script. A typo shows up as a failed rule on the node.
-- The script depends on the shell and tools of the node OS.
-- The script runs in the agent container, so the memory limit of the agent applies to it. Standard output is dropped, and the end of the error output is reported when the script fails.
-- When the timeout hits, the shell is killed. Processes it started in the background are not.
+A path is resolved inside the host root, so a link never leads out of it. A link is followed only when root owns it. One that another account created fails the rule, because it could redirect the write to any file on the node. The `file` action replaces a link at its path instead of following it.
 
 ## Conclusion
 

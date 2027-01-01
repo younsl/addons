@@ -75,7 +75,7 @@ With `spec.dryRun: true` the agent compares every rule and writes nothing. Each 
 
 ## Rules
 
-`spec.rules` is a flat list of at most 256 rules. Every rule has a `name` and exactly one action: `fileMode`, `loginShell`, `lineEdit`, `file`, or `script`. The fields and behavior of each action are in [Rules](rules.md).
+`spec.rules` is a flat list of at most 256 rules. Every rule has a `name` and exactly one action: [fileMode](rules/file-mode.md), [loginShell](rules/login-shell.md), [lineEdit](rules/line-edit.md), [file](rules/file.md), or [script](rules/script.md). What they share is in [Rules](rules.md).
 
 ## Validation
 
