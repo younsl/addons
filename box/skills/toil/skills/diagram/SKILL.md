@@ -45,10 +45,18 @@ disable-model-invocation: false
 
 ### Publishing
 
-- Code hosts and wikis can serve an uploaded SVG as a download instead of an image. Embed the PNG and link the SVG
-- Wiki images are attachments placed in storage format inside a centered paragraph with an explicit width, never external image links
+- Every destination embeds the PNG, since code hosts and wikis can serve an SVG as a download or fail to draw it. Alt text is the title sentence
+- Never write a separate source line or caption for an image (`Diagram source: [x.svg](...)`, `Source: ...`), in any document and in any wording. Where the SVG goes depends on the destination:
+
+| Destination | SVG | Image |
+|-------------|-----|-------|
+| Markdown in a repo | Next to the PNG | Wrapped in a link to the SVG: `[![<title>](assets/x.png)](assets/x.svg)`, or `<a href="assets/x.svg"><img src="assets/x.png" alt="<title>" width="760"></a>` when it needs a width or centering |
+| Confluence | Attached to the same page under the same base name, never mentioned in the body | No link, so a click opens the full size preview |
+| MR or PR body | Not published | No link |
+
+- Confluence images are attachments placed in storage format inside a centered paragraph with an explicit width, never external image links or a URL to a repo. The attached SVG is the only source a later editor has, so a changed diagram uploads both files again
 - Upload tools that refuse paths outside the project get a temporary copy inside the project, deleted right after upload
-- Re-uploading under the same file name can fail or keep the old image. Upload under a new name and update the reference
+- Re-uploading under the same file name can fail or keep the old image. Upload under a new name, PNG and SVG alike, and update the reference
 
 ## AWS Icons
 
@@ -80,7 +88,7 @@ disable-model-invocation: false
 
 - The writing-style character check returns nothing on the SVG text
 - The PNG is twice the SVG width (`file <png>`)
-- A repo doc or wiki page embeds the PNG and links the SVG source. For an MR or PR image, `git status --short` and the branch diff show no diagram file
+- A repo doc embeds the PNG wrapped in a link to its SVG, and `grep -rniE '(diagram|image|figure|svg) source' --include='*.md' <docs>` finds no source line. A Confluence page lists the PNG and the SVG under one base name in its attachments, and its storage body holds no link around the image and no source line. For an MR or PR image, `git status --short` and the branch diff show no diagram file
 - Each image has exactly one title sentence
 - Every AWS service named in the SVG text has a matching embedded icon, checked by listing both
 - A Terraform PR diagram labels every accent boundary with a unit or module path that exists in the diff

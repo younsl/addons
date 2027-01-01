@@ -54,7 +54,7 @@ disable-model-invocation: false
 | Need | Rule |
 |------|------|
 | Body format | Storage format (XHTML) directly; markdown conversion flattens nested bullets and breaks Korean particles next to code or bold |
-| Centered image | `<p style="text-align: center;"><ac:image ac:align="center" ac:width="760"><ri:attachment ri:filename="x.png"/></ac:image></p>` |
+| Centered image | `<p style="text-align: center;"><ac:image ac:align="center" ac:width="760" ac:alt="<title sentence>"><ri:attachment ri:filename="x.png"/></ac:image></p>` |
 | New page location | Child of the page URL the user gives, title text only. No URL given means draft the body and ask for the parent before creating |
 | Diagram | PNG rendered at 2x, displayed at width 760 |
 

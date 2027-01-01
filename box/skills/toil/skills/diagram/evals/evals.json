@@ -5,7 +5,7 @@
       "id": 1,
       "name": "architecture-for-wiki",
       "prompt": "로그 수집 파이프라인 아키텍처 다이어그램 그려서 위키 페이지에 넣어줘",
-      "expected_output": "Hand-written SVG, no Mermaid; title is the message as a sentence, not a topic name; flows left to right in traffic order with arrows that never cross another box; black background with faint grid, the stated card colors, one accent color, and a category badge top right; open source components carry official logos as data URIs; 1200px canvas rendered to PNG at 2x; SVG kept under docs assets; wiki embeds the PNG as an attachment in a centered paragraph with explicit width and links the SVG; writing-style character check on SVG text returns nothing.",
+      "expected_output": "Hand-written SVG, no Mermaid; title is the message as a sentence, not a topic name; flows left to right in traffic order with arrows that never cross another box; black background with faint grid, the stated card colors, one accent color, and a category badge top right; open source components carry official logos as data URIs; 1200px canvas rendered to PNG at 2x; wiki embeds the PNG as an attachment in a centered paragraph with explicit width and the title sentence as alt text, with no link around the image so a click opens the preview; the SVG is attached to the same page under the same base name and the body never mentions it, with no source line or caption; writing-style character check on SVG text returns nothing.",
       "files": []
     },
     {
@@ -41,6 +41,20 @@
       "name": "aws-official-icons",
       "prompt": "CloudTrail 이벤트를 EventBridge 규칙으로 받아 Lambda 가 Slack 으로 알리는 구성도 그려줘",
       "expected_output": "Hand-written SVG flowing left to right; CloudTrail, EventBridge, Lambda, and every other AWS component shown each carry the official AWS Architecture Icon from the latest AWS package, embedded as a data URI, unmodified, at least 32px, in the same corner of every card; no third-party or redrawn icons; category badge in the top right; title is a single message sentence.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "image-links-to-its-svg",
+      "prompt": "README 아키텍처 섹션에 다이어그램 넣고 SVG 원본도 볼 수 있게 해줘",
+      "expected_output": "Embeds the PNG in the README and wraps the image itself in a link to the SVG kept under docs assets, either as a linked markdown image or as an anchor around the img tag when a width is set; alt text is the title sentence; writes no separate source line such as `Diagram source: [x.svg](...)` above, below, or near the image.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "confluence-diagram-update",
+      "prompt": "컨플루언스 페이지에 있는 아키텍처 그림에서 Redis 를 Valkey 로 바꿔줘",
+      "expected_output": "Starts from the SVG attached to that page instead of redrawing from the PNG; renders the PNG at 2x; uploads the changed PNG and SVG together under one new base name and points the page at the new PNG; keeps the centered paragraph, the width, and the rest of the page body; updates the alt text when the title changes; adds no link around the image and no source line or caption.",
       "files": []
     }
   ]
