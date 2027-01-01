@@ -8,10 +8,10 @@ The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference
 | --- | --- |
 | `crates/node-controller/` | The node controller: crate and Dockerfile of the system-configuration-operator image |
 | `crates/node-agent/` | The agent: crate and Dockerfile of the system-configuration-agent image |
-| `crates/storage/` | The storage controllers: crate and Dockerfile of the system-configuration-storage image |
+| `crates/storage-controller/` | The storage controllers: crate and Dockerfile of the system-configuration-storage image |
 | `crates/common/` | What the images share: the NodeConfiguration types, the revision hash, leader election, and the process plumbing |
 | `crates/crdgen/` | The build tool that renders the chart CRDs, in no image |
-| `charts/` | The Helm chart, with the generated CRDs |
+| `charts/` | The Helm chart. `templates/` has one directory per component, named after its crate, next to the shared helpers and the generated CRDs |
 | `Cargo.toml` | The [workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html): shared package fields, dependency versions, lints, and the release profile |
 
 | Path | Role |
@@ -32,9 +32,9 @@ The component is one [Cargo workspace](https://doc.rust-lang.org/cargo/reference
 | `crates/node-agent/src/hostfs.rs` | Path resolution and atomic writes inside the host mount |
 | `crates/node-agent/src/rules.rs` | The rule actions |
 | `crates/node-agent/src/script.rs` | The script runner and its host helper |
-| `crates/storage/src/daemon.rs` | Builds the storage controllers and runs their loops |
-| `crates/storage/src/autoscaler/` | The two autoscaler types and their controllers |
-| `crates/storage/src/pvscan.rs` | The unused volume scan |
+| `crates/storage-controller/src/daemon.rs` | Builds the storage controllers and runs their loops |
+| `crates/storage-controller/src/autoscaler/` | The two autoscaler types and their controllers |
+| `crates/storage-controller/src/pvscan.rs` | The unused volume scan |
 | `crates/crdgen/src/lib.rs` | Renders the chart CRDs |
 
 ## Commands
@@ -59,13 +59,13 @@ The rule engine only needs a directory, so its tests run against a temporary dir
 
 ![AWS Emulator tests](assets/storage/aws-emulator-tests.svg)
 
-The EC2 side of the instance volume path runs against [AWS Emulator](https://github.com/aws/aws-emulator) through the real AWS SDK clients, with no AWS account. `make emulator-test` builds the emulator image from crates/storage/tests/aws-emulator/Dockerfile (the RPM is verified against the AWS publishing key), starts it on 127.0.0.1:9297, and runs the ignored tests in crates/storage/src/aws_emulator.rs. They cover instance discovery, the `modifying`, `optimizing`, `completed` states of a root volume resize, the `IncorrectModificationState` refusal while one is in progress, throughput and IOPS changes, SSM Run Command results, and a full reconcile pass that grows a tagged instance.
+The EC2 side of the instance volume path runs against [AWS Emulator](https://github.com/aws/aws-emulator) through the real AWS SDK clients, with no AWS account. `make emulator-test` builds the emulator image from crates/storage-controller/tests/aws-emulator/Dockerfile (the RPM is verified against the AWS publishing key), starts it on 127.0.0.1:9297, and runs the ignored tests in crates/storage-controller/src/aws_emulator.rs. They cover instance discovery, the `modifying`, `optimizing`, `completed` states of a root volume resize, the `IncorrectModificationState` refusal while one is in progress, throughput and IOPS changes, SSM Run Command results, and a full reconcile pass that grows a tagged instance.
 
 The emulated guest shell has no `df`, `growpart`, or `xfs_growfs`, so the reconcile test scripts the filesystem side and the measure and resize scripts themselves are not run. The tests refuse to start unless `AWS_ENDPOINT_URL` points at a loopback address, so they never reach a real account.
 
 ## Release
 
-Bump `org.opencontainers.image.version` in the Dockerfiles of `crates/node-controller`, `crates/node-agent`, and `crates/storage` for the images, and `version` in `Chart.yaml` for the chart. The images share a version, and the chart pulls them at its app version. Each release runs on push to `main`. The release workflow tests the whole workspace for the node controller image, and its own crate for each of the others.
+Bump `org.opencontainers.image.version` in the Dockerfiles of `crates/node-controller`, `crates/node-agent`, and `crates/storage-controller` for the images, and `version` in `Chart.yaml` for the chart. The images share a version, and the chart pulls them at its app version. Each release runs on push to `main`. The release workflow tests the whole workspace for the node controller image, and its own crate for each of the others.
 
 ## Conclusion
 

@@ -33,11 +33,11 @@ test:
 
 ## emulator-test: run the storage AWS calls against a local EC2 and SSM emulator
 emulator-test:
-	crates/storage/tests/aws-emulator/run.sh
+	crates/storage-controller/tests/aws-emulator/run.sh
 
 ## validate: check the example storage config file
 validate:
-	cargo run --quiet --bin $(STORAGE) -- validate --config crates/storage/config.example.yaml
+	cargo run --quiet --bin $(STORAGE) -- validate --config crates/storage-controller/config.example.yaml
 
 ## coverage: enforce minimum line coverage of every crate (cargo-llvm-cov)
 coverage:
@@ -61,7 +61,7 @@ check:
 ## clean: remove build artifacts
 clean:
 	cargo clean
-	rm -f crates/node-controller/$(OPERATOR)-linux-* crates/node-agent/$(AGENT)-linux-* crates/storage/$(STORAGE)-linux-*
+	rm -f crates/node-controller/$(OPERATOR)-linux-* crates/node-agent/$(AGENT)-linux-* crates/storage-controller/$(STORAGE)-linux-*
 
 ## zigbuild-amd64: cross-compile static linux/amd64 binaries
 ## zigbuild-arm64: cross-compile static linux/arm64 binaries
@@ -69,7 +69,7 @@ zigbuild-amd64 zigbuild-arm64: zigbuild-%:
 	cargo zigbuild --release --bin $(OPERATOR) --bin $(AGENT) --bin $(STORAGE) --target $(TARGET_$*)
 	cp target/$(TARGET_$*)/release/$(OPERATOR) crates/node-controller/$(OPERATOR)-linux-$*
 	cp target/$(TARGET_$*)/release/$(AGENT) crates/node-agent/$(AGENT)-linux-$*
-	cp target/$(TARGET_$*)/release/$(STORAGE) crates/storage/$(STORAGE)-linux-$*
+	cp target/$(TARGET_$*)/release/$(STORAGE) crates/storage-controller/$(STORAGE)-linux-$*
 
 ## zigbuild: cross-compile every binary for both architectures
 zigbuild: zigbuild-amd64 zigbuild-arm64
@@ -81,7 +81,7 @@ docker-build: zigbuild
 	docker buildx build --platform linux/amd64,linux/arm64 \
 		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest crates/node-agent
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest crates/storage
+		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest crates/storage-controller
 
 ## docker-push: cross-compile, then build and push every multi-arch image
 docker-push: zigbuild
@@ -90,7 +90,7 @@ docker-push: zigbuild
 	docker buildx build --platform linux/amd64,linux/arm64 \
 		-t $(REGISTRY)/$(AGENT):$(VERSION) -t $(REGISTRY)/$(AGENT):latest --push crates/node-agent
 	docker buildx build --platform linux/amd64,linux/arm64 \
-		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest --push crates/storage
+		-t $(REGISTRY)/$(STORAGE):$(VERSION) -t $(REGISTRY)/$(STORAGE):latest --push crates/storage-controller
 
 ## help: show this message
 help:

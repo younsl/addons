@@ -12,7 +12,7 @@ on:
       - 'box/addons/ghes-site-admin-operator/crates/operator/Dockerfile'
       - 'box/addons/system-configuration-operator/crates/node-controller/Dockerfile'
       - 'box/addons/system-configuration-operator/crates/node-agent/Dockerfile'
-      - 'box/addons/system-configuration-operator/crates/storage/Dockerfile'
+      - 'box/addons/system-configuration-operator/crates/storage-controller/Dockerfile'
       - 'box/addons/imds-bridge/Dockerfile'
       - 'box/addons/hyperbilling-mcp/Dockerfile'
   workflow_dispatch:

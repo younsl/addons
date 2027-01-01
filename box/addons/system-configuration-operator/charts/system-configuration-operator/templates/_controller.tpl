@@ -24,7 +24,7 @@ spec:
       {{- if or $.storage .podAnnotations }}
       annotations:
         {{- if $.storage }}
-        system-configuration-operator.sh/storage-config-checksum: {{ include (print $root.Template.BasePath "/configmap-storage.yaml") $root | sha256sum }}
+        system-configuration-operator.sh/storage-config-checksum: {{ include (print $root.Template.BasePath "/storage-controller/configmap.yaml") $root | sha256sum }}
         {{- end }}
         {{- with .podAnnotations }}
         {{- toYaml . | nindent 8 }}

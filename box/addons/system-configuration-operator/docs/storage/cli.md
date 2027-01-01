@@ -95,7 +95,7 @@ kubectl exec deploy/system-configuration-operator-storage -- /app/system-configu
 
 ## Local verification
 
-`crates/storage/config.example.yaml` mirrors the config the chart renders, and `make validate` checks it. `unused` needs a kubeconfig or the in-cluster config.
+`crates/storage-controller/config.example.yaml` mirrors the config the chart renders, and `make validate` checks it. `unused` needs a kubeconfig or the in-cluster config.
 
 ## Conclusion
 

@@ -6,7 +6,7 @@
   "box/addons/ghes-site-admin-operator/crates/operator/Dockerfile": { "project": "ghes-site-admin-operator", "frontend_manager": "npm", "frontend_dir": "../ui/web", "test_frontend": true, "test_dir": "../.." },
   "box/addons/system-configuration-operator/crates/node-controller/Dockerfile": { "project": "system-configuration-operator", "test_dir": "../.." },
   "box/addons/system-configuration-operator/crates/node-agent/Dockerfile":      { "project": "system-configuration-agent" },
-  "box/addons/system-configuration-operator/crates/storage/Dockerfile":         { "project": "system-configuration-storage" },
+  "box/addons/system-configuration-operator/crates/storage-controller/Dockerfile": { "project": "system-configuration-storage" },
   "box/addons/imds-bridge/Dockerfile":                       {},
   "box/addons/hyperbilling-mcp/Dockerfile":                  { "frontend_manager": "npm", "frontend_dir": "web", "test_frontend": true }
 }

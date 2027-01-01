@@ -4,7 +4,7 @@ members = [
     "crates/common",
     "crates/node-controller",
     "crates/node-agent",
-    "crates/storage",
+    "crates/storage-controller",
     "crates/crdgen",
 ]
 
@@ -19,7 +19,7 @@ repository = "https://github.com/younsl/addons"
 
 [workspace.dependencies]
 system-configuration-common = { path = "crates/common" }
-system-configuration-storage = { path = "crates/storage" }
+system-configuration-storage = { path = "crates/storage-controller" }
 
 tokio = "1.55.1"
 tokio-util = "0.7.20"

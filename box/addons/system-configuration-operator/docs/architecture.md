@@ -16,7 +16,7 @@ This page describes the components, where they keep their state, and the path a 
 | --- | --- | --- | --- | --- |
 | [Node controller](#node-controller) | Deployment | system-configuration-operator | `crates/node-controller` | Kubernetes API |
 | [Agent](#agent) | DaemonSet | system-configuration-agent | `crates/node-agent` | Kubernetes API, host filesystem |
-| [Storage controller](#storage-controller) | Deployment | system-configuration-storage | `crates/storage` | Kubernetes API, EC2, SSM, metrics backend |
+| [Storage controller](#storage-controller) | Deployment | system-configuration-storage | `crates/storage-controller` | Kubernetes API, EC2, SSM, metrics backend |
 
 Every component serves `/healthz`, `/readyz`, and `/metrics` on port 8080.
 
