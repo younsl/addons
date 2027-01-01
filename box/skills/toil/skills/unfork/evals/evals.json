@@ -40,7 +40,21 @@
       "id": 6,
       "name": "handled-upstream-pr",
       "prompt": "포크 정리하면서 업스트림에서 이미 처리된 PR도 식별해줘",
-      "expected_output": "Runs the script once and reads its handled rows; confirms each lead by comparing the pull request diff with the current base branch and the evidence links before calling it handled; keeps the fork and does not close the pull request on its own; reports handled, partly handled, and still needed pull requests with evidence, and offers to close the handled ones so a rerun can delete their forks.",
+      "expected_output": "Runs the script once, which closes pull requests proven to have landed and deletes their forks; checks every lead row by reading the pull request diff against the current base branch and the linked commits; reruns with --handled and the merged evidence URL for the confirmed ones without asking; leaves partly handled, still needed, and uncertain pull requests open with their forks; reports closed pull requests with evidence.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "close-separately-merged-pr",
+      "prompt": "같은 수정이 업스트림에 따로 머지된 내 PR은 닫고 포크까지 지워줘",
+      "expected_output": "Uses scripts/unfork.sh for both the closing and the deletion, never gh pr close or gh repo delete by hand; passes --handled only with a merged pull request or commit that covers the whole behavior change; deletes a fork only when none of its pull requests stays open; confirms the closed state afterwards.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "weak-lead-stays-open",
+      "prompt": "포크 정리해줘. 이슈가 닫힌 PR은 다 처리된 거 아니야?",
+      "expected_output": "Explains that a closed issue alone is not proof; compares the pull request diff with the current base branch; closes only pull requests whose change is actually covered and leaves the others open with their forks.",
       "files": []
     }
   ]

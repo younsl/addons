@@ -4,19 +4,23 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage: unfork.sh [--dry-run] [--root DIR] [--keep NAME]...
+                 [--handled PR_URL EVIDENCE_URL]...
 
 Delete every fork owned by the authenticated gh account that has no open
 pull request, on GitHub and in local clones under the root, linked worktrees
 included. A fork is kept when an open pull request uses it as head or base,
 or when a local clone or worktree holds work that exists nowhere else.
-Open pull requests that look already handled upstream are flagged, not closed.
+An open pull request whose change already landed upstream is closed first, so
+it no longer keeps its fork. Weaker evidence is printed as a lead, not closed.
 
   --dry-run    list what would be deleted, delete nothing
   --root DIR   tree scanned for local clones, 4 levels deep (default: ~/github)
   --keep NAME  fork to leave alone, as name or owner/name (repeatable)
+  --handled PR_URL EVIDENCE_URL
+               close this pull request as replaced by the evidence (repeatable)
 
 stdout: TSV rows "<action>\t<target>\t<item>\t<note>"
-        action: would-delete, deleted, kept, failed, handled
+        action: would-close, closed, would-delete, deleted, kept, failed, lead
         target: remote, local, pr
 stderr: progress and summary
 EOF
@@ -25,6 +29,8 @@ EOF
 DRY_RUN=0
 ROOT="$HOME/github"
 KEEP=""
+HANDLED=""
+SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
@@ -40,6 +46,25 @@ while [ $# -gt 0 ]; do
 "
       shift
       ;;
+    --handled)
+      if [ $# -lt 3 ]; then
+        usage >&2
+        exit 2
+      fi
+      for url in "$2" "$3"; do
+        printf '%s\n' "$url" | grep -qE '^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/(pull/[0-9]+|commit/[0-9a-f]+)$' || {
+          echo "--handled needs github.com pull request or commit URLs: $url" >&2
+          exit 2
+        }
+      done
+      [ "$2" != "$3" ] || {
+        echo "--handled evidence is the pull request itself: $2" >&2
+        exit 2
+      }
+      HANDLED="$HANDLED$2	$3
+"
+      shift 2
+      ;;
     -h | --help)
       usage
       exit 0
@@ -52,7 +77,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-for tool in gh git find awk sed tr sort paste; do
+for tool in gh git find awk sed tr sort paste python3; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "missing required tool: $tool" >&2
     exit 1
@@ -163,11 +188,13 @@ query($endCursor: String) {
         url
         createdAt
         mergeable
+        changedFiles
+        baseRef { target { oid } }
         headRepository { nameWithOwner }
         baseRepository { nameWithOwner }
         potentialMergeCommit {
           tree { oid }
-          parents(first: 1) { nodes { tree { oid } } }
+          parents(first: 1) { nodes { oid tree { oid } } }
         }
         closingIssuesReferences(first: 20) { nodes { url state } }
         timelineItems(last: 50, itemTypes: [CROSS_REFERENCED_EVENT]) {
@@ -183,10 +210,11 @@ query($endCursor: String) {
 }' --jq '.data.viewer.pullRequests.nodes[]
   | select(.headRepository != null)
   | . as $pr
+  | (.changedFiles > 0 and .potentialMergeCommit != null
+      and .potentialMergeCommit.tree.oid == .potentialMergeCommit.parents.nodes[0].tree.oid) as $noop
+  | ($noop and .baseRef.target.oid == .potentialMergeCommit.parents.nodes[0].oid) as $current
   | [
-      (.potentialMergeCommit | select(. != null)
-        | select(.tree.oid == .parents.nodes[0].tree.oid)
-        | "merging changes nothing in the base branch"),
+      (select($noop) | "merging changes nothing in the base branch"),
       (.closingIssuesReferences.nodes
         | select(length > 0 and all(.[]; .state == "CLOSED"))
         | "linked issues closed: " + (map(.url) | join(" "))),
@@ -198,7 +226,7 @@ query($endCursor: String) {
         | "mentioned by merged PR: " + join(" ")),
       (select(.mergeable == "CONFLICTING") | "conflicts with the base branch")
     ] as $evidence
-  | [.headRepository.nameWithOwner, .url, .mergeable, ($evidence | join(", "))] | @tsv' \
+  | [.headRepository.nameWithOwner, .url, .mergeable, $current, ($evidence | join(", "))] | @tsv' \
     >"$TMP/prs"
 }
 
@@ -224,29 +252,65 @@ if [ -d "$ROOT" ]; then
     done | sort -u >"$TMP/clones"
 fi
 
+printf '%s' "$HANDLED" >"$TMP/confirmed"
+while IFS=$'\t' read -r url evidence; do
+  awk -F'\t' -v u="$url" '$2 == u { found = 1 } END { exit !found }' "$TMP/prs" || {
+    log "--handled is not an open pull request of $LOGIN: $url"
+    exit 1
+  }
+  case "$evidence" in
+    */pull/*)
+      [ "$(gh pr view "$evidence" --json state --jq .state </dev/null)" = "MERGED" ] || {
+        log "--handled evidence is not merged: $evidence"
+        exit 1
+      }
+      ;;
+  esac
+done <"$TMP/confirmed"
+
+log "comparing open pull requests with their base branches"
+awk -F'\t' 'NR == FNR { fork[tolower($2)] = 1; next } tolower($1) in fork { print $2 }' \
+  "$TMP/forks" "$TMP/prs" >"$TMP/urls"
+python3 "$SCRIPTS/landed.py" <"$TMP/urls" >"$TMP/landed" ||
+  log "comparison with the base branches failed, no pull request is closed on its result"
+
+# Prints why a pull request can be closed: "<evidence url or ->\t<reason>"
+replaced_by() {
+  awk -F'\t' -v u="$1" '$1 == u { print $2 "\tconfirmed with --handled"; exit }' "$TMP/confirmed" >"$TMP/why"
+  [ -s "$TMP/why" ] || awk -F'\t' -v u="$1" '$1 == u && $2 == "landed" { sub(/ .*/, "", $3); print $3 "\t" $4 }' \
+    "$TMP/landed" >"$TMP/why"
+  [ -s "$TMP/why" ] || awk -F'\t' -v u="$1" '$2 == u && $4 == "true" { print "-\tmerging changes nothing in the base branch" }' \
+    "$TMP/prs" >"$TMP/why"
+  cat "$TMP/why"
+}
+
+close_pr() {
+  local url=$1 evidence=$2 body="Closing this because the base branch already covers this change."
+  [ "$evidence" = "-" ] || body="Closing this because the base branch already covers this change, see $evidence"
+  gh pr close "$url" --comment "$body" </dev/null >/dev/null 2>"$TMP/err"
+}
+
+emit_leads() {
+  local url=$1 evidence
+  evidence=$(awk -F'\t' -v u="$url" '$2 == u { print $5 }' "$TMP/prs")
+  [ -z "$evidence" ] || emit lead pr "$url" "$evidence"
+  evidence=$(awk -F'\t' -v u="$url" '$1 == u && $2 != "none" { print $2 ": " $4 ($3 == "-" ? "" : ": " $3) }' "$TMP/landed")
+  [ -z "$evidence" ] || emit lead pr "$url" "$evidence"
+}
+
 log "forks: $(wc -l <"$TMP/forks" | tr -d ' '), scanning clones under $(tilde "$ROOT")"
 
 n_delete=0
 n_kept=0
 n_failed=0
-n_handled=0
+n_closed=0
 
 while IFS=$'\t' read -r name nwo parent inbound; do
   key=$(lower "$nwo")
   reason=""
-  prs=""
 
   if printf '%s' "$KEEP" | grep -qxF "$(lower "$name")"; then
     reason="excluded by --keep"
-  fi
-
-  if [ -z "$reason" ]; then
-    prs=$(awk -F'\t' -v k="$key" 'tolower($1) == k { print $2 }' "$TMP/prs" | paste -sd' ' -)
-    [ -z "$prs" ] || reason="open PR from this fork: $prs"
-  fi
-
-  if [ -z "$reason" ] && [ "$inbound" -gt 0 ]; then
-    reason="$inbound open PR into this fork"
   fi
 
   awk -F'\t' -v k="$key" '$1 == k { print $2 }' "$TMP/clones" >"$TMP/paths"
@@ -261,15 +325,44 @@ while IFS=$'\t' read -r name nwo parent inbound; do
     done <"$TMP/paths"
   fi
 
+  awk -F'\t' -v k="$key" 'tolower($1) == k { print $2 }' "$TMP/prs" >"$TMP/fork-prs"
+  : >"$TMP/open-prs"
+  while IFS= read -r url; do
+    why=$(replaced_by "$url")
+    if [ -z "$why" ] || [ -n "$reason" ]; then
+      printf '%s\n' "$url" >>"$TMP/open-prs"
+      continue
+    fi
+    evidence=${why%%$'\t'*}
+    note=${why#*$'\t'}
+    [ "$evidence" = "-" ] || note="$note: $evidence"
+    if [ "$DRY_RUN" -eq 1 ]; then
+      emit would-close pr "$url" "$note"
+    elif close_pr "$url" "$evidence"; then
+      emit closed pr "$url" "$note"
+    else
+      emit failed pr "$url" "$(head -n 1 "$TMP/err")"
+      n_failed=$((n_failed + 1))
+      printf '%s\n' "$url" >>"$TMP/open-prs"
+      continue
+    fi
+    n_closed=$((n_closed + 1))
+  done <"$TMP/fork-prs"
+
+  prs=$(paste -sd' ' - <"$TMP/open-prs")
+  if [ -n "$prs" ]; then
+    reason="${reason:+$reason, }open PR from this fork: $prs"
+  fi
+
+  if [ -z "$reason" ] && [ "$inbound" -gt 0 ]; then
+    reason="$inbound open PR into this fork"
+  fi
+
   if [ -n "$reason" ]; then
     emit kept remote "$nwo" "$reason"
-    if [ -n "$prs" ]; then
-      awk -F'\t' -v k="$key" 'tolower($1) == k && $4 != ""' "$TMP/prs" >"$TMP/handled"
-      while IFS=$'\t' read -r _ url _ evidence; do
-        emit handled pr "$url" "$evidence"
-        n_handled=$((n_handled + 1))
-      done <"$TMP/handled"
-    fi
+    while IFS= read -r url; do
+      emit_leads "$url"
+    done <"$TMP/open-prs"
     while IFS= read -r path; do
       emit kept local "$(tilde "$path")" "fork kept"
     done <"$TMP/paths"
@@ -320,8 +413,7 @@ while IFS=$'\t' read -r name nwo parent inbound; do
 done <"$TMP/forks"
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  log "dry run: $n_delete forks would be deleted, $n_kept kept"
+  log "dry run: $n_closed PRs would be closed, $n_delete forks would be deleted, $n_kept kept"
 else
-  log "deleted $n_delete forks, kept $n_kept, failed $n_failed"
+  log "closed $n_closed PRs, deleted $n_delete forks, kept $n_kept, failed $n_failed"
 fi
-[ "$n_handled" -eq 0 ] || log "$n_handled open PRs may already be handled upstream"
