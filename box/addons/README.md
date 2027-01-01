@@ -26,7 +26,7 @@ Every addon README carries a maturity badge. The level names follow the [CNCF pr
 | [kagent-gateway](kagent-gateway) | Incubating | Regular releases, CRD still at v1alpha1 |
 | [argocd-canary-gate](argocd-canary-gate) | Sandbox | Early releases, Rollout detection still being refined |
 | [hyperbilling-mcp](hyperbilling-mcp) | Sandbox | Early releases |
-| [imds-bridge](imds-bridge) | Sandbox | Temporary workaround until Harbor supports EKS Pod Identity |
+| [imds-bridge](imds-bridge) | Sandbox | Temporary workaround until [Harbor](https://github.com/goharbor/harbor) supports [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) |
 | [system-configuration-operator](system-configuration-operator) | Sandbox | New, CRDs at v1alpha1 |
 | [ghes-site-admin-operator](ghes-site-admin-operator) | Archived | [End of support](ghes-site-admin-operator/docs/end-of-support.md) on 2027-01-04 (Mon) |
 
