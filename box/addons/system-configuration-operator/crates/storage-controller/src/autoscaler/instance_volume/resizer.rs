@@ -16,7 +16,7 @@ use tracing::{debug, error, info, warn};
 use crate::autoscaler::format_cooldown;
 use crate::autoscaler::instance_volume::api::{AutoscalerApi, REASON_INVALID_SPEC};
 use crate::autoscaler::instance_volume::crd::{InstanceStatus, InstanceVolumeAutoscaler};
-use crate::autoscaler::instance_volume::policy::{Effective, Resolver};
+use crate::autoscaler::instance_volume::policy::{Effective, Plan, Resolver};
 use crate::awsx::{ApiError, Clients, CommandResult, Instance, ModifySpec, VolumeModification};
 use crate::config::Config;
 use crate::humanize::go_duration;
@@ -35,6 +35,7 @@ use status::{
 #[async_trait]
 pub trait Ec2Api: Send + Sync {
     async fn describe_target_instances(&self) -> Result<Vec<Instance>, ApiError>;
+    async fn volume_sizes(&self, volume_ids: &[String]) -> Result<HashMap<String, i32>, ApiError>;
     async fn modify_volume(&self, volume_id: &str, spec: ModifySpec) -> Result<(), ApiError>;
     async fn describe_last_modification(
         &self,
@@ -51,6 +52,9 @@ pub trait Ec2Api: Send + Sync {
 impl Ec2Api for Clients {
     async fn describe_target_instances(&self) -> Result<Vec<Instance>, ApiError> {
         Self::describe_target_instances(self).await
+    }
+    async fn volume_sizes(&self, volume_ids: &[String]) -> Result<HashMap<String, i32>, ApiError> {
+        Self::volume_sizes(self, volume_ids).await
     }
     async fn modify_volume(&self, volume_id: &str, spec: ModifySpec) -> Result<(), ApiError> {
         Self::modify_volume(self, volume_id, spec).await
@@ -254,8 +258,8 @@ impl Resizer {
             warn!(autoscaler = %name, error = %err, "InstanceVolumeAutoscaler rejected, its instances are left alone");
         }
 
-        let instances = match self.ec2.describe_target_instances().await {
-            Ok(i) => i,
+        let (instances, plan) = match self.discover(&resolver).await {
+            Ok(found) => found,
             Err(err) => {
                 self.rec.observe_error("discover");
                 let err = format!("discover instances: {err}");
@@ -276,7 +280,6 @@ impl Resizer {
             "discovered candidate instances"
         );
 
-        let plan = resolver.plan(&instances);
         for (name, others) in &plan.conflicts {
             warn!(autoscaler = %name, overlaps = ?others, "InstanceVolumeAutoscaler shares instances with another, refusing to scale any of its instances");
         }
@@ -347,6 +350,27 @@ impl Resizer {
         Ok(instances.len())
     }
 
+    /// Only the volumes of targeted instances are looked up, the rest of the account is not.
+    async fn discover(&self, resolver: &Resolver) -> Result<(Vec<Instance>, Plan), ApiError> {
+        let mut instances = self.ec2.describe_target_instances().await?;
+        let plan = resolver.plan(&instances);
+        let targeted = || {
+            let managed = plan.managed.iter().map(|(i, _)| *i);
+            managed.chain(plan.refused.iter().map(|(i, _)| *i))
+        };
+        let volumes: Vec<String> = targeted()
+            .map(|i| instances[i].root_volume_id.clone())
+            .filter(|id| !id.is_empty())
+            .collect();
+        let sizes = self.ec2.volume_sizes(&volumes).await?;
+        for i in targeted() {
+            let inst = &mut instances[i];
+            inst.root_volume_size_gib =
+                sizes.get(&inst.root_volume_id).copied().unwrap_or_default();
+        }
+        Ok((instances, plan))
+    }
+
     async fn write_statuses(
         &self,
         ivas: &[InstanceVolumeAutoscaler],
@@ -410,6 +434,9 @@ impl Resizer {
                 now,
             );
             status.refresh_summary(&iva.spec);
+            if iva.status.as_ref() == Some(&status) {
+                continue;
+            }
             if let Err(err) = api.patch_status(&name, &status).await {
                 warn!(autoscaler = %name, error = %err, "failed to write InstanceVolumeAutoscaler status");
             }
@@ -441,6 +468,20 @@ impl Resizer {
                 name, policy, "no root EBS volume resolved, skipping"
             );
             obs.set(REASON_NO_ROOT_VOLUME, "no root EBS volume resolved");
+            return Ok(());
+        }
+        if inst.root_volume_size_gib <= 0 {
+            warn!(
+                instance,
+                name,
+                policy,
+                volume = %inst.root_volume_id,
+                "root EBS volume no longer exists, skipping"
+            );
+            obs.set(
+                REASON_NO_ROOT_VOLUME,
+                format!("root EBS volume {} not found", inst.root_volume_id),
+            );
             return Ok(());
         }
         // Recorded before the gates, so an instance that is never measured still reports a size.
@@ -839,6 +880,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::autoscaler::Step;
+    use crate::autoscaler::instance_volume::policy::tests::{by_id, iva};
     use crate::config::NOTIFY_ON_ALL;
     use crate::k8s::cordon::Condition;
     use crate::k8s::events::capture::Capture;
@@ -848,6 +890,7 @@ pub(crate) mod tests {
     pub(crate) struct FakeEc2 {
         pub instances: Mutex<Vec<Instance>>,
         pub discover_error: Option<String>,
+        pub size_lookups: Mutex<Vec<Vec<String>>>,
         pub modify_errors: Mutex<Vec<Option<String>>>,
         pub modify_calls: Mutex<Vec<(String, ModifySpec)>>,
         pub last_modification: Mutex<Option<VolumeModification>>,
@@ -862,6 +905,17 @@ pub(crate) mod tests {
                 return Err(ApiError::new(e.clone()));
             }
             Ok(self.instances.lock().unwrap().clone())
+        }
+        async fn volume_sizes(&self, ids: &[String]) -> Result<HashMap<String, i32>, ApiError> {
+            self.size_lookups.lock().unwrap().push(ids.to_vec());
+            Ok(self
+                .instances
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|i| ids.contains(&i.root_volume_id) && i.root_volume_size_gib > 0)
+                .map(|i| (i.root_volume_id.clone(), i.root_volume_size_gib))
+                .collect())
         }
         async fn modify_volume(&self, volume_id: &str, spec: ModifySpec) -> Result<(), ApiError> {
             self.modify_calls
@@ -2035,6 +2089,85 @@ pub(crate) mod tests {
                 .count(),
             2
         );
+    }
+
+    #[tokio::test]
+    async fn only_targeted_volumes_are_looked_up_and_a_missing_one_stays_alone() {
+        let mut gone = instance("i-0000000b", 0);
+        gone.root_volume_id = "vol-gone".into();
+        let mut other = instance("i-0000000c", 50);
+        other.root_volume_id = "vol-other".into();
+        let target = instance("i-0000000a", 100);
+        let ec2 = Arc::new(FakeEc2 {
+            instances: Mutex::new(vec![target.clone(), gone, other]),
+            ..FakeEc2::default()
+        });
+        let rec = Arc::new(Rec::default());
+        let autoscalers = Arc::new(FakeAutoscalers {
+            ivas: vec![
+                iva("present", by_id("i-0000000a")),
+                iva("missing", by_id("i-0000000b")),
+            ],
+            ..FakeAutoscalers::default()
+        });
+        let resizer = Arc::new(Resizer::new(
+            Arc::new(config()),
+            ec2.clone(),
+            Arc::new(ssm_with(&["40"])),
+            rec.clone(),
+            Options {
+                autoscalers: Some(autoscalers.clone()),
+                ..Options::default()
+            },
+        ));
+        assert_eq!(resizer.reconcile().await.unwrap(), 3);
+        assert_eq!(
+            ec2.size_lookups.lock().unwrap().clone(),
+            vec![vec![target.root_volume_id.clone(), "vol-gone".to_string()]]
+        );
+        assert_eq!(
+            rec.usage.lock().unwrap().clone(),
+            vec![("i-0000000a".to_string(), 40.0)]
+        );
+        let patched = autoscalers.patched.lock().unwrap().clone();
+        let reason = |name: &str| {
+            let (_, status) = patched.iter().find(|(n, _)| n == name).unwrap();
+            status.instances[0].reason.clone()
+        };
+        assert_eq!(reason("present"), REASON_BELOW_TARGET);
+        assert_eq!(reason("missing"), REASON_NO_ROOT_VOLUME);
+    }
+
+    #[tokio::test]
+    async fn an_unchanged_status_is_not_written_again() {
+        let pass = |ivas: Vec<InstanceVolumeAutoscaler>, usage: &'static str| async move {
+            let autoscalers = Arc::new(FakeAutoscalers {
+                ivas,
+                ..FakeAutoscalers::default()
+            });
+            let ec2 = FakeEc2 {
+                instances: Mutex::new(vec![instance("i-0000000a", 100)]),
+                ..FakeEc2::default()
+            };
+            let resizer = Arc::new(Resizer::new(
+                Arc::new(config()),
+                Arc::new(ec2),
+                Arc::new(ssm_with(&[usage])),
+                Arc::new(Rec::default()),
+                Options {
+                    autoscalers: Some(autoscalers.clone()),
+                    ..Options::default()
+                },
+            ));
+            resizer.reconcile().await.unwrap();
+            autoscalers.patched.lock().unwrap().clone()
+        };
+        let mut policy = iva("web", by_id("i-0000000a"));
+        let written = pass(vec![policy.clone()], "40").await;
+        assert_eq!(written.len(), 1);
+        policy.status = Some(written[0].1.clone());
+        assert_eq!(pass(vec![policy.clone()], "40").await.len(), 0);
+        assert_eq!(pass(vec![policy], "41").await.len(), 1, "usage moved");
     }
 
     #[tokio::test]

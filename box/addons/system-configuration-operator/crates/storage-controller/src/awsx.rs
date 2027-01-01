@@ -235,7 +235,7 @@ impl SsmSdk for aws_sdk_ssm::Client {
             .parameters("commands", vec![script.to_string()])
             .send()
             .await
-            .map_err(|e| ApiError::new(aws_sdk_ssm::error::DisplayErrorContext(&e).to_string()))
+            .map_err(|e| ApiError::from_sdk(&e))
     }
 
     async fn get_command_invocation(
@@ -248,7 +248,7 @@ impl SsmSdk for aws_sdk_ssm::Client {
             .instance_id(instance_id)
             .send()
             .await
-            .map_err(|e| ApiError::new(aws_sdk_ssm::error::DisplayErrorContext(&e).to_string()))
+            .map_err(|e| ApiError::from_sdk(&e))
     }
 }
 

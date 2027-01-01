@@ -9,7 +9,7 @@ use k8s_openapi::jiff::Timestamp;
 use kube::Client;
 use kube::api::{Api, PostParams};
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, info, warn};
+use tracing::{debug, error, info, warn};
 
 /// Flags of leader election, each backed by an environment variable.
 #[derive(Args, Debug, Clone)]
@@ -109,7 +109,7 @@ pub async fn lead(
         if let Some(elector) = elector.as_mut() {
             elector.hold(shutdown).await;
             if !shutdown.is_cancelled() {
-                warn!("Lost the leader lease, stopping so that a standby takes over");
+                error!("Lost the leader lease, stopping so that a standby takes over");
                 shutdown.cancel();
             }
         }

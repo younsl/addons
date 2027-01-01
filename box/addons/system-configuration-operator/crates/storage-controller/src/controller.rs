@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::time::{Duration, Instant};
 
+use system_configuration_common::stall::Pulse;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
@@ -8,6 +9,8 @@ use crate::humanize::go_duration;
 
 pub async fn run<F, Fut>(
     interval: Duration,
+    limit: Duration,
+    pulse: Pulse,
     shutdown: CancellationToken,
     reconcile: F,
     loop_name: &'static str,
@@ -16,6 +19,7 @@ pub async fn run<F, Fut>(
     Fut: Future<Output = Result<usize, anyhow::Error>> + Send,
 {
     let pass = || async {
+        let _pass = pulse.start(limit);
         let start = Instant::now();
         match reconcile().await {
             Ok(n) => info!(
@@ -63,6 +67,8 @@ mod tests {
         let c = calls.clone();
         let task = tokio::spawn(run(
             Duration::from_secs(10),
+            Duration::from_mins(1),
+            Pulse::default(),
             shutdown.clone(),
             move || {
                 let c = c.clone();
@@ -99,6 +105,8 @@ mod tests {
         let c = calls.clone();
         run(
             Duration::from_hours(1),
+            Duration::from_mins(1),
+            Pulse::default(),
             shutdown,
             move || {
                 let c = c.clone();

@@ -18,7 +18,7 @@ const BUILD: Build = Build {
     rustc_version: env!("BUILD_RUSTC_VERSION"),
 };
 
-#[tokio::main]
+#[tokio::main(worker_threads = 2)]
 async fn main() {
     app::start().await;
 }

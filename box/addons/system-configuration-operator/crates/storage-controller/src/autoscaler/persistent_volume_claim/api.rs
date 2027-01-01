@@ -426,9 +426,16 @@ pub(crate) mod tests {
         pub(crate) classes: BTreeMap<String, bool>,
         pub(crate) default_class: Option<String>,
         pub(crate) fail_list: bool,
+        pub(crate) lists: std::sync::atomic::AtomicUsize,
         pub(crate) fail_resize: bool,
         pub(crate) resized: Mutex<Vec<(String, String)>>,
         pub(crate) statuses: Mutex<Vec<PersistentVolumeClaimAutoscalerStatus>>,
+    }
+
+    impl Fake {
+        pub(crate) fn lists(&self) -> usize {
+            self.lists.load(std::sync::atomic::Ordering::Relaxed)
+        }
     }
 
     #[async_trait]
@@ -440,6 +447,8 @@ pub(crate) mod tests {
             Ok(self.autoscalers.iter().cloned().map(Arc::new).collect())
         }
         async fn list_claims(&self, _: &str) -> Result<Vec<Arc<PersistentVolumeClaim>>, String> {
+            self.lists
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if self.fail_list {
                 return Err("connection refused".into());
             }

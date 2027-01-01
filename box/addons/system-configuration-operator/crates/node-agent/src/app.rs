@@ -8,6 +8,8 @@ use kube::runtime::{Controller, controller};
 use kube::{Api, Client};
 use system_configuration_common::boot;
 use system_configuration_common::crd::binding::{NODE_LABEL, NodeConfigurationBinding, node_key};
+use system_configuration_common::schedule::Schedule;
+use system_configuration_common::stall::{GRACE, Watchdog};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
@@ -51,15 +53,25 @@ async fn run_agent(
         Scripts::Disabled
     };
     let mine = Config::default().labels(&format!("{NODE_LABEL}={}", node_key(&node_name)));
+    let controller = Controller::new(Api::<NodeConfigurationBinding>::all(client.clone()), mine);
+    let bindings = controller.store();
+    let watched = bindings.clone();
+    let watchdog = Watchdog::default();
+    let runs = watchdog.watch("node_agent", move || {
+        reconcile::shortest_interval(&watched.state()).map(|interval| interval + GRACE)
+    });
+    watchdog.run(shutdown.clone());
     let ctx = Arc::new(reconcile::Context {
-        client: client.clone(),
+        client,
         host: HostRoot::new(&args.host_root),
         scripts,
         node_name,
         metrics,
-        schedule: reconcile::Schedule::default(),
+        schedule: Schedule::default(),
+        bindings,
+        runs,
     });
-    Controller::new(Api::<NodeConfigurationBinding>::all(client), mine)
+    controller
         // One run at a time, so two configurations never write a file at once.
         .with_config(controller::Config::default().concurrency(1))
         .graceful_shutdown_on(shutdown.clone().cancelled_owned())

@@ -5,7 +5,7 @@ FROM scratch AS runtime
 
 LABEL org.opencontainers.image.title="system-configuration-storage" \
       org.opencontainers.image.description="Storage controllers of system-configuration-operator that grow EC2 root volumes and PersistentVolumeClaims and report unused volumes" \
-      org.opencontainers.image.version="0.1.0" \
+      org.opencontainers.image.version="0.2.0" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.base.name="scratch" \
       org.opencontainers.image.deprecated="false"

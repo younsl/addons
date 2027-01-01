@@ -63,10 +63,10 @@
 
   <rect x="336" y="150" width="408" height="128" rx="6" class="card"/>
   <text x="352" y="176" class="m e">SRC/AWS_EMULATOR.RS</text>
-  <text x="352" y="202" class="m k">root_volume_grows_through_modification_states</text>
-  <text x="352" y="222" class="m k">throughput_and_iops_ride_along_with_the_resize</text>
-  <text x="352" y="242" class="m k">run_script_reports_guest_output_and_failures</text>
-  <text x="352" y="262" class="m k">reconcile_grows_a_tagged_instance_end_to_end</text>
+  <text x="352" y="202" class="m k">discovery: running, stopped, and deleted</text>
+  <text x="352" y="222" class="m k">growth: gates, cooldown, rejected changes</text>
+  <text x="352" y="242" class="m k">guest: measure, failed filesystem step</text>
+  <text x="352" y="262" class="m k">access: missing IAM permissions</text>
 
   <rect x="336" y="294" width="408" height="150" rx="6" class="hi"/>
   <text x="352" y="320" class="m e">UNDER TEST</text>
@@ -76,7 +76,7 @@
   <text x="352" y="370" class="m k">Clients::new  aws-sdk-ec2, aws-sdk-ssm</text>
   <text x="352" y="390" class="m k">modify_volume, wait_for_modification</text>
   <text x="352" y="410" class="m k">run_script, Resizer::reconcile</text>
-  <text x="352" y="430" class="t l">FakeSsm scripts df and growpart in reconcile</text>
+  <text x="352" y="430" class="t l">FakeSsm answers where the guest cannot</text>
 
   <rect x="336" y="460" width="408" height="84" rx="6" class="card"/>
   <text x="352" y="486" class="m e">SEED</text>
@@ -99,7 +99,7 @@
   <text x="852" y="382" class="m e">SSM</text>
   <text x="852" y="406" class="m k">SendCommand</text>
   <text x="852" y="426" class="m k">GetCommandInvocation</text>
-  <text x="852" y="448" class="t l">Guest shell runs echo, no df</text>
+  <text x="852" y="448" class="t l">Guest shell runs df, no growpart</text>
 
   <rect x="836" y="476" width="308" height="68" rx="6" class="card"/>
   <text x="852" y="502" class="m e">IAM</text>

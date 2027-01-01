@@ -81,6 +81,7 @@ More resources are in [examples](examples).
   - [Migration](docs/migration.md)
   - [Security](docs/security.md)
   - [Metrics](docs/metrics.md)
+  - [Logs](docs/logs.md)
   - [Development](docs/development.md)
   - [Changelog](CHANGELOG.md)
 - Volume Autoscaling

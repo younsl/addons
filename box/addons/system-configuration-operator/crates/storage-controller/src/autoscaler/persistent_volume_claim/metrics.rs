@@ -117,38 +117,27 @@ pub async fn usage(
     selector: &BTreeMap<String, String>,
     wanted: Wanted,
 ) -> Result<HashMap<String, Usage>, String> {
-    let Wanted {
-        storage,
-        inodes,
-        capacity,
-    } = wanted;
+    let ask = |wanted: bool, expr: String| async move {
+        if wanted {
+            source.query(&expr).await.map(by_claim)
+        } else {
+            Ok(HashMap::new())
+        }
+    };
+    let (storage, inodes, capacity) = futures::try_join!(
+        ask(wanted.storage, storage_query(namespace, claims, selector)),
+        ask(wanted.inodes, inodes_query(namespace, claims, selector)),
+        ask(wanted.capacity, capacity_query(namespace, claims, selector)),
+    )?;
     let mut out: HashMap<String, Usage> = HashMap::new();
-    if storage {
-        for (claim, v) in by_claim(
-            source
-                .query(&storage_query(namespace, claims, selector))
-                .await?,
-        ) {
-            out.entry(claim).or_default().storage = Some(v);
-        }
+    for (claim, v) in storage {
+        out.entry(claim).or_default().storage = Some(v);
     }
-    if inodes {
-        for (claim, v) in by_claim(
-            source
-                .query(&inodes_query(namespace, claims, selector))
-                .await?,
-        ) {
-            out.entry(claim).or_default().inodes = Some(v);
-        }
+    for (claim, v) in inodes {
+        out.entry(claim).or_default().inodes = Some(v);
     }
-    if capacity {
-        for (claim, v) in by_claim(
-            source
-                .query(&capacity_query(namespace, claims, selector))
-                .await?,
-        ) {
-            out.entry(claim).or_default().capacity_bytes = Some(v);
-        }
+    for (claim, v) in capacity {
+        out.entry(claim).or_default().capacity_bytes = Some(v);
     }
     Ok(out)
 }

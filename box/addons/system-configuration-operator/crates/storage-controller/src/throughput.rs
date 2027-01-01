@@ -196,17 +196,18 @@ impl Recommender {
             );
         }
 
-        let peaks = match self.query_per_batch(&names, |b| self.query.peak(b)).await {
+        let (peaks, samples) = tokio::join!(
+            self.query_per_batch(&names, |b| self.query.peak(b)),
+            self.query_per_batch(&names, |b| self.query.sample_count(b)),
+        );
+        let peaks = match peaks {
             Ok(p) => p,
             Err(err) => {
                 self.rec.observe_error("query_peak");
                 anyhow::bail!("query peak throughput: {err}");
             }
         };
-        let samples = match self
-            .query_per_batch(&names, |b| self.query.sample_count(b))
-            .await
-        {
+        let samples = match samples {
             Ok(s) => s,
             Err(err) => {
                 self.rec.observe_error("query_samples");
@@ -307,18 +308,18 @@ impl Recommender {
             .filter(|n| !n.instance_type.is_empty())
             .map(|n| n.instance_type.clone())
             .collect();
-        let volumes = match self.ec2.describe_attached_volumes(&instance_ids).await {
+        let (volumes, caps) = tokio::join!(
+            self.ec2.describe_attached_volumes(&instance_ids),
+            self.ec2.describe_instance_type_ebs_caps(&instance_types),
+        );
+        let volumes = match volumes {
             Ok(v) => v,
             Err(err) => {
                 self.rec.observe_error("describe_volumes");
                 anyhow::bail!("describe attached volumes: {err}");
             }
         };
-        let caps = match self
-            .ec2
-            .describe_instance_type_ebs_caps(&instance_types)
-            .await
-        {
+        let caps = match caps {
             Ok(c) => c,
             Err(err) => {
                 self.rec.observe_error("describe_instance_types");
@@ -1427,6 +1428,35 @@ pub(crate) mod tests_support {
     pub(crate) use super::tests::sample;
     use super::tests::{FakeEc2, FakeNodes, FakeProm, Rec, config, node};
     use super::*;
+
+    /// One node on a real or emulated EC2 API, with a measured peak in MiB/s.
+    pub fn recommender_on(
+        ec2: Arc<dyn Ec2Api>,
+        instance: (&str, &str),
+        peak: f64,
+        sink: Arc<Store>,
+    ) -> Recommender {
+        let mut node = node("a", instance.0, 30, Utc::now());
+        node.instance_type = instance.1.into();
+        Recommender::new(
+            config(false),
+            Arc::new(FakeNodes {
+                nodes: Mutex::new(vec![node]),
+                ..FakeNodes::default()
+            }),
+            Arc::new(FakeProm {
+                responses: Mutex::new(vec![
+                    ("quantile_over_time", Ok(vec![sample("a", peak)])),
+                    ("count_over_time", Ok(vec![sample("a", 100_000.0)])),
+                ]),
+                ..FakeProm::default()
+            }),
+            ec2,
+            Arc::new(Rec::default()),
+            None,
+            Some(sink),
+        )
+    }
 
     pub fn probe_recommender(
         responses: Vec<(&'static str, Result<Vec<Sample>, String>)>,

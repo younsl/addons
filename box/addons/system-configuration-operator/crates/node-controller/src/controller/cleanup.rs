@@ -13,7 +13,7 @@ use kube::{Client, ResourceExt as _};
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
-use super::{Context, cordon, remove};
+use super::{Context, PASS_LIMIT, cordon, remove};
 use system_configuration_common::crd::NodeConfiguration;
 use system_configuration_common::crd::binding::NodeConfigurationBinding;
 
@@ -79,6 +79,7 @@ pub async fn run(ctx: Arc<Context>, shutdown: CancellationToken) {
             },
         };
         if due {
+            let _pass = ctx.sweeps.start(PASS_LIMIT);
             retry = sweep(&ctx)
                 .await
                 .inspect_err(|e| warn!("Cleanup after a deleted NodeConfiguration failed, {e}"))
@@ -97,6 +98,7 @@ mod tests {
     use system_configuration_common::crd::binding::NodeConfigurationBindingSpec;
     use system_configuration_common::crd::testing::resource;
     use system_configuration_common::crd::{GROUP, Rules};
+    use system_configuration_common::stall::Pulse;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -108,6 +110,8 @@ mod tests {
             recorder: Recorder::new(client.clone(), "nco".to_string().into()),
             client,
             metrics: Arc::new(Metrics::new(&mut Registry::default())),
+            reconciles: Pulse::default(),
+            sweeps: Pulse::default(),
         }
     }
 

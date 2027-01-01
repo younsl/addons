@@ -2,6 +2,30 @@
 
 Notable changes to the system-configuration-operator (SCO) app (the container images), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.2.0 (2027-01-01)
+
+Fewer API calls, and logs that name what stopped, stalled, or failed to grow. No value, CRD, or permission changes.
+
+### Added
+
+- Logs that explain why a component stopped: the signal and uptime of a normal stop, and an ERROR for a stop without a signal, a lost leader lease, a failed HTTP server, and a panic, which is now a JSON line. See [Logs](docs/logs.md).
+- A watchdog in every component logs an ERROR when a loop hangs or no longer runs, and again when it recovers.
+- A failed root volume growth logs its volume, stage, sizes, usage, and what is left behind. A failed or unfinished PersistentVolumeClaim growth, and an autoscaler that lost its target or metric, log an ERROR.
+
+### Changed
+
+- A node heartbeat no longer starts a pass of every NodeConfiguration. The node controller watches only the metadata of nodes and reacts to new, deleted, relabeled, and cordoned ones. With 20 idle nodes and 3 NodeConfigurations it lists nothing between resyncs, and the node watch carries 90 percent less data.
+- The status write of a PersistentVolumeClaimAutoscaler no longer starts another pass. With a metric that changes every 15 seconds this is 43 percent fewer Prometheus queries, and a metric that changes on every query can no longer keep the loop busy. The queries of one pass run at the same time.
+- The root volume resizer looks up the volumes of targeted instances only, not of every running instance in the account, and writes an InstanceVolumeAutoscaler status only when it changed.
+- The agent reads the bindings of its node from its watch instead of listing them on every run, and runs on two worker threads whatever the size of the node.
+- The throughput recommender runs its queries and its EC2 calls at the same time.
+
+### Fixed
+
+- One root volume that no longer exists failed the pass for every instance. Only its own instance is skipped now, with the reason `NoRootVolume`.
+- An SSM command whose result may not be read failed only after the whole command timeout. It fails at once now.
+- The filesystem step failed without a message on a root device that has no partition number, such as LVM. The reason is now in the log and the status.
+
 ## 0.1.0 (2027-01-01)
 
 First release. It combines node-configuration-operator 0.3.1 and volume-autoscaler 0.4.0 in one operator and starts a new version line. See [Migration](docs/migration.md) for the move from either one. Their earlier changes are in the changelogs of [node-configuration-operator](https://github.com/younsl/addons/blob/3ce6c44c/box/addons/node-configuration-operator/CHANGELOG.md) and [volume-autoscaler](https://github.com/younsl/addons/blob/3ce6c44c/box/addons/volume-autoscaler/CHANGELOG.md).

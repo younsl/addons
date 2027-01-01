@@ -1,9 +1,9 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
-use kube::api::{Api, ListParams, Patch, PatchParams};
+use kube::api::{Api, Patch, PatchParams};
 use kube::runtime::controller::Action;
+use kube::runtime::reflector::Store;
 use kube::{Client, ResourceExt as _};
 use serde_json::json;
 use tracing::{debug, info, warn};
@@ -13,12 +13,15 @@ use crate::metrics::Metrics;
 use crate::rules::{self, Outcome, Report};
 use crate::script::Scripts;
 use system_configuration_common::crd::binding::{
-    NODE_LABEL, NodeConfigurationBinding, NodeConfigurationBindingStatus, RuleStatus, node_key,
+    NodeConfigurationBinding, NodeConfigurationBindingStatus, RuleStatus,
 };
 use system_configuration_common::crd::validate;
+use system_configuration_common::schedule::Schedule;
+use system_configuration_common::stall::Pulse;
 
 const RETRY: Duration = Duration::from_secs(60);
 const WAIT: Duration = Duration::from_secs(15);
+const RUN_LIMIT: Duration = Duration::from_mins(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -35,37 +38,28 @@ pub struct Context {
     pub node_name: String,
     pub metrics: Arc<Metrics>,
     pub schedule: Schedule,
+    pub bindings: Store<NodeConfigurationBinding>,
+    pub runs: Pulse,
 }
 
-/// The status the agent writes comes back as a watch event, which must not run the rules again.
-#[derive(Default)]
-pub struct Schedule(Mutex<HashMap<String, (Option<i64>, Instant)>>);
+/// The bindings take turns, so the most frequent one shows whether the loop is alive.
+pub fn shortest_interval(bindings: &[Arc<NodeConfigurationBinding>]) -> Option<Duration> {
+    bindings
+        .iter()
+        .map(|binding| Duration::from_secs(u64::from(binding.spec.interval_seconds)))
+        .min()
+}
 
-impl Schedule {
-    fn wait(&self, binding: &NodeConfigurationBinding) -> Option<Duration> {
-        let uid = binding.uid()?;
-        let run = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&uid)
-            .copied();
-        let (generation, due) = run?;
-        if generation != binding.metadata.generation {
-            return None;
-        }
-        due.checked_duration_since(Instant::now())
-            .filter(|left| !left.is_zero())
-    }
-
-    fn set(&self, binding: &NodeConfigurationBinding, after: Duration) {
-        if let Some(uid) = binding.uid() {
-            self.0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(uid, (binding.metadata.generation, Instant::now() + after));
-        }
-    }
+fn run_limit(binding: &NodeConfigurationBinding) -> Duration {
+    // A script rule runs at most two commands, `unless` and `run`.
+    let scripts: u64 = binding
+        .spec
+        .rules
+        .iter()
+        .filter_map(|rule| rule.script.as_ref())
+        .map(|script| 2 * u64::from(script.timeout_seconds))
+        .sum();
+    RUN_LIMIT + Duration::from_secs(scripts)
 }
 
 fn log(report: &Report, configuration: &str) {
@@ -180,7 +174,7 @@ fn configured(binding: &NodeConfigurationBinding) -> bool {
 
 fn blocker<'a>(
     binding: &NodeConfigurationBinding,
-    others: &'a [NodeConfigurationBinding],
+    others: &'a [Arc<NodeConfigurationBinding>],
 ) -> Option<&'a str> {
     let group = binding.spec.group.as_ref()?;
     others
@@ -195,24 +189,9 @@ fn blocker<'a>(
         .map(|other| other.spec.configuration.as_str())
 }
 
-async fn waiting_for(
-    binding: &NodeConfigurationBinding,
-    ctx: &Context,
-) -> Result<Option<String>, Error> {
-    if binding.spec.group.is_none() {
-        return Ok(None);
-    }
-    let mine = ListParams::default().labels(&format!("{NODE_LABEL}={}", node_key(&ctx.node_name)));
-    let others = Api::<NodeConfigurationBinding>::all(ctx.client.clone())
-        .list(&mine)
-        .await?
-        .items;
-    Ok(blocker(binding, &others).map(ToString::to_string))
-}
-
 async fn run(binding: &NodeConfigurationBinding, ctx: &Context) -> Result<Run, Error> {
     let configuration = binding.spec.configuration.as_str();
-    if let Some(ahead) = waiting_for(binding, ctx).await? {
+    if let Some(ahead) = blocker(binding, &ctx.bindings.state()) {
         debug!(configuration, ahead, "Waiting for a higher priority");
         return Ok(Run {
             ready: false,
@@ -305,13 +284,14 @@ pub async fn reconcile(
     if binding.spec.node_name != ctx.node_name {
         return Ok(Action::await_change());
     }
-    if let Some(wait) = ctx.schedule.wait(&binding) {
+    let _pass = ctx.runs.start(run_limit(&binding));
+    if let Some(wait) = ctx.schedule.wait(binding.as_ref()) {
         return Ok(Action::requeue(wait));
     }
     let result = apply(&binding, &ctx).await;
     ctx.metrics.reconciled(result.is_ok());
     let next = result?;
-    ctx.schedule.set(&binding, next);
+    ctx.schedule.set(binding.as_ref(), next);
     Ok(Action::requeue(next))
 }
 
@@ -352,16 +332,30 @@ pub fn error_policy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kube::runtime::watcher::Event;
     use prometheus_client::registry::Registry;
     use std::path::Path;
     use system_configuration_common::crd::binding::NodeConfigurationBindingSpec;
-    use system_configuration_common::crd::{FailurePolicy, FileRule, LineEditRule, NamedRule};
+    use system_configuration_common::crd::{
+        FailurePolicy, FileRule, LineEditRule, NamedRule, ScriptRule,
+    };
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     const STATUS_PATH: &str = "/apis/node.system-configuration-operator.sh/v1alpha1/nodeconfigurationbindings/mng.node-1/status";
 
     async fn context(root: &Path) -> (MockServer, Arc<Context>) {
+        context_with(root, Vec::new()).await
+    }
+
+    async fn context_with(
+        root: &Path,
+        bindings: Vec<NodeConfigurationBinding>,
+    ) -> (MockServer, Arc<Context>) {
+        let (reader, mut writer) = kube::runtime::reflector::store();
+        for binding in bindings {
+            writer.apply_watcher_event(&Event::Apply(binding));
+        }
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let server = MockServer::start().await;
         let config = kube::Config::new(server.uri().parse().unwrap());
@@ -372,8 +366,32 @@ mod tests {
             node_name: "node-1".to_string(),
             metrics: Arc::new(Metrics::new(&mut Registry::default())),
             schedule: Schedule::default(),
+            bindings: reader,
+            runs: Pulse::default(),
         });
         (server, ctx)
+    }
+
+    #[test]
+    fn the_watchdog_limits_follow_the_bindings() {
+        assert_eq!(shortest_interval(&[]), None);
+        let mut slow = binding("/etc/motd");
+        slow.spec.interval_seconds = 3600;
+        let mut fast = slow.clone();
+        fast.spec.interval_seconds = 300;
+        assert_eq!(run_limit(&fast), RUN_LIMIT);
+        fast.spec.rules = vec![NamedRule::script(
+            "reload",
+            ScriptRule {
+                timeout_seconds: 120,
+                ..ScriptRule::default()
+            },
+        )];
+        assert_eq!(run_limit(&fast), RUN_LIMIT + Duration::from_mins(4));
+        assert_eq!(
+            shortest_interval(&[Arc::new(slow), Arc::new(fast)]),
+            Some(Duration::from_mins(5))
+        );
     }
 
     fn binding(path: &str) -> NodeConfigurationBinding {
@@ -508,16 +526,16 @@ mod tests {
     fn only_an_unconfigured_higher_priority_of_the_group_blocks() {
         let mine = grouped("mng", 10, false);
         assert_eq!(blocker(&mine, &[]), None);
-        assert_eq!(blocker(&mine, &[grouped("lower", 5, false)]), None);
-        assert_eq!(blocker(&mine, &[grouped("equal", 10, false)]), None);
-        assert_eq!(blocker(&mine, &[grouped("done", 20, true)]), None);
+        assert_eq!(blocker(&mine, &[grouped("lower", 5, false).into()]), None);
+        assert_eq!(blocker(&mine, &[grouped("equal", 10, false).into()]), None);
+        assert_eq!(blocker(&mine, &[grouped("done", 20, true).into()]), None);
 
         let mut stale = grouped("stale", 20, true);
         stale.spec.revision = "rev3".to_string();
         let others = [
-            grouped("first", 30, false),
-            stale,
-            grouped("done", 40, true),
+            grouped("first", 30, false).into(),
+            stale.into(),
+            grouped("done", 40, true).into(),
         ];
         assert_eq!(blocker(&mine, &others), Some("first"));
 
@@ -525,30 +543,25 @@ mod tests {
         elsewhere.spec.node_name = "node-2".to_string();
         let mut other_group = grouped("other", 30, false);
         other_group.spec.group = Some("tuning".to_string());
-        assert_eq!(blocker(&mine, &[elsewhere, other_group]), None);
+        assert_eq!(
+            blocker(&mine, &[elsewhere.into(), other_group.into()]),
+            None
+        );
 
         let mut ungrouped = binding("/motd");
         ungrouped.spec.priority = -5;
-        assert_eq!(blocker(&ungrouped, &[grouped("first", 30, false)]), None);
+        assert_eq!(
+            blocker(&ungrouped, &[grouped("first", 30, false).into()]),
+            None
+        );
     }
 
     #[tokio::test]
     async fn a_grouped_binding_waits_for_a_higher_priority() {
         let dir = tempfile::tempdir().unwrap();
-        let (server, ctx) = context(dir.path()).await;
         let mine = grouped("mng", 10, false);
-        Mock::given(method("GET"))
-            .and(path(
-                "/apis/node.system-configuration-operator.sh/v1alpha1/nodeconfigurationbindings",
-            ))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "apiVersion": "node.system-configuration-operator.sh/v1alpha1",
-                "kind": "NodeConfigurationBindingList",
-                "metadata": {},
-                "items": [grouped("base", 20, false), mine.clone()],
-            })))
-            .mount(&server)
-            .await;
+        let bindings = vec![grouped("base", 20, false), mine.clone()];
+        let (server, ctx) = context_with(dir.path(), bindings).await;
         expect_status(&server, &mine, 1).await;
 
         let action = reconcile(Arc::new(mine), ctx).await.unwrap();

@@ -48,7 +48,9 @@ Rule tests use a temporary directory as the host root. The controller and agent 
 
 ![AWS Emulator tests](assets/storage/aws-emulator-tests.svg)
 
-`make emulator-test` runs the ignored tests in `crates/storage-controller/src/aws_emulator.rs` against [AWS Emulator](https://github.com/aws/aws-emulator) on 127.0.0.1:9297, with no AWS account. They refuse to start unless `AWS_ENDPOINT_URL` is a loopback address. The emulated guest has no `df`, `growpart`, or `xfs_growfs`, so the measure and resize scripts themselves are not tested.
+`make emulator-test` runs the ignored tests in `crates/storage-controller/src/aws_emulator.rs` against [AWS Emulator](https://github.com/aws/aws-emulator) on 127.0.0.1:9297, with no AWS account. They refuse to start unless `AWS_ENDPOINT_URL` is a loopback address. The cases cover discovery, every gate that leaves a volume alone, growth and cooldown, rejected and combined changes, a fleet with a broken instance, a guest without `growpart`, and missing IAM permissions.
+
+The emulated guest has no `growpart` or `xfs_growfs`. The unit tests in `crates/storage-controller/src/scripts.rs` run the measure and resize scripts in a real shell with stand-ins for the disk tools.
 
 ## Release
 

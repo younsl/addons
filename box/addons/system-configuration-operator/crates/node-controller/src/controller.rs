@@ -1,6 +1,7 @@
 pub mod agentset;
 pub mod cleanup;
 pub mod cordon;
+pub mod nodes;
 pub mod results;
 pub mod rollout;
 pub mod status;
@@ -25,12 +26,14 @@ use system_configuration_common::crd::binding::{
 };
 use system_configuration_common::crd::{NodeConfiguration, Target, validate};
 use system_configuration_common::payload::AgentPayload;
+use system_configuration_common::stall::Pulse;
 
 pub const NODE_GROUP_LABEL: &str = "eks.amazonaws.com/nodegroup";
 pub const KARPENTER_LABEL: &str = "karpenter.sh/nodepool";
 const BINDING_KIND: &str = "NodeConfigurationBinding";
-const RESYNC: Duration = Duration::from_secs(300);
+pub const RESYNC: Duration = Duration::from_secs(300);
 const RETRY: Duration = Duration::from_secs(30);
+const PASS_LIMIT: Duration = Duration::from_mins(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -62,6 +65,8 @@ pub struct Context {
     pub client: Client,
     pub recorder: Recorder,
     pub metrics: Arc<Metrics>,
+    pub reconciles: Pulse,
+    pub sweeps: Pulse,
 }
 
 pub fn node_selector(target: &Target) -> String {
@@ -148,6 +153,7 @@ fn current_spec(
 }
 
 pub async fn reconcile(obj: Arc<NodeConfiguration>, ctx: Arc<Context>) -> Result<Action, Error> {
+    let _pass = ctx.reconciles.start(PASS_LIMIT);
     let result = apply(&obj, &ctx).await;
     ctx.metrics.reconciled(result.is_ok());
     result
@@ -401,6 +407,8 @@ mod tests {
             ),
             client,
             metrics: Arc::new(Metrics::new(&mut Registry::default())),
+            reconciles: Pulse::default(),
+            sweeps: Pulse::default(),
         })
     }
 

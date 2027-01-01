@@ -11,10 +11,11 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference}
 use kube::api::{Api, ApiResource, DeleteParams, DynamicObject, Patch, PatchParams, TypeMeta};
 use kube::runtime::{WatchStreamExt as _, reflector, watcher};
 use kube::{Client, ResourceExt as _};
+use system_configuration_common::stall::Pulse;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
-use super::{KARPENTER_LABEL, NODE_GROUP_LABEL};
+use super::{KARPENTER_LABEL, NODE_GROUP_LABEL, PASS_LIMIT};
 use system_configuration_common::crd::{NodeConfiguration, Target};
 
 pub const TEMPLATE_KEY: &str = "daemonset.yaml";
@@ -22,7 +23,7 @@ pub const MONITOR_KEY: &str = "podmonitor.yaml";
 const MONITOR_API_VERSION: &str = "monitoring.coreos.com/v1";
 const MONITOR_KIND: &str = "PodMonitor";
 const FIELD_MANAGER: &str = "system-configuration-operator";
-const RESYNC: Duration = Duration::from_secs(60);
+pub const RESYNC: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -372,7 +373,7 @@ fn targets(configurations: &[Arc<NodeConfiguration>]) -> Vec<NodeSelectorTerm> {
     terms(configurations.iter().map(|c| &c.spec.target))
 }
 
-pub async fn run(client: Client, source: Source, shutdown: CancellationToken) {
+pub async fn run(client: Client, source: Source, syncs: Pulse, shutdown: CancellationToken) {
     let (reader, writer) = reflector::store::<NodeConfiguration>();
     let api = Api::<NodeConfiguration>::all(client.clone());
     let mut events = reflector(writer, watcher(api, watcher::Config::default()))
@@ -403,6 +404,7 @@ pub async fn run(client: Client, source: Source, shutdown: CancellationToken) {
         if !listed {
             continue;
         }
+        let _pass = syncs.start(PASS_LIMIT);
         let desired = targets(&reader.state());
         if !force && applied.as_ref() == Some(&desired) {
             continue;

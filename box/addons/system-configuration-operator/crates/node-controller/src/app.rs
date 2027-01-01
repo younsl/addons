@@ -4,15 +4,17 @@ use std::time::Duration;
 use clap::Parser as _;
 use futures::StreamExt as _;
 use k8s_openapi::api::core::v1::Node;
+use kube::core::PartialObjectMeta;
 use kube::runtime::events::Recorder;
 use kube::runtime::reflector::ObjectRef;
-use kube::runtime::watcher::Config;
+use kube::runtime::watcher::{Config, watcher};
 use kube::runtime::{Controller, controller};
 use kube::{Api, Client};
 use system_configuration_common::boot;
 use system_configuration_common::crd::NodeConfiguration;
 use system_configuration_common::crd::binding::NodeConfigurationBinding;
 use system_configuration_common::leader::lead;
+use system_configuration_common::stall::{GRACE, Watchdog};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
@@ -50,27 +52,39 @@ async fn run(
         agent_template = args.agent_template,
         "Starting the NodeConfiguration controller"
     );
+    let controller = Controller::new(
+        Api::<NodeConfiguration>::all(client.clone()),
+        Config::default(),
+    );
+    let configurations = controller.store();
+    let watchdog = Watchdog::default();
+    let watched = configurations.clone();
+    let reconciles = watchdog.watch("node_configuration", move || {
+        (!watched.is_empty()).then_some(operator::RESYNC + GRACE)
+    });
+    let agent_syncs = watchdog.watch("agent_daemon_set", || {
+        Some(operator::agentset::RESYNC + GRACE)
+    });
     let agents = tokio::spawn(operator::agentset::run(
         client.clone(),
         operator::agentset::Source {
             namespace: args.namespace.clone(),
             config_map: args.agent_template.clone(),
         },
+        agent_syncs,
         shutdown.clone(),
     ));
     let ctx = Arc::new(operator::Context {
         client: client.clone(),
         recorder: Recorder::new(client.clone(), env!("CARGO_PKG_NAME").to_string().into()),
         metrics,
+        reconciles,
+        sweeps: watchdog.watch("cleanup", || None),
     });
+    watchdog.run(shutdown.clone());
     let cleanup = tokio::spawn(operator::cleanup::run(ctx.clone(), shutdown.clone()));
-    let controller = Controller::new(
-        Api::<NodeConfiguration>::all(client.clone()),
-        Config::default(),
-    );
-    let configurations = controller.store();
     controller
-        // Node heartbeats arrive in bursts, and one pass covers them all.
+        // Nodes join in bursts, and one pass covers them all.
         .with_config(controller::Config::default().debounce(Duration::from_secs(2)))
         // A binding is owned by its node, so it names its resource in the spec.
         .watches(
@@ -82,9 +96,11 @@ async fn run(
                 ))
             },
         )
-        .watches(
-            Api::<Node>::all(client),
-            Config::default().labels(operator::NODE_GROUP_LABEL),
+        .watches_stream(
+            operator::nodes::changes(watcher(
+                Api::<PartialObjectMeta<Node>>::all(client),
+                Config::default().labels(operator::NODE_GROUP_LABEL),
+            )),
             move |_node| {
                 configurations
                     .state()

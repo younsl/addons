@@ -1,15 +1,18 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use futures::StreamExt as _;
-use kube::runtime::controller::{Action, Controller};
+use kube::runtime::controller::{self, Action, Controller};
+use kube::runtime::reflector::Store;
 use kube::runtime::watcher;
 use kube::{Api, Client};
+use system_configuration_common::schedule::Schedule;
+use system_configuration_common::stall::{GRACE, Throttle, Watchdog};
 use thiserror::Error;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, info, warn};
+use tracing::{debug, error, info, warn};
 
 use crate::autoscaler::persistent_volume_claim::api::{self, ClaimApi};
 use crate::autoscaler::persistent_volume_claim::crd::ClaimStatus;
@@ -18,18 +21,24 @@ use crate::autoscaler::persistent_volume_claim::crd::{
 };
 use crate::autoscaler::persistent_volume_claim::metrics::{self, UsageSource};
 use crate::autoscaler::persistent_volume_claim::policy::{
-    Claim, Effective, LastScale, Outcome, REASON_EXPANSION_NOT_ALLOWED, Usage, compile, decide,
+    Claim, Effective, LastScale, Outcome, REASON_AWAITING_FILESYSTEM_RESIZE,
+    REASON_EXPANSION_NOT_ALLOWED, REASON_RESIZE_IN_PROGRESS, Usage, compile, decide,
 };
 use crate::autoscaler::persistent_volume_claim::status::{self, Inactive, entry};
 use crate::autoscaler::{
-    CONDITION_ABLE_TO_SCALE, REASON_AMBIGUOUS, REASON_FAILED_GET_SCALE, REASON_FAILED_METRIC,
-    REASON_FAILED_RESCALE, REASON_SCALING_DISABLED, condition, gib_quantity, quantity_bytes,
+    CONDITION_ABLE_TO_SCALE, CONDITION_SCALING_ACTIVE, REASON_AMBIGUOUS, REASON_FAILED_GET_SCALE,
+    REASON_FAILED_METRIC, REASON_FAILED_RESCALE, REASON_SCALING_DISABLED, STATUS_FALSE, condition,
+    gib_quantity, quantity_bytes,
 };
+use crate::humanize::go_duration;
 use crate::k8s::events::{Emitter, Target};
 use crate::k8s::from_k8s_time;
 use crate::observability::Metrics;
 
 pub const REASON_INVALID_SPEC: &str = "InvalidSpec";
+
+const PASS_LIMIT: Duration = Duration::from_mins(5);
+const UNFINISHED_AFTER: Duration = Duration::from_mins(15);
 
 #[derive(Debug, Error)]
 pub enum ReconcileError {
@@ -45,6 +54,8 @@ pub struct Context {
     pub interval: Duration,
     pub metrics: Arc<Metrics>,
     pub events: Option<Emitter>,
+    pub unfinished: Throttle,
+    pub schedule: Schedule,
 }
 
 impl Context {
@@ -236,6 +247,7 @@ async fn decide_claims(
         let u = usage.get(&c.name).copied().unwrap_or_default();
         let last = recorded.get(&c.name).copied().unwrap_or_default();
         let mut o = decide(eff, c, u, last, ctx.dry_run, now);
+        log_unfinished(ctx, &namespace, &name, c, &o, last, now);
         let scaled_at = apply(ctx, pvca, &namespace, &name, c, &mut o, now).await;
         ctx.metrics.observe_claim(
             [&namespace, &c.name, &name],
@@ -245,6 +257,43 @@ async fn decide_claims(
         entries.push(entry(c, &o, scaled_at));
     }
     entries
+}
+
+/// A resize the API server accepted can still hang in the CSI driver or on the node.
+fn log_unfinished(
+    ctx: &Context,
+    namespace: &str,
+    autoscaler: &str,
+    c: &Claim,
+    o: &Outcome,
+    last: LastScale,
+    now: DateTime<Utc>,
+) -> bool {
+    let key = format!("{namespace}/{}", c.name);
+    let waiting = [REASON_RESIZE_IN_PROGRESS, REASON_AWAITING_FILESYSTEM_RESIZE]
+        .contains(&o.reason)
+        .then(|| last.at.and_then(|at| (now - at).to_std().ok()))
+        .flatten()
+        .filter(|elapsed| *elapsed >= UNFINISHED_AFTER);
+    let Some(elapsed) = waiting else {
+        ctx.unfinished.clear(&key);
+        return false;
+    };
+    if !ctx.unfinished.due(&key, UNFINISHED_AFTER) {
+        return false;
+    }
+    error!(
+        namespace,
+        autoscaler,
+        claim = %c.name,
+        storage_class = %c.storage_class,
+        reason = o.reason,
+        current_gib = o.current_gib,
+        elapsed = %go_duration(elapsed),
+        detail = %o.message,
+        "PersistentVolumeClaim growth has not finished, check the Events of the claim and the CSI driver"
+    );
+    true
 }
 
 fn recorded(pvca: &PersistentVolumeClaimAutoscaler) -> HashMap<String, LastScale> {
@@ -359,7 +408,18 @@ async fn apply(
         }
         Err(err) => {
             ctx.metrics.observe_claim_resize(namespace, name, false);
-            warn!(namespace, autoscaler = name, claim = %c.name, error = %err, "PersistentVolumeClaim resize failed");
+            error!(
+                namespace,
+                autoscaler = name,
+                claim = %c.name,
+                storage_class = %c.storage_class,
+                current_gib = o.current_gib,
+                desired_gib = o.desired_gib,
+                storage_percent = o.storage,
+                inodes_percent = o.inodes,
+                error = %err,
+                "PersistentVolumeClaim growth failed, the claim is unchanged and the next pass tries again"
+            );
             o.reason = REASON_FAILED_RESCALE;
             o.message = format!("resize to {} failed: {err}", desired.0);
             ctx.event(
@@ -373,16 +433,48 @@ async fn apply(
     }
 }
 
+/// A claim that cannot be measured is not grown, which nothing else in the log shows.
+fn log_inactive(
+    pvca: &PersistentVolumeClaimAutoscaler,
+    next: &PersistentVolumeClaimAutoscalerStatus,
+) -> bool {
+    let before = pvca
+        .status
+        .as_ref()
+        .and_then(|s| condition(&s.conditions, CONDITION_SCALING_ACTIVE));
+    let Some(now) = condition(&next.conditions, CONDITION_SCALING_ACTIVE) else {
+        return false;
+    };
+    if now.status != STATUS_FALSE
+        || now.reason == REASON_SCALING_DISABLED
+        || before.is_some_and(|b| b.status == now.status && b.reason == now.reason)
+    {
+        return false;
+    }
+    error!(
+        namespace = pvca.metadata.namespace.as_deref().unwrap_or_default(),
+        autoscaler = pvca.metadata.name.as_deref().unwrap_or_default(),
+        reason = %now.reason,
+        detail = %now.message,
+        "PersistentVolumeClaimAutoscaler cannot grow its claims"
+    );
+    true
+}
+
 async fn reconcile(
     pvca: Arc<PersistentVolumeClaimAutoscaler>,
     ctx: Arc<Context>,
 ) -> Result<Action, ReconcileError> {
+    if let Some(wait) = ctx.schedule.wait(pvca.as_ref()) {
+        return Ok(Action::requeue(wait));
+    }
     let namespace = pvca.metadata.namespace.clone().unwrap_or_default();
     let name = pvca.metadata.name.clone().unwrap_or_default();
     let result = evaluate(&pvca, &ctx, Utc::now()).await;
     ctx.metrics
         .observe_claim_reconcile(&namespace, &name, result.is_err());
     let next = result?;
+    log_inactive(&pvca, &next);
     if pvca.status.as_ref() != Some(&next) {
         ctx.api
             .patch_status(&namespace, &name, &next)
@@ -390,6 +482,7 @@ async fn reconcile(
             .map_err(ReconcileError::Api)?;
         debug!(namespace, autoscaler = name, reason = %next.reason, "PersistentVolumeClaimAutoscaler status written");
     }
+    ctx.schedule.set(pvca.as_ref(), ctx.interval);
     Ok(Action::requeue(ctx.interval))
 }
 
@@ -408,27 +501,55 @@ fn error_policy(
     Action::requeue(ctx.interval)
 }
 
-pub async fn run(client: Client, ctx: Arc<Context>, shutdown: CancellationToken) {
+pub async fn run(
+    client: Client,
+    ctx: Arc<Context>,
+    watchdog: Watchdog,
+    shutdown: CancellationToken,
+) {
+    let store = Arc::new(OnceLock::<Store<PersistentVolumeClaimAutoscaler>>::new());
+    let (watched, interval) = (store.clone(), ctx.interval);
+    // Without a store the caches have not synced yet, which is a stall once it lasts.
+    let pulse = watchdog.watch("persistent_volume_claim_autoscaler", move || {
+        watched
+            .get()
+            .is_none_or(|s| !s.is_empty())
+            .then_some(interval + GRACE)
+    });
     tokio::select! {
         () = shutdown.cancelled() => return,
         ready = ctx.api.ready() => if let Err(err) = ready {
-            warn!(error = %err, "PersistentVolumeClaimAutoscaler caches never synced");
+            error!(error = %err, "PersistentVolumeClaimAutoscaler caches never synced, no claim is grown until the container restarts");
             return;
         },
     }
     info!("PersistentVolumeClaimAutoscaler caches synced");
-    Controller::new(
+    let controller = Controller::new(
         Api::<PersistentVolumeClaimAutoscaler>::all(client),
         watcher::Config::default(),
-    )
-    .graceful_shutdown_on(shutdown.cancelled_owned())
-    .run(reconcile, error_policy, ctx)
-    .for_each(|res| async move {
-        if let Err(err) = res {
-            debug!(error = %err, "PersistentVolumeClaimAutoscaler controller event");
-        }
-    })
-    .await;
+    );
+    let _ = store.set(controller.store());
+    controller
+        .graceful_shutdown_on(shutdown.cancelled_owned())
+        .run(
+            move |pvca, ctx| {
+                let pass = pulse.start(PASS_LIMIT);
+                async move {
+                    let _pass = pass;
+                    reconcile(pvca, ctx).await
+                }
+            },
+            error_policy,
+            ctx,
+        )
+        .for_each(|res| async move {
+            match res {
+                // The error policy already logged it.
+                Ok(_) | Err(controller::Error::ReconcilerFailed(..)) => {}
+                Err(err) => warn!(error = %err, "PersistentVolumeClaimAutoscaler controller event"),
+            }
+        })
+        .await;
 }
 
 #[cfg(test)]
@@ -471,6 +592,8 @@ mod tests {
                 interval: Duration::from_mins(1),
                 metrics: Arc::new(Metrics::default()),
                 events: Some(Emitter::new(capture.clone())),
+                unfinished: Throttle::default(),
+                schedule: Schedule::default(),
             },
             api,
             capture,
@@ -489,6 +612,55 @@ mod tests {
 
     fn reason_of(s: &PersistentVolumeClaimAutoscalerStatus, t: &str) -> String {
         condition(&s.conditions, t).unwrap().reason.clone()
+    }
+
+    #[tokio::test]
+    async fn a_growth_that_never_finishes_is_logged_once_per_period() {
+        let (ctx, _, _) = ctx(cluster(), FakeUsage::default(), false);
+        let c = Claim {
+            name: "data-web-0".into(),
+            ..Claim::default()
+        };
+        let waiting = |reason| Outcome {
+            reason,
+            message: "Resizing".into(),
+            storage: None,
+            inodes: None,
+            current_gib: Some(10),
+            desired_gib: None,
+            cooldown_until: None,
+            capacity_at_last_scale: None,
+        };
+        let now = Utc::now();
+        let grown = |minutes| LastScale {
+            at: Some(now - chrono::TimeDelta::minutes(minutes)),
+            capacity_bytes: None,
+        };
+        let log = |reason, last| log_unfinished(&ctx, "ns", "web", &c, &waiting(reason), last, now);
+        assert!(!log(REASON_RESIZE_IN_PROGRESS, grown(5)), "still in time");
+        assert!(!log(REASON_RESIZE_IN_PROGRESS, LastScale::default()));
+        assert!(log(REASON_RESIZE_IN_PROGRESS, grown(20)));
+        assert!(!log(REASON_RESIZE_IN_PROGRESS, grown(21)), "not every pass");
+        assert!(!log(REASON_BELOW_TARGET, grown(22)), "finished");
+        assert!(log(REASON_AWAITING_FILESYSTEM_RESIZE, grown(20)));
+    }
+
+    #[tokio::test]
+    async fn losing_the_metric_is_logged_once() {
+        let failing = FakeUsage {
+            answers: vec![("used_bytes", Err("timeout".into()))],
+            ..FakeUsage::default()
+        };
+        let (ctx, _, _) = ctx(cluster(), failing, false);
+        let mut p = pvca(base());
+        let s = evaluate(&p, &ctx, Utc::now()).await.unwrap();
+        assert_eq!(
+            reason_of(&s, CONDITION_SCALING_ACTIVE),
+            REASON_FAILED_METRIC
+        );
+        assert!(log_inactive(&p, &s));
+        p.status = Some(s.clone());
+        assert!(!log_inactive(&p, &s), "nothing changed");
     }
 
     #[tokio::test]
@@ -616,14 +788,18 @@ mod tests {
         let written = api.statuses.lock().unwrap()[0].clone();
         assert_eq!(written.claims[0].reason, REASON_DRY_RUN);
         assert!(api.resized.lock().unwrap().is_empty());
+        let passes = api.lists();
         let mut same = p;
         same.status = Some(written);
+        let action = reconcile(Arc::new(same.clone()), ctx.clone())
+            .await
+            .unwrap();
+        assert_ne!(action, Action::requeue(ctx.interval), "the time left");
+        assert_eq!(api.lists(), passes, "its own status write starts no pass");
+        same.metadata.generation = Some(99);
         reconcile(Arc::new(same), ctx.clone()).await.unwrap();
-        assert_eq!(
-            api.statuses.lock().unwrap().len(),
-            1,
-            "unchanged status is not rewritten"
-        );
+        assert_eq!(api.lists(), passes + 1, "new spec");
+        assert_eq!(api.statuses.lock().unwrap().len(), 2, "new generation");
         let a = error_policy(
             Arc::new(pvca(base())),
             &ReconcileError::Api("x".into()),

@@ -4,4 +4,6 @@ pub mod boot;
 pub mod crd;
 pub mod leader;
 pub mod payload;
+pub mod schedule;
+pub mod stall;
 pub mod telemetry;

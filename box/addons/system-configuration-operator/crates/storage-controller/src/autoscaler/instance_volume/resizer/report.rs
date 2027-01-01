@@ -4,6 +4,8 @@ use std::fmt::Write as _;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
+use tracing::error;
+
 use super::Resizer;
 use crate::autoscaler::instance_volume::policy::Effective;
 use crate::awsx::Instance;
@@ -231,6 +233,23 @@ impl Resizer {
     ) {
         self.rec.observe_error(stage);
         self.rec.observe_resize(false, &eff.policy);
+        error!(
+            instance = %inst.id,
+            name = %inst.name,
+            node = %m.node_name,
+            policy = %eff.policy,
+            volume = %m.volume_id,
+            stage,
+            current_gib = m.size_from_gib,
+            target_gib = m.size_to_gib,
+            usage_percent = usage,
+            threshold_percent = eff.usage_threshold_percent,
+            elapsed = %go_duration((Utc::now() - start).to_std().unwrap_or_default()),
+            cooldown = %go_duration(eff.cooldown),
+            error = cause,
+            "root volume growth failed, {}",
+            aftermath(stage)
+        );
         let desc = failure_description(inst, usage, cause);
         self.emit(TYPE_WARNING, REASON_RESIZE_FAILED, desc.clone());
         self.emit_autoscaler(
@@ -400,6 +419,18 @@ fn alert_labels(inst: &Instance) -> BTreeMap<String, String> {
     ])
 }
 
+fn aftermath(stage: &str) -> &'static str {
+    match stage {
+        "modify" => "the volume is unchanged and the next pass tries again",
+        "wait" => {
+            "the volume modification was accepted but the filesystem was not extended, and the next try waits for the cooldown"
+        }
+        _ => {
+            "the volume grew but the filesystem did not, and the next try waits for the cooldown unless it is extended by hand"
+        }
+    }
+}
+
 fn failure_description(inst: &Instance, usage: i32, reason: &str) -> String {
     format!(
         "Instance {} ({}) device {} failed to autoresize at {usage}% root filesystem usage. Cause: {reason}.",
@@ -410,6 +441,13 @@ fn failure_description(inst: &Instance, usage: i32, reason: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_failed_stage_says_what_is_left_behind() {
+        assert!(aftermath("modify").starts_with("the volume is unchanged"));
+        assert!(aftermath("wait").contains("was accepted"));
+        assert!(aftermath("resize").starts_with("the volume grew"));
+    }
 
     #[test]
     fn summary_text() {

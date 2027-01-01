@@ -5,7 +5,7 @@ FROM scratch AS runtime
 
 LABEL org.opencontainers.image.title="system-configuration-agent" \
       org.opencontainers.image.description="Agent of system-configuration-operator that keeps the OS configuration of its node in line with NodeConfiguration custom resources" \
-      org.opencontainers.image.version="0.1.0" \
+      org.opencontainers.image.version="0.2.0" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.base.name="scratch" \
       org.opencontainers.image.deprecated="false"

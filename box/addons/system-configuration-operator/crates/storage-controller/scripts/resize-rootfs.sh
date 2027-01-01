@@ -13,14 +13,14 @@ if [ "$(id -u)" -ne 0 ]; then
 	fi
 fi
 
-part=$(findmnt -no SOURCE /)
+part=$(findmnt -no SOURCE / || true)
 if [ -z "$part" ]; then
 	echo "could not resolve root device" >&2
 	exit 1
 fi
 
 disk="/dev/$(lsblk -no PKNAME "$part" | head -n1)"
-partnum=$(echo "$part" | grep -oE '[0-9]+$')
+partnum=$(echo "$part" | grep -oE '[0-9]+$' || true)
 if [ -z "$partnum" ]; then
 	echo "could not derive partition number from $part" >&2
 	exit 1

@@ -38,34 +38,25 @@ impl Clients {
             }
         }
 
-        let ids: Vec<String> = instances
-            .iter()
-            .filter(|i| !i.root_volume_id.is_empty())
-            .map(|i| i.root_volume_id.clone())
-            .collect();
-        let sizes = self.volume_sizes(&ids).await?;
-        for inst in &mut instances {
-            if inst.root_volume_id.is_empty() {
-                continue;
-            }
-            inst.root_volume_size_gib = *sizes.get(&inst.root_volume_id).ok_or_else(|| {
-                ApiError::new(format!("volume {} not found", inst.root_volume_id))
-            })?;
-        }
         Ok(instances)
     }
 
-    async fn volume_sizes(
+    /// A filter leaves out a volume that is gone, while an ID list fails for all of them.
+    pub async fn volume_sizes(
         &self,
         volume_ids: &[String],
     ) -> Result<std::collections::HashMap<String, i32>, ApiError> {
         let mut sizes = std::collections::HashMap::with_capacity(volume_ids.len());
         for chunk in volume_ids.chunks(VOLUME_BATCH) {
+            let filter = Filter::builder()
+                .name("volume-id")
+                .set_values(Some(chunk.to_vec()))
+                .build();
             let mut token: Option<String> = None;
             loop {
                 let page = self
                     .ec2
-                    .describe_volumes(chunk.to_vec(), Vec::new(), token.take())
+                    .describe_volumes(Vec::new(), vec![filter.clone()], token.take())
                     .await
                     .map_err(|e| ApiError {
                         code: e.code,
@@ -194,7 +185,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn describe_target_instances_paginates_and_resolves_sizes() {
+    async fn describe_target_instances_paginates() {
         let ec2 = FakeEc2::default();
         *ec2.instance_pages.lock().unwrap() = vec![
             vec![fake::instance("i-1", "web", "/dev/xvda", "vol-1", &[])],
@@ -212,21 +203,40 @@ mod tests {
                     .build(),
             ],
         ];
-        *ec2.volumes.lock().unwrap() = vec![fake::volume("vol-1", 30), fake::volume("vol-2", 100)];
         let (c, ec2, _) = clients(ec2, FakeSsm::default());
         let got = c.describe_target_instances().await.unwrap();
         assert_eq!(got.len(), 3);
         assert_eq!(got[0].id, "i-1");
         assert_eq!(got[0].name, "web");
         assert_eq!(got[0].root_volume_id, "vol-1");
-        assert_eq!(got[0].root_volume_size_gib, 30);
-        assert_eq!(got[1].root_volume_size_gib, 100);
         assert_eq!(got[1].tags.get("Role").unwrap(), "db");
         assert!(got[2].root_volume_id.is_empty(), "no block device mapping");
         assert_eq!(got[2].root_volume_size_gib, 0);
+        assert!(
+            ec2.describe_volume_calls.lock().unwrap().is_empty(),
+            "no volume is looked up before it is known to be targeted"
+        );
+    }
+
+    #[tokio::test]
+    async fn volume_sizes_are_batched_and_leave_out_missing_volumes() {
+        let ec2 = FakeEc2::default();
+        *ec2.volumes.lock().unwrap() = vec![fake::volume("vol-1", 30), fake::volume("vol-2", 100)];
+        let (c, ec2, _) = clients(ec2, FakeSsm::default());
+        assert!(c.volume_sizes(&[]).await.unwrap().is_empty());
+        assert!(ec2.describe_volume_calls.lock().unwrap().is_empty());
+
+        let ids: Vec<String> = (1..=101).map(|i| format!("vol-{i}")).collect();
+        let sizes = c.volume_sizes(&ids).await.unwrap();
+        assert_eq!(sizes["vol-1"], 30);
+        assert_eq!(sizes["vol-2"], 100);
+        assert!(!sizes.contains_key("vol-3"));
         let calls = ec2.describe_volume_calls.lock().unwrap();
-        assert_eq!(calls.len(), 1, "sizes resolved in one batched call");
-        assert_eq!(calls[0].0, vec!["vol-1".to_string(), "vol-2".to_string()]);
+        assert_eq!(calls.len(), 2);
+        assert!(calls[0].0.is_empty(), "filtered, not listed by ID");
+        assert_eq!(calls[0].1[0].name(), Some("volume-id"));
+        assert_eq!(calls[0].1[0].values().len(), VOLUME_BATCH);
+        assert_eq!(calls[1].1[0].values(), ["vol-101"]);
     }
 
     #[tokio::test]
@@ -238,11 +248,10 @@ mod tests {
         assert!(err.message.contains("describe instances: denied"), "{err}");
 
         let ec2 = FakeEc2::default();
-        *ec2.instance_pages.lock().unwrap() =
-            vec![vec![fake::instance("i-1", "w", "/dev/xvda", "vol-x", &[])]];
+        *ec2.describe_error.lock().unwrap() = Some(ApiError::new("denied"));
         let (c, ec2, _) = clients(ec2, FakeSsm::default());
-        let err = c.describe_target_instances().await.unwrap_err();
-        assert!(err.message.contains("volume vol-x not found"), "{err}");
+        let err = c.volume_sizes(&["vol-1".into()]).await.unwrap_err();
+        assert!(err.message.contains("describe volumes: denied"), "{err}");
     }
 
     #[tokio::test]

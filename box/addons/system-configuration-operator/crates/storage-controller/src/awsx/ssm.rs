@@ -6,6 +6,7 @@ use super::{ApiError, Clients, CommandResult};
 use crate::humanize::go_duration;
 
 const RUN_SHELL_DOCUMENT: &str = "AWS-RunShellScript";
+const ACCESS_DENIED: &str = "AccessDeniedException";
 
 impl Clients {
     pub async fn run_script(
@@ -38,7 +39,8 @@ impl Clients {
                 Ok(inv) => inv,
                 Err(e) => {
                     // The invocation may not be registered immediately after SendCommand.
-                    if Instant::now() > deadline {
+                    let denied = e.code.as_deref() == Some(ACCESS_DENIED);
+                    if denied || Instant::now() > deadline {
                         return Err(ApiError::new(format!(
                             "get command invocation {command_id}: {}",
                             e.message
@@ -175,5 +177,21 @@ mod tests {
                 .contains("get command invocation cmd-1: InvocationDoesNotExist"),
             "{err}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_denied_result_fails_at_once_instead_of_holding_the_slot() {
+        let ssm = FakeSsm::default();
+        *ssm.invocation_error.lock().unwrap() = Some(ApiError {
+            code: Some(ACCESS_DENIED.into()),
+            message: "denied".into(),
+        });
+        let (c, _, ssm) = clients(FakeEc2::default(), ssm);
+        let run = c.run_script("i-1", "x", Duration::from_mins(10));
+        let err = tokio::time::timeout(Duration::from_secs(5), run)
+            .await
+            .expect("no retry")
+            .unwrap_err();
+        assert_eq!(err.message, "get command invocation cmd-1: denied");
     }
 }

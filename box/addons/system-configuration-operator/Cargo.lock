@@ -3095,7 +3095,7 @@ dependencies = [
 
 [[package]]
 name = "system-configuration-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "system-configuration-common"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3143,7 +3143,7 @@ dependencies = [
 
 [[package]]
 name = "system-configuration-crdgen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "k8s-openapi",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "system-configuration-operator"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "clap",
@@ -3178,7 +3178,7 @@ dependencies = [
 
 [[package]]
 name = "system-configuration-storage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",

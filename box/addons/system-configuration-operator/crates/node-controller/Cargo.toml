@@ -21,7 +21,7 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tokio-util.workspace = true
 futures.workspace = true
 
-kube = { workspace = true, features = ["runtime"] }
+kube = { workspace = true, features = ["runtime", "unstable-runtime"] }
 k8s-openapi.workspace = true
 
 serde.workspace = true

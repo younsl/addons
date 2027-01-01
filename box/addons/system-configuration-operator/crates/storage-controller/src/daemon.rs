@@ -26,7 +26,10 @@ use crate::pvscan::{self, Scanner};
 use crate::recstore::Store;
 use crate::sinks::{Sinks, build_sinks, run_preflight};
 use crate::throughput::{self, Probe, Recommender};
+use system_configuration_common::schedule::Schedule;
+use system_configuration_common::stall::{GRACE, Throttle, Watchdog};
 
+const PASS_LIMIT: std::time::Duration = std::time::Duration::from_mins(10);
 const CLAIM_QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -140,6 +143,8 @@ impl Storage {
     /// A pass is dropped the moment `term` fires, because a resize can outlast the Lease.
     pub async fn lead(&self, term: &CancellationToken) {
         self.metrics.set_leader(true);
+        let watchdog = Watchdog::default();
+        watchdog.run(term.clone());
         let mut tasks = tokio::task::JoinSet::new();
         if let Some(inst) = self.instance.clone() {
             spawn_instance_loops(
@@ -148,6 +153,7 @@ impl Storage {
                 &self.metrics,
                 inst,
                 self.client.clone(),
+                &watchdog,
                 term,
             );
         }
@@ -155,11 +161,12 @@ impl Storage {
             tasks.spawn(crate::autoscaler::persistent_volume_claim::reconciler::run(
                 self.client.clone(),
                 ctx,
+                watchdog.clone(),
                 term.clone(),
             ));
         }
         if let Some(scn) = self.scanner.clone() {
-            spawn_scanner(&mut tasks, &self.metrics, scn, term);
+            spawn_scanner(&mut tasks, &self.metrics, scn, &watchdog, term);
         }
         tokio::select! {
             () = term.cancelled() => {}
@@ -184,12 +191,16 @@ fn spawn_scanner(
     tasks: &mut tokio::task::JoinSet<()>,
     metrics: &Arc<Metrics>,
     scanner: Arc<Scanner>,
+    watchdog: &Watchdog,
     term: &CancellationToken,
 ) {
+    let pulse = watchdog.watch("unused_volume_scan", || Some(pvscan::INTERVAL + GRACE));
     let (m, t) = (metrics.clone(), term.clone());
     tasks.spawn(async move {
         controller::run(
             pvscan::INTERVAL,
+            PASS_LIMIT,
+            pulse,
             t,
             || {
                 let (m, scn) = (m.clone(), scanner.clone());
@@ -279,15 +290,19 @@ fn spawn_instance_loops(
     metrics: &Arc<Metrics>,
     inst: InstanceLoops,
     client: kube::Client,
+    watchdog: &Watchdog,
     term: &CancellationToken,
 ) {
     tasks.spawn(run_validator(client, term.clone()));
     if let Some(rcm) = inst.recommender {
         let (m, t) = (metrics.clone(), term.clone());
         let interval = cfg.throughput_recommendation.interval;
+        let pulse = watchdog.watch("throughput_recommender", move || Some(interval + GRACE));
         tasks.spawn(async move {
             controller::run(
                 interval,
+                PASS_LIMIT,
+                pulse,
                 t,
                 || {
                     let (m, rcm) = (m.clone(), rcm.clone());
@@ -307,9 +322,14 @@ fn spawn_instance_loops(
         inst.resizer,
         cfg.reconcile_interval,
     );
+    // One growth waits for the volume once and runs three commands on the instance.
+    let limit = PASS_LIMIT + cfg.volume_modify_timeout + cfg.ssm_command_timeout * 3;
+    let pulse = watchdog.watch("resizer", move || Some(interval + GRACE));
     tasks.spawn(async move {
         controller::run(
             interval,
+            limit,
+            pulse,
             t,
             || {
                 let (m, rsz) = (m.clone(), rsz.clone());
@@ -367,6 +387,8 @@ async fn build_persistent_volume_claim_autoscaler(
         interval: cfg.claim_reconcile_interval,
         metrics,
         events,
+        unfinished: Throttle::default(),
+        schedule: Schedule::default(),
     })
 }
 
