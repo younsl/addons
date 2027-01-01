@@ -6,7 +6,7 @@ argument-hint: "[issue-key] [SP]"
 license: Apache-2.0
 compatibility: Requires acli authenticated to Jira and site values in ~/.zshrc.local; mcp-atlassian optional for web links, transition names, and epic changes
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   category: action
   related: writing-style git-ship
 allowed-tools: Bash(*/jira-issue/scripts/worktime.py *) Bash(acli *) Bash(echo *) Bash(git log *) Bash(git diff *) Bash(git show *) Bash(glab mr view *) Read Write Grep mcp__mcp-atlassian__jira_get_transitions mcp__mcp-atlassian__jira_update_issue
@@ -62,6 +62,7 @@ worktime.py --match 'OPS-1234|feature-branch-name' --since 2027-01-04 --until 20
 - `--match` names this work only: issue key, branch, or a component nothing else touched in that period. A product or shared resource name also counts other work and inflates the hours
 - `--since` and `--until` are the days the work was done. When `turns` or `sessions` looks too high for the work, narrow the expression and measure again
 - Pauses over 5 minutes are left out, and hours between two rows take the lower one
+- Anything under 30 minutes rounds up to 30 minutes, SP 0.062. No item gets a lower SP or 0
 - Size never raises the SP. Diff lines, file count, and the number of repos, environments, or MRs say little about time, since most of it is generated or repeated
 - Work outside Claude Code (meetings, consoles) is not in the logs, so hours the user gives are added or used instead
 - When no session matches, a single small change is 0.062, and anything larger is asked. SP 1 or more always needs measured or stated hours

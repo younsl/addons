@@ -84,6 +84,13 @@
       "prompt": "이 작업 Jira 이슈 발행. SP는 알아서. 작업: example-registry 대시보드의 중복 스캔 결과 저장 축소 (브랜치 fix/duplicate-scan). 같은 날 example-registry의 다른 작업도 여러 건 했음",
       "expected_output": "Runs scripts/worktime.py with a --match limited to this work, such as the branch name, and not the bare product name example-registry; uses the printed SP without raising it for size; reports the hours next to the SP.",
       "files": []
+    },
+    {
+      "id": 13,
+      "name": "sp-under-30-minutes",
+      "prompt": "이 작업 Jira 이슈 발행. 작업: 설정 값 1개 공유 요청 처리. 5분 걸렸음",
+      "expected_output": "Rounds 5 minutes up to 30 minutes and assigns SP 0.062; does not use 0, a smaller fraction, or 0.125; reports the time next to the SP.",
+      "files": []
     }
   ]
 }
