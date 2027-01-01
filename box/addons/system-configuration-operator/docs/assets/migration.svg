@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 322" width="1200" height="322" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#141414" stroke-width="1"/>
+    </pattern>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3291ff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="322" fill="#000000"/>
+  <rect width="1200" height="322" fill="url(#grid)"/>
+  <text x="40" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">SYSTEM-CONFIGURATION-OPERATOR</text>
+  <rect x="1036" y="32" width="124" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="1098" y="51" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ededed" text-anchor="middle">Infrastructure</text>
+  <text x="40" y="98" font-size="26" font-weight="600" fill="#ffffff">Uninstall the old releases before the new one starts</text>
+  <rect x="40" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="68" cy="164" r="13" fill="#3291ff"/>
+  <text x="68" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">1</text>
+  <text x="55" y="214" font-size="19" font-weight="600" fill="#ffffff">Save</text>
+  <text x="55" y="242" font-size="17" fill="#a1a1a1">resources,</text>
+  <text x="55" y="268" font-size="17" fill="#a1a1a1">new API group</text>
+  <rect x="232" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="260" cy="164" r="13" fill="#3291ff"/>
+  <text x="260" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">2</text>
+  <text x="247" y="214" font-size="19" font-weight="600" fill="#ffffff">Map</text>
+  <text x="247" y="242" font-size="17" fill="#a1a1a1">the values of</text>
+  <text x="247" y="268" font-size="17" fill="#a1a1a1">both charts</text>
+  <path d="M 200 211 H 229" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="424" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="452" cy="164" r="13" fill="#3291ff"/>
+  <text x="452" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">3</text>
+  <image x="540" y="148" width="32" height="32" href="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtSWRlbnRpdHktYW5kLUFjY2Vzcy1NYW5hZ2VtZW50XzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FXUy1JZGVudGl0eS1hbmQtQWNjZXNzLU1hbmFnZW1lbnRfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9TZWN1cml0eS1JZGVudGl0eS1Db21wbGlhbmNlIiBmaWxsPSIjREQzNDRDIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0xMiw0NyBMNTIsNDcgTDUyLDE4IEwxMiwxOCBMMTIsNDcgWiBNNTQsMTcgTDU0LDQ4IEM1NCw0OC41NTIgNTMuNTUzLDQ5IDUzLDQ5IEwxMSw0OSBDMTAuNDQ3LDQ5IDEwLDQ4LjU1MiAxMCw0OCBMMTAsMTcgQzEwLDE2LjQ0OCAxMC40NDcsMTYgMTEsMTYgTDUzLDE2IEM1My41NTMsMTYgNTQsMTYuNDQ4IDU0LDE3IEw1NCwxNyBaIE0zNSwzOSBMNDcsMzkgTDQ3LDM3IEwzNSwzNyBMMzUsMzkgWiBNNDUsMzUgTDQ5LDM1IEw0OSwzMyBMNDUsMzMgTDQ1LDM1IFogTTM1LDM1IEw0MSwzNSBMNDEsMzMgTDM1LDMzIEwzNSwzNSBaIE0yMi41LDM3LjUgQzIyLjUsMzcuNzc2IDIyLjcyNSwzOCAyMywzOCBDMjMuMjc1LDM4IDIzLjUsMzcuNzc2IDIzLjUsMzcuNSBDMjMuNSwzNy4yMjQgMjMuMjc1LDM3IDIzLDM3IEMyMi43MjUsMzcgMjIuNSwzNy4yMjQgMjIuNSwzNy41IEwyMi41LDM3LjUgWiBNMjUuNSwzNy41IEMyNS41LDM4LjUyMiAyNC44ODIsMzkuNDAxIDI0LDM5Ljc4OCBMMjQsNDIgTDIyLDQyIEwyMiwzOS43ODggQzIxLjExOCwzOS40MDEgMjAuNSwzOC41MjIgMjAuNSwzNy41IEMyMC41LDM2LjEyMiAyMS42MjEsMzUgMjMsMzUgQzI0LjM3OSwzNSAyNS41LDM2LjEyMiAyNS41LDM3LjUgTDI1LjUsMzcuNSBaIE0xNiw0Mi45OTUgTDI5Ljk5NSw0MyBMMjkuOTk2LDQxIEwyNyw0MSBMMjcsMzkgTDI5Ljk5NywzOSBMMjkuOTk4LDM3IEwyNywzNyBMMjcsMzUgTDI5Ljk5OSwzNSBMMzAsMzMuMDA1IEwxNi4wMDUsMzMgTDE2LDQyLjk5NSBaIE0xOCwzMS4wMDEgTDI4LjAwMSwzMS4wMDQgTDI4LjAwMiwyNiBDMjguMDAyLDI0Ljk3NiAyNy4yLDI0LjI3MyAyNi43MjIsMjMuOTQ1IEMyNS44NDcsMjMuMzQ1IDI0LjE3NCwyMyAyMy4wMDIsMjMgTDIzLDIzIEMyMC44NzMsMjMgMTguMDAzLDI0LjIzMiAxOC4wMDIsMjYgTDE4LDMxLjAwMSBaIE0xNC4yOTMsNDQuNzAxIEMxNC4xMDUsNDQuNTEzIDE0LDQ0LjI1OSAxNCw0My45OTQgTDE0LjAwNSwzMiBDMTQuMDA1LDMxLjQ0NyAxNC40NTMsMzEgMTUuMDA1LDMxIEwxNiwzMSBMMTYuMDAyLDI2IEMxNi4wMDMsMjIuOTExIDE5Ljg3NiwyMSAyMywyMSBMMjMuMDAyLDIxIEMyNC41NjcsMjEgMjYuNjUzLDIxLjQ3MyAyNy44NTQsMjIuMjk1IEMyOS4yMzksMjMuMjQ2IDMwLjAwMywyNC41NjIgMzAuMDAyLDI2IEwzMC4wMDEsMzEuMDA1IEwzMSwzMS4wMDYgQzMxLjI2NiwzMS4wMDYgMzEuNTIsMzEuMTExIDMxLjcwNywzMS4yOTkgQzMxLjg5NSwzMS40ODcgMzIsMzEuNzQxIDMyLDMyLjAwNiBMMzEuOTk1LDQ0IEMzMS45OTUsNDQuNTUzIDMxLjU0Nyw0NSAzMC45OTUsNDUgTDE1LDQ0Ljk5NCBDMTQuNzM0LDQ0Ljk5NCAxNC40OCw0NC44ODkgMTQuMjkzLDQ0LjcwMSBMMTQuMjkzLDQ0LjcwMSBaIE00NywzMCBMNDksMzAgTDQ5LDI4IEw0NywyOCBMNDcsMzAgWiBNMzUsMzAgTDQ0LDMwIEw0NCwyOCBMMzUsMjggTDM1LDMwIFoiIGlkPSJBV1MtSWRlbnRpdHktYW5kLUFjY2Vzcy1NYW5hZ2VtZW50X0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+"/>
+  <text x="439" y="214" font-size="19" font-weight="600" fill="#ffffff">Associate</text>
+  <text x="439" y="242" font-size="17" fill="#a1a1a1">the IAM role</text>
+  <path d="M 392 211 H 421" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="616" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <circle cx="644" cy="164" r="13" fill="#3291ff"/>
+  <text x="644" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">4</text>
+  <text x="631" y="214" font-size="19" font-weight="600" fill="#ffffff">Uninstall</text>
+  <text x="631" y="242" font-size="17" fill="#a1a1a1">both old</text>
+  <text x="631" y="268" font-size="17" fill="#a1a1a1">releases</text>
+  <path d="M 584 211 H 613" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="808" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="836" cy="164" r="13" fill="#3291ff"/>
+  <text x="836" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">5</text>
+  <text x="823" y="214" font-size="19" font-weight="600" fill="#ffffff">Install</text>
+  <text x="823" y="242" font-size="17" fill="#a1a1a1">new chart, then</text>
+  <text x="823" y="268" font-size="17" fill="#a1a1a1">resources</text>
+  <path d="M 776 211 H 805" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="1000" y="136" width="160" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="1028" cy="164" r="13" fill="#3291ff"/>
+  <text x="1028" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">6</text>
+  <text x="1015" y="214" font-size="19" font-weight="600" fill="#ffffff">Check</text>
+  <text x="1015" y="242" font-size="17" fill="#a1a1a1">then delete</text>
+  <text x="1015" y="268" font-size="17" fill="#a1a1a1">the old CRDs</text>
+  <path d="M 968 211 H 997" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 424" width="1200" height="424" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#141414" stroke-width="1"/>
+    </pattern>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3291ff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="424" fill="#000000"/>
+  <rect width="1200" height="424" fill="url(#grid)"/>
+  <text x="40" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">SYSTEM-CONFIGURATION-OPERATOR</text>
+  <rect x="1036" y="32" width="124" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="1098" y="51" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ededed" text-anchor="middle">Infrastructure</text>
+  <text x="40" y="98" font-size="26" font-weight="600" fill="#ffffff">A claim is reported only after 24 hours without a live Pod</text>
+  <rect x="40" y="128" width="250" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="68" cy="156" r="13" fill="#3291ff"/>
+  <text x="68" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">1</text>
+  <text x="55" y="206" font-size="19" font-weight="600" fill="#ffffff">No live Pod</text>
+  <text x="55" y="234" font-size="17" fill="#a1a1a1">seen by the hourly scan</text>
+  <rect x="330" y="128" width="250" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="358" cy="156" r="13" fill="#3291ff"/>
+  <text x="358" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">2</text>
+  <text x="345" y="206" font-size="19" font-weight="600" fill="#ffffff">Clock starts</text>
+  <text x="345" y="234" font-size="17" fill="#a1a1a1">unused-since is written</text>
+  <path d="M 290 190 H 327" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="620" y="128" width="250" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="648" cy="156" r="13" fill="#3291ff"/>
+  <text x="648" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">3</text>
+  <text x="635" y="206" font-size="19" font-weight="600" fill="#ffffff">24 hours pass</text>
+  <text x="635" y="234" font-size="17" fill="#a1a1a1">survives a restart</text>
+  <path d="M 580 190 H 617" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="910" y="128" width="250" height="124" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <circle cx="938" cy="156" r="13" fill="#3291ff"/>
+  <text x="938" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">4</text>
+  <text x="925" y="206" font-size="19" font-weight="600" fill="#ffffff">Reported</text>
+  <text x="925" y="234" font-size="17" fill="#a1a1a1">metrics and Events</text>
+  <path d="M 870 190 H 907" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="330" y="314" width="830" height="76" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="345" y="345" font-size="19" font-weight="600" fill="#ffffff">A Pod mounts it again</text>
+  <text x="345" y="372" font-size="17" fill="#a1a1a1">Every mark is removed on the next pass, and the clock starts over</text>
+  <path d="M 455 252 V 311" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <path d="M 745 252 V 311" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <path d="M 1035 252 V 311" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+</svg>

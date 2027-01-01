@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 478" width="1200" height="478" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#141414" stroke-width="1"/>
+    </pattern>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3291ff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="478" fill="#000000"/>
+  <rect width="1200" height="478" fill="url(#grid)"/>
+  <text x="40" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">SYSTEM-CONFIGURATION-OPERATOR</text>
+  <rect x="1036" y="32" width="124" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="1098" y="51" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ededed" text-anchor="middle">Infrastructure</text>
+  <text x="40" y="98" font-size="26" font-weight="600" fill="#ffffff">A failed rule stops the rollout where it is</text>
+  <text x="40" y="146" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">WORKING REVISION</text>
+  <rect x="40" y="164" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="56" y="192" font-size="17" fill="#8f8f8f">Node 1</text>
+  <text x="56" y="220" font-size="19" font-weight="600" fill="#ffffff">Available</text>
+  <text x="56" y="248" font-size="17" fill="#a1a1a1">new revision</text>
+  <rect x="268" y="164" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="284" y="192" font-size="17" fill="#8f8f8f">Node 2</text>
+  <text x="284" y="220" font-size="19" font-weight="600" fill="#ffffff">Available</text>
+  <text x="284" y="248" font-size="17" fill="#a1a1a1">new revision</text>
+  <rect x="496" y="164" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="512" y="192" font-size="17" fill="#8f8f8f">Node 3</text>
+  <text x="512" y="220" font-size="19" font-weight="600" fill="#ffffff">Moving</text>
+  <text x="512" y="248" font-size="17" fill="#a1a1a1">uses the budget</text>
+  <rect x="724" y="164" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="740" y="192" font-size="17" fill="#8f8f8f">Node 4</text>
+  <text x="740" y="220" font-size="19" font-weight="600" fill="#ffffff">Waiting</text>
+  <text x="740" y="248" font-size="17" fill="#a1a1a1">old revision</text>
+  <rect x="952" y="164" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="968" y="192" font-size="17" fill="#8f8f8f">Node 5</text>
+  <text x="968" y="220" font-size="19" font-weight="600" fill="#ffffff">Waiting</text>
+  <text x="968" y="248" font-size="17" fill="#a1a1a1">old revision</text>
+  <text x="40" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">REVISION WITH A BROKEN RULE</text>
+  <rect x="40" y="318" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#ff4d4d"/>
+  <text x="56" y="346" font-size="17" fill="#8f8f8f">Node 1</text>
+  <text x="56" y="374" font-size="19" font-weight="600" fill="#ff4d4d">Failed</text>
+  <text x="56" y="402" font-size="17" fill="#a1a1a1">holds the budget</text>
+  <rect x="268" y="318" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="284" y="346" font-size="17" fill="#8f8f8f">Node 2</text>
+  <text x="284" y="374" font-size="19" font-weight="600" fill="#ffffff">Untouched</text>
+  <text x="284" y="402" font-size="17" fill="#a1a1a1">old revision</text>
+  <rect x="496" y="318" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="512" y="346" font-size="17" fill="#8f8f8f">Node 3</text>
+  <text x="512" y="374" font-size="19" font-weight="600" fill="#ffffff">Untouched</text>
+  <text x="512" y="402" font-size="17" fill="#a1a1a1">old revision</text>
+  <rect x="724" y="318" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="740" y="346" font-size="17" fill="#8f8f8f">Node 4</text>
+  <text x="740" y="374" font-size="19" font-weight="600" fill="#ffffff">Untouched</text>
+  <text x="740" y="402" font-size="17" fill="#a1a1a1">old revision</text>
+  <rect x="952" y="318" width="208" height="104" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="968" y="346" font-size="17" fill="#8f8f8f">Node 5</text>
+  <text x="968" y="374" font-size="19" font-weight="600" fill="#ffffff">Untouched</text>
+  <text x="968" y="402" font-size="17" fill="#a1a1a1">old revision</text>
+  <text x="40" y="456" font-size="17" fill="#8f8f8f">maxUnavailable is 1, the default</text>
+</svg>

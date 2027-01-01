@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 508" width="1200" height="508" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#141414" stroke-width="1"/>
+    </pattern>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3291ff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="508" fill="#000000"/>
+  <rect width="1200" height="508" fill="url(#grid)"/>
+  <text x="40" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">SYSTEM-CONFIGURATION-OPERATOR</text>
+  <rect x="1036" y="32" width="124" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="1098" y="51" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ededed" text-anchor="middle">Infrastructure</text>
+  <text x="40" y="98" font-size="26" font-weight="600" fill="#ffffff">A rule checks the node first and reports one outcome</text>
+  <rect x="40" y="128" width="238" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="68" cy="156" r="13" fill="#3291ff"/>
+  <text x="68" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">1</text>
+  <text x="55" y="206" font-size="19" font-weight="600" fill="#ffffff">Find</text>
+  <text x="55" y="234" font-size="17" fill="#a1a1a1">target exists?</text>
+  <rect x="334" y="128" width="238" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="362" cy="156" r="13" fill="#3291ff"/>
+  <text x="362" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">2</text>
+  <text x="349" y="206" font-size="19" font-weight="600" fill="#ffffff">Compare</text>
+  <text x="349" y="234" font-size="17" fill="#a1a1a1">target differs?</text>
+  <path d="M 278 190 H 331" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="628" y="128" width="238" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="656" cy="156" r="13" fill="#3291ff"/>
+  <text x="656" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">3</text>
+  <text x="643" y="206" font-size="19" font-weight="600" fill="#ffffff">Mode</text>
+  <text x="643" y="234" font-size="17" fill="#a1a1a1">dry run off?</text>
+  <path d="M 572 190 H 625" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="922" y="128" width="238" height="124" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="950" cy="156" r="13" fill="#3291ff"/>
+  <text x="950" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">4</text>
+  <text x="937" y="206" font-size="19" font-weight="600" fill="#ffffff">Write</text>
+  <text x="937" y="234" font-size="17" fill="#a1a1a1">only the difference</text>
+  <path d="M 866 190 H 919" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="40" y="300" width="238" height="76" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="55" y="331" font-size="19" font-weight="600" fill="#3291ff">skipped</text>
+  <text x="55" y="358" font-size="17" fill="#a1a1a1">no such target</text>
+  <path d="M 159 252 V 297" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="334" y="300" width="238" height="76" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="349" y="331" font-size="19" font-weight="600" fill="#3291ff">unchanged</text>
+  <text x="349" y="358" font-size="17" fill="#a1a1a1">already in line</text>
+  <path d="M 453 252 V 297" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="628" y="300" width="238" height="76" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="643" y="331" font-size="19" font-weight="600" fill="#3291ff">pending</text>
+  <text x="643" y="358" font-size="17" fill="#a1a1a1">dry run, left as is</text>
+  <path d="M 747 252 V 297" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="922" y="300" width="238" height="76" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <text x="937" y="331" font-size="19" font-weight="600" fill="#3291ff">changed</text>
+  <text x="937" y="358" font-size="17" fill="#a1a1a1">node corrected</text>
+  <path d="M 1041 252 V 297" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="40" y="396" width="1120" height="58" rx="8" fill="#0a0a0a" stroke="#ff4d4d"/>
+  <text x="55" y="432" font-size="19" font-weight="600" fill="#ff4d4d">failed</text>
+  <text x="130" y="432" font-size="17" fill="#a1a1a1">Any step that hits an error. The agent retries after 60 seconds, unless the failure is ignored.</text>
+  <text x="40" y="486" font-size="17" fill="#8f8f8f">A file rule creates its target. A script rule compares only with an unless check.</text>
+</svg>

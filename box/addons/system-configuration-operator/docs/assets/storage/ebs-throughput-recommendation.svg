@@ -87,6 +87,6 @@
     <text x="1005" y="248" text-anchor="middle">read</text>
   </g>
 
-  <text x="40" y="444" class="m k">peak   = quantile_over_time(0.99, sum by (node) (rate(read_bytes) + rate(written_bytes))[7d:1m]) / 1 MiB</text>
+  <text x="40" y="444" class="m k">peak   = quantile_over_time(0.99, max by (node) (sum by (node, instance) (rate(read_bytes) + rate(written_bytes)))[7d:1m]) / 1 MiB</text>
   <text x="40" y="464" class="m k">target = ceil(peak x 1.3) in 125 MiB/s steps, clamped by the gp3 maximum and the instance EBS bandwidth</text>
 </svg>

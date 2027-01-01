@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 358" width="1200" height="358" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#141414" stroke-width="1"/>
+    </pattern>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3291ff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="358" fill="#000000"/>
+  <rect width="1200" height="358" fill="url(#grid)"/>
+  <text x="40" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5" fill="#8f8f8f">SYSTEM-CONFIGURATION-OPERATOR</text>
+  <rect x="1036" y="32" width="124" height="28" rx="14" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <text x="1098" y="51" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ededed" text-anchor="middle">Infrastructure</text>
+  <text x="40" y="98" font-size="26" font-weight="600" fill="#ffffff">The controller applies a recommendation only along with a resize</text>
+  <rect x="40" y="136" width="198" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="68" cy="164" r="13" fill="#3291ff"/>
+  <text x="68" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">1</text>
+  <image x="194" y="148" width="32" height="32" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHJvbGU9ImltZyIgdmlld0JveD0iLTMuOTQgLTEuNDQgNDM4LjYyIDQzMi44NyI+PHBhdGggZmlsbD0iI0U3NTIyNSIgZD0iTTIxNS45MjYgNy4wNjhjMTE1LjY4NC4wMjQgMjEwLjYzOCA5My43ODQgMjEwLjQ5MyAyMDcuODQ0LS4xNDggMTE1Ljc5My05NC43MTMgMjA4LjI1Mi0yMTIuOTEyIDIwOC4xNjlDOTcuOTUgNDIzIDQuNTIgMzI5LjE0MyA0LjYwMSAyMTMuMjIxIDQuNjggOTkuODY3IDk5LjgzMyA3LjA0NCAyMTUuOTI2IDcuMDY4em0tNjMuOTQ3IDczLjAwMWMyLjY1MiAxMi45NzguMDc2IDI1LjA4Mi0zLjg0NiAzNi45ODgtMi43MTYgOC4yNDQtNi40NyAxNi4xODMtOC43MTEgMjQuNTM5LTMuNjk0IDEzLjc2OS03Ljg4NSAyNy42MTktOS40MjIgNDEuNzAxLTIuMjEgMjAuMjUgNS43OTUgMzguMDg2IDE5LjQ5MyA1NS44MjJMODYuNTI3IDIyNS45NGMuMTEgMS45NzgtLjAwNyAyLjcyNy4yMSAzLjM2MSA1Ljk2OCAxNy40MyAxNi40NzEgMzIuMTE1IDI4LjI0MyA0NS45NTcgMS4yNDYgMS40NjUgNC4wODIgMi4yMTcgNi4xODIgMi4yMjEgNjIuNzgyLjExNSAxMjUuNTY1LjEwOSAxODguMzQ3LjAyOCAxLjk0OC0uMDAzIDQuNTQ2LS4zNjkgNS43NDEtMS42MTggMTMuNDU2LTE0LjA2MyAyMy43NDYtMzAuMDc5IDMwLjE3OS01MC4yNTdsLTY2LjY1OCAxMi45NzZjNC4zOTctOC41NjcgOS40MTctMTYuMSAxMi4zMDItMjQuMzc3IDkuODY5LTI4LjMxNSA1Ljc3OS01NS42OS04LjM4Ny04MS41MDktMTEuMzY4LTIwLjcyLTIxLjg1NC00MS4zNDktMTYuMTgzLTY2LjMyLTEyLjAwNSAxMS43ODYtMTYuNjE1IDI2Ljc5LTE5LjU0MSA0Mi4yNTMtMi44ODIgMTUuMjMtNC41OCAzMC42ODQtNi44MTEgNDYuMTM2LS4zMTctLjQ2Ny0uNzI4LS44MTEtLjc5Mi0xLjIxMi0uMjU4LTEuNjIxLS40OTktMy4yNTUtLjU4Ny00Ljg5My0xLjM1NS0yNS4zMS02LjMyOC00OS42OTYtMTYuODIzLTcyLjk4Ny02LjE3OC0xMy43MS0xMi45OS0yNy43MjctNi42MjItNDQuMDgxLTQuMzEgMi4yNTktOC4yMDUgNC41MDUtMTAuOTk3IDcuNzExLTguMzMzIDkuNTY5LTExLjc3OSAyMS4wNjItMTIuNjY2IDMzLjY0NS0uNzU3IDEwLjc1LTEuNzk2IDIxLjU1Mi0zLjgwMSAzMi4xMjMtMi4xMDcgMTEuMTA5LTUuNDQ4IDIxLjk5OC0xMi45NTYgMzIuMjA5LTMuMDMzLTIxLjgxLTMuMzctNDMuMzgtMjIuOTI4LTU3LjIzN3ptMTYxLjg3NyAyMTYuNTIzSDExNi45NDJ2MzQuMDA3aDE5Ni45MTR2LTM0LjAwN3ptLTE1Ny44NzEgNTEuNTc1Yy0uMTYzIDI4LjMxNyAyOC44NTEgNDkuNDE0IDY0LjcwOSA0Ny44ODMgMjkuNzE2LTEuMjY5IDU2LjAxNi0yNC41MSA1My43NTUtNDcuODgzSDE1NS45ODV6Ii8+PC9zdmc+"/>
+  <text x="55" y="214" font-size="19" font-weight="600" fill="#ffffff">Observe</text>
+  <text x="55" y="242" font-size="17" fill="#a1a1a1">node exporter</text>
+  <text x="55" y="268" font-size="17" fill="#a1a1a1">counters</text>
+  <rect x="270" y="136" width="198" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="298" cy="164" r="13" fill="#3291ff"/>
+  <text x="298" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">2</text>
+  <text x="285" y="214" font-size="19" font-weight="600" fill="#ffffff">Recommend</text>
+  <text x="285" y="242" font-size="17" fill="#a1a1a1">annotation on</text>
+  <text x="285" y="268" font-size="17" fill="#a1a1a1">the Node</text>
+  <path d="M 238 211 H 267" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="500" y="136" width="198" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="528" cy="164" r="13" fill="#3291ff"/>
+  <text x="528" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">3</text>
+  <text x="515" y="214" font-size="19" font-weight="600" fill="#ffffff">Wait</text>
+  <text x="515" y="242" font-size="17" fill="#a1a1a1">for a resize of</text>
+  <text x="515" y="268" font-size="17" fill="#a1a1a1">the same volume</text>
+  <path d="M 468 211 H 497" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="730" y="136" width="198" height="150" rx="8" fill="#0a0a0a" stroke="#3291ff"/>
+  <circle cx="758" cy="164" r="13" fill="#3291ff"/>
+  <text x="758" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">4</text>
+  <image x="884" y="148" width="32" height="32" href="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1N0b3JhZ2UiIGZpbGw9IiM3QUExMTYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUyLDQ2IEw1NCw0NiBMNTQsNTQgTDQ2LDU0IEw0Niw1MiBMNTAuNzk2LDUyIEw0NS4yNDcsNDUuNjU5IEw0Ni43NTMsNDQuMzQxIEw1Miw1MC4zMzggTDUyLDQ2IFogTTE5Ljc1Myw0NS42NTkgTDE0LjIwNCw1MiBMMTksNTIgTDE5LDU0IEwxMSw1NCBMMTEsNDYgTDEzLDQ2IEwxMyw1MC4zMzggTDE4LjI0Nyw0NC4zNDEgTDE5Ljc1Myw0NS42NTkgWiBNNTQsMTAgTDU0LDE4IEw1MiwxOCBMNTIsMTMuNjYyIEw0Ni43NTMsMTkuNjU5IEw0NS4yNDcsMTguMzQxIEw1MC43OTYsMTIgTDQ2LDEyIEw0NiwxMCBMNTQsMTAgWiBNMTQuMjA0LDEyIEwxOS43NTMsMTguMzQxIEwxOC4yNDcsMTkuNjU5IEwxMywxMy42NjIgTDEzLDE4IEwxMSwxOCBMMTEsMTAgTDE5LDEwIEwxOSwxMiBMMTQuMjA0LDEyIFogTTMyLjUsMjQgQzI2LjQ5MywyNCAyNCwyMi42OTcgMjQsMjIgQzI0LDIxLjIyNyAyNi4zMDgsMjAgMzIuNSwyMCBDMzguMzYzLDIwIDQxLDIxLjE2OSA0MSwyMiBDNDEsMjIuNjk3IDM4LjUwNywyNCAzMi41LDI0IEwzMi41LDI0IFogTTMyLjU4Niw0MyBDMjYuNjY0LDQzIDI0LDQxLjgzMSAyNCw0MSBMMjQsMjQuNjIyIEMyNi40MDYsMjUuODIgMzAuMzg3LDI2IDMyLjUsMjYgQzM0LjYxMywyNiAzOC41OTQsMjUuODIgNDEsMjQuNjIyIEw0MSw0MSBDNDEsNDEuODMxIDM4LjM5LDQzIDMyLjU4Niw0MyBMMzIuNTg2LDQzIFogTTMyLjUsMTggQzI3LjcxLDE4IDIyLDE4LjY5NCAyMiwyMiBMMjIsNDEgQzIyLDQ0LjMwNiAyNy43NTcsNDUgMzIuNTg2LDQ1IEMzNi40NzYsNDUgNDMsNDQuNDggNDMsNDEgTDQzLDIyIEM0MywxOC41MiAzNi40MjIsMTggMzIuNSwxOCBMMzIuNSwxOCBaIiBpZD0iQW1hem9uLUVsYXN0aWMtQmxvY2stU3RvcmVfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4="/>
+  <text x="745" y="214" font-size="19" font-weight="600" fill="#ffffff">Combine</text>
+  <text x="745" y="242" font-size="17" fill="#a1a1a1">increase only,</text>
+  <text x="745" y="268" font-size="17" fill="#a1a1a1">one modification</text>
+  <path d="M 698 211 H 727" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="960" y="136" width="198" height="150" rx="8" fill="#0a0a0a" stroke="#2e2e2e"/>
+  <circle cx="988" cy="164" r="13" fill="#3291ff"/>
+  <text x="988" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#000000" text-anchor="middle">5</text>
+  <image x="1114" y="148" width="32" height="32" href="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1N0b3JhZ2UiIGZpbGw9IiM3QUExMTYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUyLDQ2IEw1NCw0NiBMNTQsNTQgTDQ2LDU0IEw0Niw1MiBMNTAuNzk2LDUyIEw0NS4yNDcsNDUuNjU5IEw0Ni43NTMsNDQuMzQxIEw1Miw1MC4zMzggTDUyLDQ2IFogTTE5Ljc1Myw0NS42NTkgTDE0LjIwNCw1MiBMMTksNTIgTDE5LDU0IEwxMSw1NCBMMTEsNDYgTDEzLDQ2IEwxMyw1MC4zMzggTDE4LjI0Nyw0NC4zNDEgTDE5Ljc1Myw0NS42NTkgWiBNNTQsMTAgTDU0LDE4IEw1MiwxOCBMNTIsMTMuNjYyIEw0Ni43NTMsMTkuNjU5IEw0NS4yNDcsMTguMzQxIEw1MC43OTYsMTIgTDQ2LDEyIEw0NiwxMCBMNTQsMTAgWiBNMTQuMjA0LDEyIEwxOS43NTMsMTguMzQxIEwxOC4yNDcsMTkuNjU5IEwxMywxMy42NjIgTDEzLDE4IEwxMSwxOCBMMTEsMTAgTDE5LDEwIEwxOSwxMiBMMTQuMjA0LDEyIFogTTMyLjUsMjQgQzI2LjQ5MywyNCAyNCwyMi42OTcgMjQsMjIgQzI0LDIxLjIyNyAyNi4zMDgsMjAgMzIuNSwyMCBDMzguMzYzLDIwIDQxLDIxLjE2OSA0MSwyMiBDNDEsMjIuNjk3IDM4LjUwNywyNCAzMi41LDI0IEwzMi41LDI0IFogTTMyLjU4Niw0MyBDMjYuNjY0LDQzIDI0LDQxLjgzMSAyNCw0MSBMMjQsMjQuNjIyIEMyNi40MDYsMjUuODIgMzAuMzg3LDI2IDMyLjUsMjYgQzM0LjYxMywyNiAzOC41OTQsMjUuODIgNDEsMjQuNjIyIEw0MSw0MSBDNDEsNDEuODMxIDM4LjM5LDQzIDMyLjU4Niw0MyBMMzIuNTg2LDQzIFogTTMyLjUsMTggQzI3LjcxLDE4IDIyLDE4LjY5NCAyMiwyMiBMMjIsNDEgQzIyLDQ0LjMwNiAyNy43NTcsNDUgMzIuNTg2LDQ1IEMzNi40NzYsNDUgNDMsNDQuNDggNDMsNDEgTDQzLDIyIEM0MywxOC41MiAzNi40MjIsMTggMzIuNSwxOCBMMzIuNSwxOCBaIiBpZD0iQW1hem9uLUVsYXN0aWMtQmxvY2stU3RvcmVfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4="/>
+  <text x="975" y="214" font-size="19" font-weight="600" fill="#ffffff">Fall back</text>
+  <text x="975" y="242" font-size="17" fill="#a1a1a1">size only when</text>
+  <text x="975" y="268" font-size="17" fill="#a1a1a1">it fails</text>
+  <path d="M 928 211 H 957" fill="none" stroke="#3291ff" stroke-width="2" marker-end="url(#blue)"/>
+  <text x="40" y="326" font-size="17" fill="#8f8f8f">An operator can apply a recommendation by hand at any time.</text>
+</svg>
