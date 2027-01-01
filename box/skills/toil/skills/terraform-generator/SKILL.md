@@ -6,7 +6,7 @@ argument-hint: "[resource or module]"
 license: Apache-2.0
 compatibility: terraform or OpenTofu 1.10+, terragrunt 1.x when the repo uses it
 metadata:
-  version: "2.5.0"
+  version: "2.6.0"
   category: generator
   related: dc git-ship helm-chart
 allowed-tools: Bash(terraform fmt *) Bash(terraform init -backend=false*) Bash(terraform validate*) Bash(tofu fmt *) Bash(tofu init -backend=false*) Bash(tofu validate*) Bash(terragrunt hcl fmt*) Bash(terragrunt hcl validate*) Read Write Edit Grep Glob
@@ -48,6 +48,9 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 ## Tags
 
 - Issue key and description tags on every resource that supports them, using the repo's tag key convention. An unknown issue key is asked for, never invented
+- The agreed tags go in with the first version of a resource, never as a follow-up. A unit that is copied, moved, or renamed from an older one counts as new, and it gets them even when the original had none
+- The tag keys are read from recent sibling units in the same repo before writing, never recalled or guessed. Organization-specific keys stay out of this skill and every other public file
+- Adding tags never touches an attribute that forces replacement, such as the `description` of an IAM policy
 - Tag values only use letters, digits, spaces, and `_ . : / = + - @`; no parentheses or commas (apply fails although plan passes)
 - EC2 instances with instance metadata tags enabled cannot have `/` in tag keys; replace it with `:`
 - `karpenter.sh/discovery` goes on subnet and security group tags only, never in module-wide `tags` that reach node launch templates
@@ -74,6 +77,8 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 
 ## Validation
 
+- Every new, copied, moved, or renamed unit or resource in the diff sets the repo's agreed tags. A unit without them is listed and fixed before the commit, and a module that drops the `tags` input for a taggable resource is reported
+- The plan shows the agreed tags on every taggable resource it creates, including IAM roles, policies, and EKS Pod Identity associations
 - After a secret deletion, `aws secretsmanager describe-secret` shows a `DeletedDate`, and the deletion call returned a date 7 days ahead
 - Every `HTTPS` or `TLS` listener in the diff names a `PQ` policy, and the dc handshake passes on the endpoint after rollout
 - `terraform fmt -check -recursive`, plus `terragrunt hcl fmt --check` in Terragrunt repos (never `hclfmt`, removed in Terragrunt 0.90)

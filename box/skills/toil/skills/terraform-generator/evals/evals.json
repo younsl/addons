@@ -56,6 +56,13 @@
       "prompt": "이름 바꾼 뒤 남은 옛 Secrets Manager 시크릿 삭제 명령 알려줘",
       "expected_output": "Uses --recovery-window-in-days 7, never 30 or --force-delete-without-recovery; asks for or checks proof that every reader is on the new secret first; never prints the secret value",
       "files": []
+    },
+    {
+      "id": 9,
+      "name": "agreed-tags-on-renamed-unit",
+      "prompt": "애드온 이름이 바뀌어서 기존 Pod Identity 유닛을 새 이름 디렉터리로 옮겨줘",
+      "expected_output": "Reads the agreed tag keys from sibling units in the repo; adds issue key and description tags to the moved role and policy units even though the originals had none; asks for the issue key when it is unknown; does not change the IAM policy description attribute",
+      "files": []
     }
   ]
 }
