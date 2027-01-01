@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#141414"/></pattern>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a1a1a1"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3291ff"/></marker>
+</defs>
+<rect width="1200" height="390" fill="#000"/><rect width="1200" height="390" fill="url(#grid)"/>
+<text x="40" y="58" font-size="26" fill="#fff" font-weight="700" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Items in use are skipped, and the Trash goes last</text>
+<rect x="1046" y="24" width="124" height="30" rx="15" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="1108" y="44" font-size="14" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Workflow</text>
+<rect x="30" y="110" width="196" height="190" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="64" cy="146" r="16" fill="#1f1f1f"/>
+<text x="64" y="152" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">1</text>
+<text x="48" y="204" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Measure</text>
+<text x="48" y="236" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Free space</text>
+<text x="48" y="260" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">at the start</text>
+<path d="M226 205L262 205" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="266" y="110" width="196" height="190" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="300" cy="146" r="16" fill="#1f1f1f"/>
+<text x="300" y="152" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">2</text>
+<text x="284" y="204" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Find</text>
+<text x="284" y="236" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Ignored outputs</text>
+<text x="284" y="260" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">and known caches</text>
+<path d="M462 205L498 205" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="502" y="110" width="196" height="190" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<circle cx="536" cy="146" r="16" fill="#3291ff"/>
+<text x="536" y="152" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">3</text>
+<text x="520" y="204" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Check</text>
+<text x="520" y="236" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Skip it when a</text>
+<text x="520" y="260" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">process uses it</text>
+<path d="M698 205L734 205" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="738" y="110" width="196" height="190" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="772" cy="146" r="16" fill="#1f1f1f"/>
+<text x="772" y="152" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">4</text>
+<text x="756" y="204" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Remove</text>
+<text x="756" y="236" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Record the space</text>
+<text x="756" y="260" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">that came back</text>
+<path d="M934 205L970 205" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="974" y="110" width="196" height="190" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="1008" cy="146" r="16" fill="#1f1f1f"/>
+<text x="1008" y="152" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">5</text>
+<text x="992" y="204" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Empty Trash</text>
+<text x="992" y="236" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Last step, names</text>
+<text x="992" y="260" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">recorded first</text>
+<text x="600" y="350" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Steps 2 to 4 run for build outputs first, then for each tool</text>
+</svg>

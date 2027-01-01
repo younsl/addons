@@ -13,7 +13,7 @@ A skill holds only what the model cannot know by itself: conventions, site value
 - **Observe:** promql-generator, falco-rules
 - **Maintain:** disk-cleanup, unfork, superset-password-reset
 
-How they work, in pictures: [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
+How they work, in pictures: [disk-cleanup](docs/disk-cleanup.md), [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
 
 ## Guard hook
 
