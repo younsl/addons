@@ -11,6 +11,18 @@ A [sidecar container](https://kubernetes.io/docs/concepts/workloads/pods/sidecar
 
 ![imds-bridge architecture](docs/assets/architecture.svg)
 
+## Features
+
+- **[No static keys](docs/architecture.md#why)**: Applications that ignore EKS Pod Identity get the pod role through the instance role provider they already have
+- **[No application change](docs/usage.md#sidecar)**: One environment variable points the application at the sidecar
+- **[No data path](docs/architecture.md#how-it-works)**: Only credentials pass through the sidecar, and the application calls AWS directly
+- **[Background refresh](docs/architecture.md#how-it-works)**: Credentials are fetched every 60 seconds by default and reported as expiring five minutes early, so clients rotate in time
+- **[No node role fallback](docs/usage.md#failure-behavior)**: When the sidecar is down, the application gets no credentials instead of the node role
+- **[IMDSv2 only](docs/endpoints.md#instance-metadata-listener)**: Requests without a session token are rejected, and only the paths an instance role provider needs are served
+- **[Loopback only](docs/security.md#guarantees)**: Credentials stay inside the pod network namespace, and neither credentials nor tokens are logged
+- **[Observability](docs/metrics.md)**: Health, readiness, and Prometheus metrics on a separate listener
+- **Small footprint**: Static binary on a scratch image for linux/amd64 and linux/arm64, runs as non-root
+
 ## Usage
 
 Run imds-bridge as a [native sidecar](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/) and set one environment variable on the application container. See [example-pod.yaml](example-pod.yaml) for a full Pod.
