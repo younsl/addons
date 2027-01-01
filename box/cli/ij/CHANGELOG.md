@@ -1,0 +1,30 @@
+# Changelog
+
+Notable changes to the ij CLI (the release binaries), newest first. Entries are headed by the version and its release date (KST). Changes on main that no release binary contains yet are under Unreleased.
+
+## Unreleased
+
+Dependency updates for RUSTSEC advisories. No behavior change.
+
+### Security
+
+- aws-lc-sys (RUSTSEC-2026-0044, 0045, 0046, 0047, 0048), rustls (RUSTSEC-2026-0285, 0346, 0348, 0349), and rustls-webpki (RUSTSEC-2026-0049, 0098, 0099, 0104, 0382).
+- aws-smithy-json (RUSTSEC-2026-0661), crossbeam-epoch (RUSTSEC-2026-0204), h2 (RUSTSEC-2026-0258), serde_json (RUSTSEC-2026-0649, 0650, 0659), and url (RUSTSEC-2026-0592).
+- Unsound releases of anyhow (RUSTSEC-2026-0190), lru (RUSTSEC-2026-0002, 0253), rustix (RUSTSEC-2026-0486), and tokio (RUSTSEC-2026-0386).
+
+### Changed
+
+- ratatui 0.30 and crossterm 0.29, because ratatui 0.29 pins an unsound lru.
+
+## 0.1.0 (2026-10-11)
+
+Initial release.
+
+- EC2 Connect: scans AWS regions in parallel, filters instances with fuzzy search, and opens an SSM session to the selected one. Instances can be started and stopped from the picker.
+- Port forwarding through SSM with the SSH-style `-L` flag, to an instance or to a remote host behind it.
+- AMI Cleanup: finds unused AMIs across regions and removes them with their EBS snapshots, from the TUI tab or `ij ami-cleanup`.
+- ASG Scaling: lists Auto Scaling groups across regions and changes their capacity.
+- Profiles with `mfa_serial` ask for one OTP per invocation.
+- `Enter ~ .` disconnects an unresponsive session.
+- `ij init` writes `~/.config/ij/config.yaml` interactively.
+- Binaries for Linux and macOS (amd64, arm64) with a `SHA256SUMS` file.
