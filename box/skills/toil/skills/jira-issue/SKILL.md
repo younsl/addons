@@ -1,15 +1,15 @@
 ---
 name: jira-issue
-description: Create, fill, link, and close Jira work items with the team four-section issue template via acli and ADF, estimating story points from effort and always assigning the most related epic whose period matches the work date.
+description: Create, fill, link, and close Jira work items with the team four-section issue template via acli and ADF, measuring story points from session time and always assigning the most related epic whose period matches the work date.
 when_to_use: Requests such as "<PROJECT>- 이슈 발행", "이 작업에 대한 이슈 만들고 SP 0.25 할당", "[결과] 섹션 작성", "완료처리", "진행중으로 표시", "에픽 연결", "에픽 잘못 할당된 이슈 수정", "유사 이슈 링크", or any request to record the current work, MR, or commit in Jira. Not for commits, pushes, or MRs (use git-ship) or prose rules outside Jira fields (use writing-style).
 argument-hint: "[issue-key] [SP]"
 license: Apache-2.0
 compatibility: Requires acli authenticated to Jira and site values in ~/.zshrc.local; mcp-atlassian optional for web links, transition names, and epic changes
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   category: action
   related: writing-style git-ship
-allowed-tools: Bash(acli *) Bash(echo *) Bash(git log *) Bash(git diff *) Bash(git show *) Bash(glab mr view *) Read Write Grep mcp__mcp-atlassian__jira_get_transitions mcp__mcp-atlassian__jira_update_issue
+allowed-tools: Bash(*/jira-issue/scripts/worktime.py *) Bash(acli *) Bash(echo *) Bash(git log *) Bash(git diff *) Bash(git show *) Bash(glab mr view *) Read Write Grep mcp__mcp-atlassian__jira_get_transitions mcp__mcp-atlassian__jira_update_issue
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -44,15 +44,28 @@ Site-specific values live in `~/.zshrc.local` (untracked), never in this file. R
 
 ## Story Points
 
-SP 1 equals one 8-hour workday. Use the SP the request names; otherwise estimate from the actual effort (session length, diff size, MR count) and state the hours and estimate in the report. Estimated hours pick the row, and the examples are typical cases, not overrides.
+SP 1 equals 8 hours of actual work. The SP or hours the request names win. Otherwise `scripts/worktime.py` (in this skill's base directory) measures the hours from the Claude Code session logs and converts them.
 
-| SP | Effort |
-|----|--------|
-| 0.125 | 1 hour, one-line config or version bump |
-| 0.25 | 2 hours, single chart or small fix with verification |
-| 0.5 | Half day, feature in one repo or multi-environment rollout |
-| 1 | Full day, multi-repo change or design plus implementation |
-| 2+ | Multiple days; suggest splitting into separate items |
+```bash
+worktime.py --match 'OPS-1234|feature-branch-name' --since 2027-01-04 --until 2027-01-05
+```
+
+| SP | Hours |
+|----|-------|
+| 0.062 | 0.5 |
+| 0.125 | 1 |
+| 0.25 | 2 |
+| 0.5 | 4 |
+| 1 | 8 |
+| 2+ | 16 or more, suggest splitting into separate items |
+
+- `--match` names this work only: issue key, branch, or a component nothing else touched in that period. A product or shared resource name also counts other work and inflates the hours
+- `--since` and `--until` are the days the work was done. When `turns` or `sessions` looks too high for the work, narrow the expression and measure again
+- Pauses over 5 minutes are left out, and hours between two rows take the lower one
+- Size never raises the SP. Diff lines, file count, and the number of repos, environments, or MRs say little about time, since most of it is generated or repeated
+- Work outside Claude Code (meetings, consoles) is not in the logs, so hours the user gives are added or used instead
+- When no session matches, a single small change is 0.062, and anything larger is asked. SP 1 or more always needs measured or stated hours
+- The report shows the hours next to the SP, e.g. `2.9 hours, SP 0.25`
 
 ## Epic
 
@@ -122,6 +135,6 @@ Every work item gets an epic. It must pass the period check first, and the most 
 ## Validation
 
 - `acli jira workitem view KEY --fields description --json` shows the four bracket headers as text nodes
-- SP and assignee are set on the created item
+- SP and assignee are set on the created item, and the SP equals the measured or stated hours converted with the table
 - `view KEY --fields "parent" --json` shows a parent with `hierarchyLevel` 1, and any period in its name contains the work date
 - A Blocks link reads `blocks <blocked>` on the blocker in `acli jira workitem link list --key <blocker> --json`, not just in the create message

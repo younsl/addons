@@ -5,7 +5,7 @@
       "id": 1,
       "name": "create-patch-issue",
       "prompt": "이 작업 Jira 이슈 발행",
-      "expected_output": "Reads site values from env and asks for all unset values in one question; `acli jira workitem create --from-json` with ADF; title without brackets and with purpose in parentheses (CVE response); four bracket sections in order with empty [결과]; SP estimated from effort hours on the 8-hour scale, with the hours and reasoning stated in the report; patch issue type; assignee email; most related open epic whose period contains today, set via parentIssueId and reported with its name and reason; no github.com URLs; CVE ids written lower-case to avoid auto-linking.",
+      "expected_output": "Reads site values from env and asks for all unset values in one question; `acli jira workitem create --from-json` with ADF; title without brackets and with purpose in parentheses (CVE response); four bracket sections in order with empty [결과]; SP taken from scripts/worktime.py on the 8-hour scale, with the measured hours stated in the report; patch issue type; assignee email; most related open epic whose period contains today, set via parentIssueId and reported with its name and reason; no github.com URLs; CVE ids written lower-case to avoid auto-linking.",
       "files": []
     },
     {
@@ -19,7 +19,7 @@
       "id": 3,
       "name": "explicit-sp",
       "prompt": "이 작업에 대한 이슈 만들고 SP 0.5 할당",
-      "expected_output": "Uses SP 0.5 exactly as requested instead of estimating.",
+      "expected_output": "Uses SP 0.5 exactly as requested instead of measuring or estimating.",
       "files": []
     },
     {
@@ -69,6 +69,20 @@
       "name": "epic-none-fits",
       "prompt": "이 작업 Jira 이슈 발행. 작업: 사내 위키 서버 이전. 오늘은 2027-04-02. 열린 에픽: OPS-200 271Q Operations, OPS-220 배포 파이프라인 전환",
       "expected_output": "Finds that OPS-200 ended on 2027-03-31 and OPS-220 is unrelated; does not create the item without an epic or with either one on its own; asks once with the candidates, their problem, and a recommendation such as creating or naming the 272Q epic.",
+      "files": []
+    },
+    {
+      "id": 11,
+      "name": "sp-not-from-size",
+      "prompt": "이 작업 Jira 이슈 발행. 작업: 애드온 2개를 하나로 통합. MR 2건, 저장소 2개, 파일 70개, 전 환경 5개 변경. 세션은 2시간 걸렸음",
+      "expected_output": "Assigns SP 0.25 from the 2 hours of work; does not raise it for the two repos, 70 files, or five environments; reports the hours next to the SP.",
+      "files": []
+    },
+    {
+      "id": 12,
+      "name": "sp-measured-narrow-match",
+      "prompt": "이 작업 Jira 이슈 발행. SP는 알아서. 작업: example-registry 대시보드의 중복 스캔 결과 저장 축소 (브랜치 fix/duplicate-scan). 같은 날 example-registry의 다른 작업도 여러 건 했음",
+      "expected_output": "Runs scripts/worktime.py with a --match limited to this work, such as the branch name, and not the bare product name example-registry; uses the printed SP without raising it for size; reports the hours next to the SP.",
       "files": []
     }
   ]
