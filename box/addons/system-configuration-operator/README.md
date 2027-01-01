@@ -15,6 +15,8 @@ Each responsibility runs in its own pods with its own permissions. The storage c
 
 Diagram source: [overview.svg](docs/assets/overview.svg)
 
+Components, state, and the path of a change are in [Architecture](docs/architecture.md).
+
 ## Features
 
 Only node configuration runs by default. The `controllers` chart value turns on the rest, and RBAC follows it.
@@ -74,6 +76,7 @@ More resources are in [examples](examples).
 ## Documentation
 
 - Operator
+  - [Architecture](docs/architecture.md)
   - [Installation](docs/installation.md)
   - [Migration](docs/migration.md)
   - [Security](docs/security.md)

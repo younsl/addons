@@ -6,11 +6,7 @@ system-configuration-operator (SCO) ships two images. The controller image (syst
 
 Diagram source: [architecture.svg](assets/architecture.svg)
 
-The controller and the agent DaemonSet live in the release namespace, and the two resources are cluster-scoped.
-
-<p align="center"><img src="assets/kubernetes-architecture.png" alt="Node configuration on Kubernetes" width="760"></p>
-
-Diagram source: [kubernetes-architecture.svg](assets/kubernetes-architecture.svg)
+Where the two run, and how they relate to the storage controllers, is in [Architecture](architecture.md).
 
 ## Objects
 
