@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#141414"/></pattern>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a1a1a1"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3291ff"/></marker>
+</defs>
+<rect width="1200" height="390" fill="#000"/><rect width="1200" height="390" fill="url(#grid)"/>
+<text x="40" y="58" font-size="26" fill="#fff" font-weight="700" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">A fork is deleted only after nothing depends on it</text>
+<rect x="1046" y="24" width="124" height="30" rx="15" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="1108" y="44" font-size="14" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Workflow</text>
+<rect x="40" y="120" width="200" height="180" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="74" cy="156" r="16" fill="#1f1f1f"/>
+<text x="74" y="162" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">1</text>
+<text x="58" y="210" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">List</text>
+<text x="58" y="242" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Forks, open pull</text>
+<text x="58" y="268" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requests, clones</text>
+<path d="M240 210L267 210" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="270" y="120" width="200" height="180" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="304" cy="156" r="16" fill="#1f1f1f"/>
+<text x="304" y="162" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">2</text>
+<text x="288" y="210" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Compare</text>
+<text x="288" y="242" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Is each change</text>
+<text x="288" y="268" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">already upstream?</text>
+<path d="M470 210L497 210" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="500" y="120" width="200" height="180" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<circle cx="534" cy="156" r="16" fill="#1f1f1f"/>
+<text x="534" y="162" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">3</text>
+<text x="518" y="210" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Protect</text>
+<text x="518" y="242" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Keep named forks,</text>
+<text x="518" y="268" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">unpublished work</text>
+<path d="M700 210L727 210" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="730" y="120" width="200" height="180" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<circle cx="764" cy="156" r="16" fill="#3291ff"/>
+<text x="764" y="162" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">4</text>
+<text x="748" y="210" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Close</text>
+<text x="748" y="242" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Only pull requests</text>
+<text x="748" y="268" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">with proof</text>
+<path d="M930 210L957 210" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="960" y="120" width="200" height="180" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<circle cx="994" cy="156" r="16" fill="#3291ff"/>
+<text x="994" y="162" font-size="17" fill="#fff" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">5</text>
+<text x="978" y="210" font-size="22" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Delete</text>
+<text x="978" y="242" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Fork, worktrees,</text>
+<text x="978" y="268" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">then the clone</text>
+<text x="40" y="350" font-size="18" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Any doubt keeps the pull request open and the fork in place.</text>
+</svg>

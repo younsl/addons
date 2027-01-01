@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#141414"/></pattern>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a1a1a1"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3291ff"/></marker>
+</defs>
+<rect width="1200" height="610" fill="#000"/><rect width="1200" height="610" fill="url(#grid)"/>
+<text x="40" y="58" font-size="26" fill="#fff" font-weight="700" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">One script checks first, then closes pull requests and deletes forks</text>
+<rect x="1046" y="24" width="124" height="30" rx="15" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="1108" y="44" font-size="14" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Architecture</text>
+<rect x="30" y="90" width="760" height="490" rx="14" fill="none" stroke="#4d4d4d" stroke-dasharray="6 5"/>
+<text x="48" y="120" font-size="15" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">WORKSTATION</text>
+<rect x="860" y="90" width="310" height="490" rx="14" fill="none" stroke="#4d4d4d" stroke-dasharray="6 5"/>
+<text x="878" y="120" font-size="15" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">GITHUB</text>
+<rect x="54" y="190" width="200" height="140" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="72" y="218" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">AGENT</text>
+<text x="72" y="246" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Claude Code</text>
+<text x="72" y="274" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Runs the skill,</text>
+<text x="72" y="298" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">confirms each lead</text>
+<rect x="370" y="140" width="396" height="200" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="388" y="168" font-size="13" fill="#3291ff" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">SCRIPT</text>
+<text x="388" y="196" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">unfork.sh</text>
+<text x="388" y="224" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Finds forks, pull requests and clones</text>
+<text x="388" y="248" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Applies every keep condition</text>
+<text x="388" y="272" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">The only part that closes or deletes</text>
+<rect x="370" y="430" width="188" height="126" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="388" y="458" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">GIT</text>
+<text x="388" y="486" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Local clones</text>
+<text x="388" y="514" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Clones and</text>
+<text x="388" y="538" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">their worktrees</text>
+<rect x="578" y="430" width="188" height="126" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="596" y="458" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">READ ONLY</text>
+<text x="596" y="486" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">landed.py</text>
+<text x="596" y="514" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Compares each</text>
+<text x="596" y="538" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">change with base</text>
+<rect x="884" y="140" width="262" height="90" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="902" y="168" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">UPSTREAM</text>
+<text x="902" y="196" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Open pull requests</text>
+<rect x="884" y="250" width="262" height="90" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="902" y="278" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">YOUR ACCOUNT</text>
+<text x="902" y="306" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Forks</text>
+<rect x="884" y="430" width="262" height="126" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="902" y="458" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">UPSTREAM</text>
+<text x="902" y="486" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Base branch</text>
+<text x="902" y="514" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Current code and</text>
+<text x="902" y="538" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">later merged commits</text>
+<path d="M254 236L366 236" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<text x="310" y="226" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">run</text>
+<path d="M370 286L258 286" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<text x="314" y="310" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">leads</text>
+<path d="M766 185L880 185" stroke="#3291ff" stroke-width="2" fill="none" marker-end="url(#b)"/>
+<text x="825" y="175" font-size="17" fill="#3291ff" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">close</text>
+<path d="M766 295L880 295" stroke="#3291ff" stroke-width="2" fill="none" marker-end="url(#b)"/>
+<text x="825" y="285" font-size="17" fill="#3291ff" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">delete</text>
+<path d="M464 340L464 426" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<text x="478" y="390" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">check, remove</text>
+<path d="M672 340L672 426" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<text x="686" y="390" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">compare</text>
+<path d="M766 493L880 493" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<text x="825" y="483" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">read</text>
+</svg>

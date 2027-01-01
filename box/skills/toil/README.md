@@ -13,6 +13,8 @@ A skill holds only what the model cannot know by itself: conventions, site value
 - **Observe:** promql-generator, falco-rules
 - **Maintain:** disk-cleanup, unfork, superset-password-reset
 
+See [how unfork works](docs/unfork.md) for its architecture and safety checks.
+
 ## Guard hook
 
 The hook checks every Bash command, even when no skill is loaded.
