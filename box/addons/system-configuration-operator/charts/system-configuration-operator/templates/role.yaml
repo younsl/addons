@@ -1,0 +1,50 @@
+{{- if or (include "system-configuration-operator.nodeConfigurationEnabled" .) (include "system-configuration-operator.orphanPvcCleanupEnabled" .) .Values.leaderElection.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "system-configuration-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+rules:
+  {{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ include "system-configuration-operator.agentTemplateName" . | quote }}]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    verbs: ["create"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    resourceNames: [{{ include "system-configuration-operator.agentName" . | quote }}]
+    verbs: ["get", "patch", "delete"]
+  {{- if .Values.agent.podMonitor.enabled }}
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["podmonitors"]
+    verbs: ["create"]
+  {{- end }}
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["podmonitors"]
+    resourceNames: [{{ include "system-configuration-operator.agentName" . | quote }}]
+    verbs: [{{ if .Values.agent.podMonitor.enabled }}"get", "patch", {{ end }}"delete"]
+  {{- end }}
+  {{- if include "system-configuration-operator.orphanPvcCleanupEnabled" . }}
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ .Values.storage.orphanPvcCleanup.stateConfigMap | quote }}]
+    verbs: ["get", "patch"]
+  {{- end }}
+  {{- if .Values.leaderElection.enabled }}
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: [{{ include "system-configuration-operator.fullname" . | quote }}]
+    verbs: ["get", "update"]
+  {{- end }}
+{{- end }}

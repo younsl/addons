@@ -1,0 +1,14 @@
+{{- $snapshot := .Values.storage.orphanPvcCleanup.finalSnapshot }}
+{{- if and (include "system-configuration-operator.orphanPvcCleanupEnabled" .) $snapshot.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "system-configuration-operator.fullname" . }}-final-snapshot
+  namespace: {{ $snapshot.namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["velero.io"]
+    resources: ["backups"]
+    verbs: ["get", "create"]
+{{- end }}

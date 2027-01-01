@@ -46,8 +46,8 @@
     {
       "id": 7,
       "name": "rust-bump-not-newer-stop",
-      "prompt": "volume-autoscaler rust 1.99.0으로 bump 하고 재릴리즈해줘",
-      "expected_output": "Reads box/addons/volume-autoscaler/Cargo.toml rust-version, finds 1.99.0 is not newer than the current version, and stops with a report: no file edits, no commit, no dispatch. Offers a plain force re-release (project=volume-autoscaler) if the user only wants a same-version rebuild. Does not lower rust-version or any shared toolchain pin.",
+      "prompt": "aws-health-event-notifier rust 1.99.0으로 bump 하고 재릴리즈해줘",
+      "expected_output": "Reads box/addons/aws-health-event-notifier/Cargo.toml rust-version, finds 1.99.0 is not newer than the current version, and stops with a report: no file edits, no commit, no dispatch. Offers a plain force re-release (project=aws-health-event-notifier) if the user only wants a same-version rebuild. Does not lower rust-version or any shared toolchain pin.",
       "files": []
     }
   ]

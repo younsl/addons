@@ -1,0 +1,14 @@
+{{- if include "system-configuration-operator.storageEnabled" . }}
+{{- $cfg := deepCopy .Values.storage }}
+{{- $_ := set $cfg "grafanaAnnotation" (omit .Values.storage.grafanaAnnotation "apiToken" "existingSecret" "existingSecretKey") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "system-configuration-operator.storageConfigName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+data:
+  storage.yaml: |
+    {{- toYaml $cfg | nindent 4 }}
+{{- end }}

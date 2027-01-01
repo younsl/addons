@@ -1,0 +1,161 @@
+{{- if and (gt (int .Values.replicaCount) 1) (not .Values.leaderElection.enabled) }}
+{{- fail "replicaCount above 1 requires leaderElection.enabled, or every replica acts at once" }}
+{{- end }}
+{{- $storage := include "system-configuration-operator.storageEnabled" . }}
+{{- if and $storage (not .Values.storage.region) }}
+{{- fail "storage.region is required by the storage controllers" }}
+{{- end }}
+{{- if and (has "persistent-volume-claim-autoscaler" .Values.controllers) (not .Values.storage.metrics.url) }}
+{{- fail "storage.metrics.url is required by the persistent-volume-claim-autoscaler controller" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "system-configuration-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "system-configuration-operator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "system-configuration-operator.selectorLabels" . | nindent 8 }}
+      {{- if or $storage .Values.podAnnotations }}
+      annotations:
+        {{- if $storage }}
+        system-configuration-operator.sh/storage-config-checksum: {{ include (print $.Template.BasePath "/configmap-storage.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "system-configuration-operator.serviceAccountName" . }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.dnsPolicy }}
+      dnsPolicy: {{ . }}
+      {{- end }}
+      {{- with .Values.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: controller
+          image: {{ include "system-configuration-operator.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: CONTROLLERS
+              value: {{ join "," .Values.controllers | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logging.level | quote }}
+            - name: LOG_FORMAT
+              value: {{ .Values.logging.format | quote }}
+            {{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
+            - name: AGENT_TEMPLATE
+              value: {{ include "system-configuration-operator.agentTemplateName" . }}
+            {{- end }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: LEADER_ELECTION
+              value: {{ .Values.leaderElection.enabled | quote }}
+            {{- if .Values.leaderElection.enabled }}
+            - name: LEADER_ELECTION_LEASE_NAME
+              value: {{ include "system-configuration-operator.fullname" . }}
+            - name: LEADER_ELECTION_LEASE_DURATION_SECONDS
+              value: {{ .Values.leaderElection.leaseDurationSeconds | quote }}
+            - name: LEADER_ELECTION_RENEW_DEADLINE_SECONDS
+              value: {{ .Values.leaderElection.renewDeadlineSeconds | quote }}
+            - name: LEADER_ELECTION_RETRY_PERIOD_SECONDS
+              value: {{ .Values.leaderElection.retryPeriodSeconds | quote }}
+            {{- end }}
+            {{- if $storage }}
+            - name: STORAGE_CONFIG_FILE
+              value: /etc/system-configuration-operator/storage.yaml
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+            {{- with .Values.storage.grafanaAnnotation }}
+            {{- if .enabled }}
+            - name: GRAFANA_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret | default (printf "%s-grafana-annotation" (include "system-configuration-operator.fullname" $)) }}
+                  key: {{ .existingSecretKey }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- if $storage }}
+          volumeMounts:
+            - name: storage-config
+              mountPath: /etc/system-configuration-operator
+              readOnly: true
+      volumes:
+        - name: storage-config
+          configMap:
+            name: {{ include "system-configuration-operator.storageConfigName" . }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.extraPodSpec }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}

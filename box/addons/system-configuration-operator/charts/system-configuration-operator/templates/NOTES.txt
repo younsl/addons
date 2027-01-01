@@ -1,0 +1,23 @@
+{{ include "system-configuration-operator.fullname" . }} runs these controllers: {{ join ", " .Values.controllers }}.
+
+{{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
+
+  kubectl get nodeconfigurations
+{{- end }}
+{{- if has "instance-volume-autoscaler" .Values.controllers }}
+
+  kubectl get instancevolumeautoscalers
+{{- end }}
+{{- if has "persistent-volume-claim-autoscaler" .Values.controllers }}
+
+  kubectl get persistentvolumeclaimautoscalers -A
+{{- end }}
+{{- if include "system-configuration-operator.storageEnabled" . }}
+
+Storage region: {{ .Values.storage.region }}. Dry run: {{ .Values.storage.dryRun }}.
+{{- end }}
+{{- if has "instance-volume-autoscaler" .Values.controllers }}
+The instance-volume-autoscaler controller needs an IAM role, through EKS Pod Identity or IRSA, for the ServiceAccount {{ include "system-configuration-operator.serviceAccountName" . }}.
+{{- end }}
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "system-configuration-operator.fullname" . }} -f

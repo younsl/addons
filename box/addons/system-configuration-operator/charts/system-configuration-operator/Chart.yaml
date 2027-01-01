@@ -1,0 +1,27 @@
+apiVersion: v2
+name: system-configuration-operator
+description: Keeps the OS configuration of EKS managed node group nodes and the size of EC2 root volumes and PersistentVolumeClaims in line with custom resources
+type: application
+deprecated: false
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/younsl/addons
+sources:
+  - https://github.com/younsl/addons/tree/main/box/addons/system-configuration-operator
+maintainers:
+  - name: younsl
+    email: cysl@kakao.com
+    url: https://github.com/younsl
+keywords:
+  - eks
+  - kubernetes
+  - node
+  - hardening
+  - ebs
+  - persistentvolumeclaim
+  - autoscaling
+  - operator
+annotations:
+  artifacthub.io/changes: |
+    - kind: added
+      description: "First release. Combines the node-configuration-operator and volume-autoscaler charts, with the API groups node.system-configuration-operator.sh and storage.system-configuration-operator.sh"

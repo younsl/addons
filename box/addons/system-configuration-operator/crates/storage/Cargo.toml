@@ -1,0 +1,56 @@
+[package]
+name = "system-configuration-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Controllers that grow EC2 root volumes and PersistentVolumeClaims and report unused volumes"
+repository.workspace = true
+publish = false
+
+[lib]
+name = "system_configuration_storage"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }
+tokio-util.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+
+reqwest.workspace = true
+
+aws-config.workspace = true
+aws-sdk-ec2.workspace = true
+aws-sdk-ssm.workspace = true
+aws-smithy-types.workspace = true
+
+kube = { workspace = true, features = ["runtime"] }
+k8s-openapi.workspace = true
+schemars.workspace = true
+
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+chrono.workspace = true
+regex.workspace = true
+
+anyhow.workspace = true
+thiserror.workspace = true
+
+tracing.workspace = true
+
+prometheus-client.workspace = true
+
+[dev-dependencies]
+aws-sdk-iam.workspace = true
+indoc.workspace = true
+rustls.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true

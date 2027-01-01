@@ -1,0 +1,118 @@
+# Installation
+
+## Requirements
+
+- An EKS cluster with managed node groups. Nodes are selected by the `eks.amazonaws.com/nodegroup` label that EKS sets.
+- A namespace that admits pods running as root with a hostPath volume. Under Pod Security Admission that is the `privileged` level, which `kube-system` has.
+- No IAM role, IRSA, or Pod Identity for node configuration, which calls only the Kubernetes API. The `instance-volume-autoscaler` controller needs an IAM role, see [Installing the storage controllers](storage/installation.md).
+
+## Install
+
+List the published versions with [crane](https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md), because OCI charts do not support `helm search repo`.
+
+```bash
+crane ls ghcr.io/younsl/charts/system-configuration-operator
+```
+
+```bash
+helm upgrade --install system-configuration-operator oci://ghcr.io/younsl/charts/system-configuration-operator --namespace kube-system
+```
+
+The chart installs the controller Deployment and the agent template in the release namespace. The controller creates the agent DaemonSet once the first NodeConfiguration exists, on the nodes the resources target and on no Karpenter node. Pod settings of the agent are the `agent` chart values.
+
+## Choose the controllers
+
+One Deployment runs every controller named in the `controllers` value, under one leader Lease. Only `node-configuration` runs by default.
+
+| Controller | Resources | Purpose |
+| --- | --- | --- |
+| `node-configuration` | NodeConfiguration, NodeConfigurationBinding | Keeps the OS configuration of managed node group nodes in line |
+| `instance-volume-autoscaler` | InstanceVolumeAutoscaler | Grows EC2 root volumes and their filesystem |
+| `persistent-volume-claim-autoscaler` | PersistentVolumeClaimAutoscaler | Grows PersistentVolumeClaims |
+| `unused-volume-scan` | none | Reports claims and volumes no workload uses |
+
+The chart renders RBAC, the agent template, and the storage config only for the controllers listed. The storage controllers need `storage.region`, see [Installing the storage controllers](storage/installation.md).
+
+To keep a fault or a permission of one group away from the other, install the chart twice with different release names and `controllers`, and set `crds.install: false` on the second release.
+
+## Declare resources in the chart
+
+The `nodeConfigurations` value creates the resources with the release, so the operator and its baseline ship together.
+
+```yaml
+nodeConfigurations:
+  - name: os-hardening
+    spec:
+      rules:
+        - name: restrict-su
+          fileMode:
+            paths: [/usr/bin/su]
+            mode: "4750"
+```
+
+Every value is described in the [chart README](../charts/system-configuration-operator/README.md).
+
+## Private registry
+
+The controller and the agent are two images, system-configuration-operator and system-configuration-agent, released together under the same version and pulled with the same `imagePullSecrets`. Mirror both and set `image.registry` and `agent.image.registry`.
+
+## RBAC
+
+| Subject | Scope | Rules |
+| --- | --- | --- |
+| `node-configuration` | Cluster | Read NodeConfigurations and write their status, manage NodeConfigurationBindings, read and patch Nodes, record Events |
+| `node-configuration` | Release namespace | Read the agent template, manage the agent DaemonSet and, with `agent.podMonitor.enabled`, its PodMonitor |
+| `instance-volume-autoscaler` | Cluster | Read InstanceVolumeAutoscalers and write their status, read and patch Nodes and their status, record Events |
+| `persistent-volume-claim-autoscaler` | Cluster | Read PersistentVolumeClaimAutoscalers and write their status, read StatefulSets and StorageClasses, read and patch PersistentVolumeClaims, record Events |
+| `unused-volume-scan` | Cluster | Read Pods and StatefulSets, read and patch PersistentVolumeClaims and PersistentVolumes, record Events |
+| `unused-volume-scan` with `storage.orphanPvcCleanup.enabled` | Cluster | Delete PersistentVolumeClaims, list workloads |
+| `unused-volume-scan` with `storage.orphanPvcCleanup.enabled` | Release namespace | Create ConfigMaps, read and patch the cleanup state |
+| `unused-volume-scan` with `storage.orphanPvcCleanup.finalSnapshot.enabled` | Velero namespace | Create and read Backups |
+| Every controller | Release namespace | Create and update the leader Lease |
+| Agent | Cluster | Read NodeConfigurationBindings and write their status |
+
+## High availability
+
+The controller elects a leader through a Lease named after the release in the release namespace. Only the leader runs the controllers, and the other replicas stay ready and idle.
+
+```yaml
+replicaCount: 2
+leaderElection:
+  enabled: true
+  leaseDurationSeconds: 15
+  renewDeadlineSeconds: 10
+  retryPeriodSeconds: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: system-configuration-operator
+```
+
+- A leader that stops gives the Lease back, so a standby takes over within `retryPeriodSeconds`. After a crash a standby waits `leaseDurationSeconds` on a Lease that is no longer renewed.
+- A leader that cannot renew within `renewDeadlineSeconds` stops and restarts as a standby, before any standby may take over.
+- Leader election is on by default with one replica too, so the old and the new pod never act together during a rolling update.
+- The chart refuses `replicaCount` above 1 with `leaderElection.enabled: false`.
+- `topologySpreadConstraints` keeps the replicas on different nodes, and `podDisruptionBudget` keeps a node drain from evicting them all at once. The budget is off by default, because with one replica it would block the drain.
+- Watch `node_configuration_controller_leader`, which is 1 on the leader.
+
+```console
+$ kubectl get lease system-configuration-operator -n kube-system
+NAME                            HOLDER                                          AGE
+system-configuration-operator   system-configuration-operator-7d9f6c5b8-x2k4q   3d
+```
+
+The agents are a DaemonSet and need no election.
+
+## Uninstall
+
+Deleting a NodeConfiguration makes the controller remove its bindings. A binding is also removed with its node, by the Kubernetes garbage collector. The nodes keep the configuration that was applied. The CRDs stay on `helm uninstall` while `crds.keep` is true.
+
+## Conclusion
+
+One chart installs the controllers, the agent template, and the RBAC they need, and the custom resources can ship in the same release. Keep leader election on, add a second replica where the controller must not pause, and remember that an uninstall leaves the nodes as they were configured.
