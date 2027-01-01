@@ -192,9 +192,9 @@ clean_projects() {
   local dir busy
   [ -d "$ROOT" ] || return 0
   log "scanning $(tilde "$ROOT") for build outputs"
-  collect_busy_cwds
   while IFS= read -r dir; do
     eligible "$dir" || continue
+    collect_busy_cwds
     busy=$(project_blockers "$(dirname "$dir")")
     if [ -n "$busy" ]; then
       emit skipped - "$(tilde "$dir")" "in use: $busy"
@@ -323,8 +323,8 @@ clean_packages() {
     run_cmd "homebrew unused dependencies" "f:Library/Homebrew/brew.rb" - brew autoremove
   fi
   if has mise; then
-    run_cmd "mise unused tool versions" "" - mise prune --yes
-    run_cmd "mise cache" "" "$(mise cache path 2>/dev/null || echo -)" mise cache clear
+    run_cmd "mise unused tool versions" "x:mise" - mise prune --yes
+    run_cmd "mise cache" "x:mise" "$(mise cache path 2>/dev/null || echo -)" mise cache clear
   fi
 }
 

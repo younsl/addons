@@ -5,7 +5,7 @@ when_to_use: Freeing disk space on the local machine, e.g. "디스크 공간 확
 license: Apache-2.0
 compatibility: macOS with APFS; optional go, cargo, rustup, uv, npm, pnpm, brew, mise, podman
 metadata:
-  version: "2.1.0"
+  version: "2.1.1"
   category: action
   related: dc
 allowed-tools: Bash(*/disk-cleanup/scripts/disk-cleanup.sh *) Bash(df *) Bash(pgrep *) Bash(rustup toolchain list) Bash(podman ps *) Read Grep

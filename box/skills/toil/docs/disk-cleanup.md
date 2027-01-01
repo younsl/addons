@@ -34,8 +34,9 @@ Build outputs and download caches fill a workstation quietly, and each tool has 
 
 ## How use is detected
 
-- **Build outputs:** a build tool such as cargo, node, or go whose working directory is inside the project, or in a directory above it within the scanned tree. The list of processes is taken once, when the scan starts.
-- **Caches:** a running process that matches the name or path tied to that cache, checked right before removal. The mise commands have no such check.
+- **Build outputs:** a build tool such as cargo, node, or go whose working directory is inside the project, or in a directory above it within the scanned tree. The processes are listed again before each removal, so a build that starts during the cleanup is noticed.
+- **Caches:** a running process that matches the name or path tied to that cache, checked right before removal.
+- **mise:** both commands are skipped while mise itself is running. `mise prune` also keeps any version that a running process was started from.
 - **Podman:** the step is skipped while an image build is running.
 - **uv:** when a process holds the cache, only buckets of older cache versions are removed.
 
@@ -55,6 +56,7 @@ Results go to standard output as tab-separated rows of action, size, item, and n
 ## Limits
 
 - Sizes come from the change in free space, so other programs writing at the same time make them read low.
+- A build that starts while its own output is being deleted is not noticed. The row then says `partial` if files are left.
 - A preview shows `?` where the size cannot be measured, such as the Trash.
 - The terminal app needs permission to control Finder. Without it, the Trash is reported as skipped and the rest of the cleanup still runs.
 - The first build after a cleanup is slower, because caches and toolchains are downloaded again.
