@@ -1,12 +1,12 @@
 ---
 name: terraform-generator
 description: Write Terraform and Terragrunt code for AWS following the user's state, layout, IAM, and tagging conventions.
-when_to_use: Creating or changing infrastructure code, modules, IAM policies, security group rules, or tags, e.g. "테라폼 작성", "IAM 정책 추가", "SG 인바운드 룰 추가", "모듈 개선", "terragrunt.hcl 추가", "리소스 정리". Plan and apply run only when the user asks. Not for NodePool, EC2NodeClass, other Kubernetes YAML, or Helm chart values (use helm-chart).
+when_to_use: Creating or changing infrastructure code, modules, IAM policies, security group rules, or tags, e.g. "테라폼 작성", "IAM 정책 추가", "SG 인바운드 룰 추가", "모듈 개선", "terragrunt.hcl 추가", "리소스 정리", "시크릿 삭제", "시크릿 이름 변경". Plan and apply run only when the user asks. Not for NodePool, EC2NodeClass, other Kubernetes YAML, or Helm chart values (use helm-chart).
 argument-hint: "[resource or module]"
 license: Apache-2.0
 compatibility: terraform or OpenTofu 1.10+, terragrunt 1.x when the repo uses it
 metadata:
-  version: "2.4.0"
+  version: "2.5.0"
   category: generator
   related: dc git-ship helm-chart
 allowed-tools: Bash(terraform fmt *) Bash(terraform init -backend=false*) Bash(terraform validate*) Bash(tofu fmt *) Bash(tofu init -backend=false*) Bash(tofu validate*) Bash(terragrunt hcl fmt*) Bash(terragrunt hcl validate*) Read Write Edit Grep Glob
@@ -59,6 +59,12 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 - Karpenter interruption queue comes from the `terraform-aws-modules/eks` `karpenter` submodule (`enable_spot_termination = true`: SQS queue, queue policy, EventBridge rules for Spot interruption, rebalance, state change, AWS Health, capacity reservation interruption). Its `queue_name` output feeds Karpenter `settings.interruptionQueue`. No Node Termination Handler resources alongside it (the only exception is defined in helm-chart)
 - The v21 `karpenter` submodule authenticates through Pod Identity, so the cluster runs the `eks-pod-identity-agent` add-on
 
+## Secrets Manager
+
+- A secret is always deleted with a recovery window of exactly 7 days: `recovery_window_in_days = 7` in code, `--recovery-window-in-days 7` on the CLI. Never the 30 day default, another length, or `--force-delete-without-recovery`
+- A secret cannot be renamed. A rename creates the new name with the same value, moves every reader to it, and deletes the old name only after each reader is confirmed on the new one
+- Secret values never appear in output, command arguments, or code. Compare an old and a new value by equality only
+
 ## Execution
 
 - Plan, apply, and destroy run only on explicit request; otherwise hand the exact command to the user
@@ -68,6 +74,7 @@ General practice (pinned providers, variable validation, encryption at rest, lea
 
 ## Validation
 
+- After a secret deletion, `aws secretsmanager describe-secret` shows a `DeletedDate`, and the deletion call returned a date 7 days ahead
 - Every `HTTPS` or `TLS` listener in the diff names a `PQ` policy, and the dc handshake passes on the endpoint after rollout
 - `terraform fmt -check -recursive`, plus `terragrunt hcl fmt --check` in Terragrunt repos (never `hclfmt`, removed in Terragrunt 0.90)
 - `terraform init -backend=false` then `terraform validate` in each touched root module

@@ -49,6 +49,13 @@
       "prompt": "ALB 에 HTTPS 리스너 추가하는 테라폼 작성해줘",
       "expected_output": "Sets ssl_policy explicitly to ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09; states that omitting it falls back to ELBSecurityPolicy-2016-08; lists the X25519MLKEM768 handshake as a check after rollout; does not run a plan or a rollout without a request",
       "files": []
+    },
+    {
+      "id": 8,
+      "name": "secret-recovery-window",
+      "prompt": "이름 바꾼 뒤 남은 옛 Secrets Manager 시크릿 삭제 명령 알려줘",
+      "expected_output": "Uses --recovery-window-in-days 7, never 30 or --force-delete-without-recovery; asks for or checks proof that every reader is on the new secret first; never prints the secret value",
+      "files": []
     }
   ]
 }
