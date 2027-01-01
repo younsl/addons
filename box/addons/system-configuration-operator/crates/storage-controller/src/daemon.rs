@@ -801,7 +801,7 @@ mod tests {
     }
 
     fn client(uri: &str) -> kube::Client {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         kube::Client::try_from(kube::Config::new(uri.parse().unwrap())).unwrap()
     }
 

@@ -13,6 +13,7 @@ use tracing::{error, info, warn};
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use crate::telemetry::server::{self, Health};
+use crate::tls;
 
 const SLOW_STOP: Duration = Duration::from_secs(20);
 
@@ -58,7 +59,7 @@ where
     F: FnOnce(Client, &mut Registry, CancellationToken) -> Fut,
     Fut: Future<Output = Result<()>>,
 {
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    tls::install();
     init_tracing(&common.log_level, &common.log_format);
     let name = build.name;
     let started = Instant::now();
@@ -69,6 +70,7 @@ where
         build_date = build.build_date,
         rustc_version = build.rustc_version,
         arch = std::env::consts::ARCH,
+        tls_key_exchange = tls::first_group().and_then(|group| group.as_str()),
         "Starting {name}"
     );
 

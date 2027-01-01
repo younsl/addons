@@ -356,7 +356,7 @@ mod tests {
         for binding in bindings {
             writer.apply_watcher_event(&Event::Apply(binding));
         }
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         let server = MockServer::start().await;
         let config = kube::Config::new(server.uri().parse().unwrap());
         let ctx = Arc::new(Context {

@@ -475,7 +475,7 @@ spec:
     }
 
     fn client(server: &MockServer) -> Client {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         Client::try_from(kube::Config::new(server.uri().parse().unwrap())).unwrap()
     }
 

@@ -11,6 +11,7 @@ Fewer API calls, and logs that name what stopped, stalled, or failed to grow. No
 - Logs that explain why a component stopped: the signal and uptime of a normal stop, and an ERROR for a stop without a signal, a lost leader lease, a failed HTTP server, and a panic, which is now a JSON line. See [Logs](docs/logs.md).
 - A watchdog in every component logs an ERROR when a loop hangs or no longer runs, and again when it recovers.
 - A failed root volume growth logs its volume, stage, sizes, usage, and what is left behind. A failed or unfinished PersistentVolumeClaim growth, and an autoscaler that lost its target or metric, log an ERROR.
+- Every HTTPS client of the three components is tested to offer the post-quantum key exchange X25519MLKEM768 first, and the `Starting` log line shows it as `tls_key_exchange`. See [Security](docs/security.md#post-quantum-tls).
 
 ### Changed
 

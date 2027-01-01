@@ -18,7 +18,7 @@ pub async fn start() {
     let cli = StorageCli::parse();
     let (args, leader) = (cli.storage, cli.leader);
     if let Some(command) = cli.command {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         if let Err(e) = run_command(command, &args.config).await {
             eprintln!("{e:#}");
             std::process::exit(1);

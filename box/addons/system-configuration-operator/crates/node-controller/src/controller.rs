@@ -397,7 +397,7 @@ mod tests {
     const EVENTS_PATH: &str = "/apis/events.k8s.io/v1/namespaces/default/events";
 
     fn context(server: &MockServer) -> Arc<Context> {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         let config = kube::Config::new(server.uri().parse().unwrap());
         let client = Client::try_from(config).unwrap();
         Arc::new(Context {

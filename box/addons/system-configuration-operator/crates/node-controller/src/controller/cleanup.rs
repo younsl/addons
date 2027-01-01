@@ -103,7 +103,7 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     fn context(server: &MockServer) -> Context {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        system_configuration_common::tls::install();
         let config = kube::Config::new(server.uri().parse().unwrap());
         let client = Client::try_from(config).unwrap();
         Context {

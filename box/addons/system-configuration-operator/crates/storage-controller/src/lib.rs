@@ -23,6 +23,8 @@ mod grafana;
 mod humanize;
 mod k8s;
 mod observability;
+#[cfg(test)]
+mod post_quantum;
 mod promql;
 mod pvscan;
 mod recstore;

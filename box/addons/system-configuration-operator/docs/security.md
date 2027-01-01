@@ -39,6 +39,20 @@ Granted only when `controllers` names them.
 
 A link that another account owns fails the rule. A race on a parent directory that the account can rename is not closed. Prefer root-owned paths, and treat rules under a home directory as best effort.
 
+## Post-quantum TLS
+
+Every HTTPS connection the three components open offers the hybrid key exchange `X25519MLKEM768` first in TLS 1.3. No setting turns it off. A server without it picks a classical group from the same offer, so the connection still works.
+
+| Connection | Component |
+| --- | --- |
+| Kubernetes API | All |
+| AWS APIs (EC2, SSM, and the credential calls) | Storage controller |
+| Prometheus, Alertmanager, and Grafana, when their URL is `https` | Storage controller |
+
+The server decides the result, so the load balancer or gateway in front of it must support the hybrid too. Check one with `curl -sSko /dev/null --tlsv1.3 --curves X25519MLKEM768 https://<host>`, where exit code 35 means that it stays classical. The health and metrics port serves plain HTTP inside the cluster.
+
+The `Starting <name>` log line shows the preferred group as `tls_key_exchange`.
+
 ## What the operator does not do
 
 - The agent runs no host command unless `agent.allowScripts` is on, and follows no link out of the host mount.

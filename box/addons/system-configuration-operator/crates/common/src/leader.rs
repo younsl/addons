@@ -371,7 +371,7 @@ mod tests {
     }
 
     fn elector(server: &MockServer) -> Elector {
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        crate::tls::install();
         let config = kube::Config::new(server.uri().parse().unwrap());
         Elector::new(Client::try_from(config).unwrap(), settings())
     }

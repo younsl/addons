@@ -13,6 +13,9 @@ publish = false
 name = "system_configuration_common"
 path = "src/lib.rs"
 
+[features]
+testing = []
+
 [dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "signal", "net", "time"] }
 tokio-util.workspace = true
