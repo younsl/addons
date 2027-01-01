@@ -2,18 +2,6 @@
 
 This guide explains how an Alertmanager notification becomes an analysis in the alert's Slack thread, and how the prompt the agent sees is put together. It is for operators deciding between the `lookup` and `post` modes or debugging a reply that landed in the wrong place.
 
-## Features
-
-- **Threaded analysis**: Replies under the alert Alertmanager already posted, matched on the alert fingerprint. `post` mode publishes the alert itself.
-- **Multi-agent routing**: An alert label sends each category to its own specialised agent.
-- **Mention invocation**: `@bot` inside a thread runs the agent again, with the A2A session kept per thread.
-- **Policy routing**: `AgentAccessPolicy` objects route channels and alert labels to agents, like Gateway API routes, and decide who may invoke them.
-- **Weighted rollout**: `agentRefs` weights split new threads across Agent versions, like Gateway API `backendRefs`.
-- **Side by side answers**: `agentSelection: All` has every Agent answer the same mention or alert in one thread, for example to compare models.
-- **Cost bounds**: Severity filter, group deduplication, concurrency limits, and task cancellation on deadline.
-- **Observability**: Prometheus metrics for every stage, plus ServiceMonitor and PrometheusRule in the chart.
-- **Small footprint**: Static musl binary on scratch, with outbound Socket Mode only and no inbound Slack endpoint.
-
 ## Alert flow
 
 Alertmanager keeps posting alerts through its own `slack_configs`. The gateway receives the same notification as a webhook, investigates it, and replies in that alert's thread.

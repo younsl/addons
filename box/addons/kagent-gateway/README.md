@@ -9,6 +9,19 @@ Receives Alertmanager webhooks, asks a [kagent](https://kagent.dev) agent to inv
 
 ![kagent-gateway architecture](docs/assets/architecture.svg)
 
+## Features
+
+- **[Threaded analysis](docs/how-it-works.md#alert-flow)**: Replies under the alert Alertmanager already posted, matched on the alert fingerprint, or publishes the alert itself in post mode
+- **[Mention invocation](docs/mention-invocation.md)**: Mentioning the bot inside a thread runs the agent again, with one A2A session kept per thread
+- **[Live status](docs/designs/slack-status-indicator.md)**: Slack's typing indicator shows the agent's progress and the tool it is running
+- **[Native tables](docs/agent-expectations.md)**: A markdown table in the answer renders as a Slack table
+- **[Policy routing](docs/access-policy.md)**: AgentAccessPolicy objects route channels and alert labels to agents, like Gateway API routes, and decide who may invoke them
+- **[Weighted rollout](docs/access-policy.md#weights)**: Weights split new threads across Agent versions
+- **[Side by side answers](docs/access-policy.md#answering-with-every-agent)**: Several Agents answer the same mention or alert in one thread, for example to compare models
+- **[Cost bounds](docs/configuration.md#analysis-policy)**: Severity filter, group deduplication, concurrency limits, and task cancellation on deadline
+- **[Observability](docs/metrics.md)**: Prometheus metrics for every stage, plus ServiceMonitor and PrometheusRule in the chart
+- **Small footprint**: Static musl binary on a scratch image, with outbound Socket Mode only and no inbound Slack endpoint
+
 ## Install
 
 Create a Secret holding the Slack tokens first (see [Installation](docs/installation.md#slack-secret)), then install the chart:
@@ -23,7 +36,7 @@ helm install kagent-gateway \
 
 ## Documentation
 
-- [How it works](docs/how-it-works.md): features, the alert flow, and how the prompt is assembled
+- [How it works](docs/how-it-works.md): the alert flow, the reply footer, and how the prompt is assembled
 - [Installation](docs/installation.md): Slack Secret, chart install, and what to enable next
 - [Slack app](docs/slack-app.md): tokens, bot scopes, Socket Mode, and channel membership
 - [Alertmanager](docs/alertmanager.md): receiver configuration for each parent mode

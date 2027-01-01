@@ -17,7 +17,7 @@ Polls the [AWS Health API](https://docs.aws.amazon.com/health/latest/ug/health-a
 - **High availability**: Optional Lease-based leader election, so two or more replicas run without posting the same event twice
 - **In-process filtering**: Allow and deny by event type category, service code, region, and `SERVICE/EVENT_TYPE_CODE` pair
 - **Scheduled reminders**: Fires reminders at configurable offsets before a scheduled event starts
-- **Kubernetes Events**: Emits a Kubernetes Event per alarm on its own Pod, alongside Slack
+- **[Kubernetes Events](https://kubernetes.io/docs/reference/kubernetes-api/events/event-v1/)**: Emits a Kubernetes Event per alarm on its own Pod, alongside Slack
 - **Interactive send**: The `send` subcommand picks recent events and forwards them on demand
 - **Scratch image**: Static musl binary for linux/amd64 and linux/arm64, runs as non-root
 
