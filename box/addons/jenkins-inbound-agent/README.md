@@ -1,5 +1,7 @@
 # jenkins-inbound-agent
 
+[![Maturity](https://img.shields.io/badge/maturity-graduated-black?style=flat-square&logo=semver&logoColor=white)](../README.md#maturity)
+
 [Jenkins inbound agent](https://github.com/jenkinsci/docker-agent) image with sshpass, [AWS CLI v2](https://github.com/aws/aws-cli), and [Amazon Corretto](https://aws.amazon.com/corretto/) 11, 17, and 21 baked in.
 
 Batch jobs can copy to S3, run sshpass based steps, and pick a JDK per build without installing anything at runtime.

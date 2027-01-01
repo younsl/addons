@@ -1,5 +1,6 @@
 # aurora-database-insights-exporter
 
+[![Maturity](https://img.shields.io/badge/maturity-incubating-black?style=flat-square&logo=semver&logoColor=white)](../README.md#maturity)
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-aurora--database--insights--exporter-black?style=flat-square&logo=docker&logoColor=white)](https://github.com/younsl/addons/pkgs/container/aurora-database-insights-exporter)
 [![Helm Chart](https://img.shields.io/badge/ghcr.io-charts%2Faurora--database--insights--exporter-black?style=flat-square&logo=helm&logoColor=white)](https://github.com/younsl/addons/pkgs/container/charts%2Faurora-database-insights-exporter)
 [![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
