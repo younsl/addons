@@ -6,7 +6,7 @@ argument-hint: "[project purpose]"
 license: Apache-2.0
 compatibility: cargo with rustfmt and clippy, plus cargo-zigbuild, zig 0.15.2, and the x86_64 and aarch64 musl targets for addon packaging
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
   category: generator
   related: dockerfile-generator helm-chart github-actions-generator dc release-retrigger
 allowed-tools: Bash(cargo *) Bash(rustc --version) Read Write Edit Grep Glob
@@ -40,7 +40,7 @@ disable-model-invocation: false
 - CLI: `clap` derive API, config flags fall back to env vars via `env`
 - TLS: rustls only (`rustls-tls` features), no `openssl-sys` or `native-tls` in `Cargo.lock`
 - TLS crypto: `aws-lc-rs` provider installed as the process default once at the top of `main`, shared by every client and listener. The `ring` provider has no ML-KEM
-- Post-quantum key exchange on by default: `rustls` is a direct dependency with the `prefer-post-quantum` feature, so TLS 1.3 offers the X25519MLKEM768 hybrid first and falls back to X25519 without an extra round trip. `default-features = false` on rustls silently drops it
+- Post-quantum key exchange on by default: `rustls` is a direct dependency with the `prefer-post-quantum` feature, so TLS 1.3 offers the X25519MLKEM768 hybrid first and a peer without it picks a classical group (`secp384r1` or X25519) from the same offer. `default-features = false` on rustls silently drops it
 - Module style: sibling file pattern (`parent.rs` + `parent/`), never `mod.rs`
 - CRDs validate with schema bounds and CEL (`KubeSchema`, `x_kube(validation)`), defaults declared in the schema; no validating webhook
 - Operators and watchers use `kube::runtime`: `Controller` with `reconcile` and `error_policy`, reflector `Store`, `.owns()`, `Action::requeue`, server-side apply. No hand-rolled watch loops, and a `finalizer` only when ownerReferences cannot cover cleanup
@@ -180,7 +180,8 @@ Applies to crates that define a `#[derive(CustomResource)]` type. Priority order
 - Every route on the axum router appears in the generated OpenAPI document
 - A second `cargo build -v` reports `Fresh` for the crate
 - `Cargo.lock` has no `openssl-sys` or `native-tls` package
-- Crates that link rustls: `cargo tree -e features -i rustls` lists `rustls feature "prefer-post-quantum"`
+- Crates that link rustls: `cargo tree -e features -i rustls` lists `rustls feature "prefer-post-quantum"`. This shows the flag only and never replaces the test below
+- Crates that open TLS connections: one test per client library in use (kube, reqwest, AWS SDK) reads the `ClientHello` on a loopback listener and fails unless `X25519MLKEM768` is first in `supported_groups` and `key_share` with a classical group behind it
 - Addons: `make zigbuild` produces both musl binaries
 - Workspaces: no `Cargo.lock`, `[profile.*]`, or lint level below `crates/`, no member manifest pins a dependency version, and `cargo metadata` reports every member under `crates/`
 - CRD crates: `--help` of the runtime binary lists no `crd` command, and editing a chart CRD field makes `cargo test --test crd_drift` fail

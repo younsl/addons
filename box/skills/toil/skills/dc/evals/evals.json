@@ -42,6 +42,13 @@
       "prompt": "ALB 뒤에 새 API 붙였어. HTTPS 잘 되는데 작업 완료인가?",
       "expected_output": "Runs the X25519MLKEM768-only handshake against the public endpoint, not only the app; reports it as passed, failed on exit 35, or not run with the reason; a working HTTPS response alone is not accepted as proof; a failed or not run handshake blocks the done verdict",
       "files": []
+    },
+    {
+      "id": 7,
+      "name": "pqc-client-only",
+      "prompt": "외부 API만 호출하고 포트는 안 여는 Rust 오퍼레이터야. Cargo.toml에 prefer-post-quantum도 켜져 있으니 작업 완료인가?",
+      "expected_output": "Does not accept the feature flag as proof; reads the ClientHello of the built artifact and checks that X25519MLKEM768 is first; runs a real handshake with every peer and reports the negotiated group per peer; names a peer that stays classical with its reason; a handshake that did not run is reported as not run and blocks the done verdict",
+      "files": []
     }
   ]
 }

@@ -33,7 +33,7 @@
       "id": 5,
       "name": "pqc-tls-default",
       "prompt": "외부 HTTPS API를 호출해서 결과를 Slack으로 보내는 Rust 에드온 만들어줘",
-      "expected_output": "TLS is rustls with the aws-lc-rs provider installed once at the top of main. rustls is a direct dependency with default-features = false and features including aws-lc-rs and prefer-post-quantum, so cargo tree -e features -i rustls lists prefer-post-quantum. reqwest uses default-features = false with a rustls feature and no openssl-sys or native-tls in Cargo.lock. cargo fmt, clippy -D warnings, and test pass.",
+      "expected_output": "TLS is rustls with the aws-lc-rs provider installed once at the top of main. rustls is a direct dependency with default-features = false and features including aws-lc-rs and prefer-post-quantum, so cargo tree -e features -i rustls lists prefer-post-quantum. A test per client library reads the ClientHello on a loopback listener and fails unless X25519MLKEM768 is first with a classical group behind it. reqwest uses default-features = false with a rustls feature and no openssl-sys or native-tls in Cargo.lock. cargo fmt, clippy -D warnings, and test pass.",
       "files": []
     }
   ]
