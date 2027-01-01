@@ -1,5 +1,7 @@
 # vlt
 
+[![App version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyounsl%2Faddons%2Fmain%2Fbox%2Fcli%2Fvlt%2FCargo.toml&query=%24.package.version&prefix=v&label=app%20version&style=flat-square&color=black)](https://github.com/younsl/addons/tree/main/box/cli/vlt/dist)
+
 Local-first password manager with a TUI and a CLI. Black/white with a yellow accent.
 
 ```bash

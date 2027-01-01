@@ -1,5 +1,6 @@
 # ij
 
+[![App version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyounsl%2Faddons%2Fmain%2Fbox%2Fcli%2Fij%2FCargo.toml&query=%24.package.version&prefix=v&label=app%20version&style=flat-square&color=black)](https://github.com/younsl/addons/tree/main/box/cli/ij/dist)
 [![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GitHub license](https://img.shields.io/github/license/younsl/addons?style=flat-square&color=black)](https://github.com/younsl/addons/blob/main/LICENSE)
 
