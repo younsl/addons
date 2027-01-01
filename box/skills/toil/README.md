@@ -12,6 +12,7 @@ A skill holds only what the model cannot know by itself: conventions, site value
 - **Code:** go-generator, rust-generator, web-ui, mcp-server
 - **Observe:** promql-generator, falco-rules
 - **Maintain:** disk-cleanup, unfork, superset-password-reset
+- **Review:** performance-review
 
 How they work, in pictures: [disk-cleanup](docs/disk-cleanup.md), [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
 

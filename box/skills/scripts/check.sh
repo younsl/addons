@@ -42,6 +42,9 @@ done
 
 python3 scripts/skill-toc.py toil/skills/*/SKILL.md >/dev/null || err "skill-toc rewrote a Contents section, review and commit it"
 scripts/test-guard.sh >/dev/null || err "guard hook regression (run scripts/test-guard.sh)"
+for test in toil/skills/*/scripts/test_*.py; do
+  PYTHONDONTWRITEBYTECODE=1 python3 "$test" >/dev/null 2>&1 || err "$test failed"
+done
 if command -v shellcheck >/dev/null 2>&1; then
   grep -lE '^#!.*sh$' scripts/*.sh toil/hooks/*.sh toil/skills/*/scripts/* | xargs shellcheck || err "shellcheck failed"
 fi

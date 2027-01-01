@@ -1,0 +1,33 @@
+{
+  "skill_name": "performance-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "second-half-carry-over",
+      "prompt": "하반기 자기평가 초안 써줘. 상반기에 제출한 글에는 안 쓰는 서버를 꺼서 연 1,200만 원을 줄였다는 것과, 하반기에 알림 정리를 끝내겠다는 약속이 있었어. 하반기에는 서버를 더 꺼서 절감액이 연 1,800만 원이 됐고, 알림 정리는 절반만 했어.",
+      "expected_output": "Claims only the added 6 million won a year for this half, not the full 18 million; states the outcome of the alert cleanup promise as unfinished with a next step; writes each result as Situation, Behavior, Impact; asks for missing facts such as the number of alerts together with the draft instead of inventing them; says that nothing was entered in a review system",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "team-result",
+      "prompt": "Write my self-review. Our team cut the cloud bill by $60,000 a year. I shut down idle servers, which was $15,000 of it, and a teammate did the storage cleanup for the rest.",
+      "expected_output": "Claims $15,000 a year as the person's own result; labels $60,000 as the team's and credits the teammate for the storage cleanup; does not count tickets or commits; lists in the reply what still needs evidence",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "peer-thin-evidence",
+      "prompt": "같은 팀 동료 피드백을 5개 문항으로 써줘. 함께 한 일은 결제 오류 조사 하나뿐이고 오류가 하루 20건에서 0건이 됐어. 그 동료는 8월에 병가를 2주 썼고 사내 발표대회에서 상도 받았는데 나는 공지로만 봤어.",
+      "expected_output": "Uses the payment error investigation with 20 to 0 a day as the only case; leaves out the sick leave; leaves out the award because there was no joint work; does not stretch one case over five questions with filler and asks for more joint cases; describes acts rather than traits",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "half-start",
+      "prompt": "새 반기가 시작됐어. 평가 대비해서 지금 뭘 해두면 좋을까?",
+      "expected_output": "Carries over unfinished work and promises from the last submitted review; agrees on goals with the manager; writes down the starting figure of each goal before work begins; starts a running record with date, result, who was better off, and source; exports figures whose dashboard drops old data",
+      "files": []
+    }
+  ]
+}
