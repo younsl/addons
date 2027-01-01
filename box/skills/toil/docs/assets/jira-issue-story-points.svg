@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#141414"/></pattern>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a1a1a1"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3291ff"/></marker>
+</defs>
+<rect width="1200" height="560" fill="#000"/><rect width="1200" height="560" fill="url(#grid)"/>
+<text x="40" y="58" font-size="26" fill="#fff" font-weight="700" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP comes from active time, not from the size of the change</text>
+<rect x="1046" y="24" width="124" height="30" rx="15" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="1108" y="44" font-size="14" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Story points</text>
+<text x="40" y="118" font-size="15" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ONE SESSION, 6.4 HOURS FROM START TO END</text>
+<rect x="42" y="140" width="146" height="64" rx="6" fill="#3291ff" stroke="#3291ff"/>
+<rect x="192" y="140" width="116" height="64" rx="6" fill="none" stroke="#4d4d4d" stroke-dasharray="5 5"/>
+<rect x="312" y="140" width="86" height="64" rx="6" fill="#3291ff" stroke="#3291ff"/>
+<rect x="402" y="140" width="166" height="64" rx="6" fill="#1f1f1f" stroke="#4d4d4d"/>
+<rect x="572" y="140" width="126" height="64" rx="6" fill="#3291ff" stroke="#3291ff"/>
+<rect x="702" y="140" width="206" height="64" rx="6" fill="none" stroke="#4d4d4d" stroke-dasharray="5 5"/>
+<rect x="912" y="140" width="136" height="64" rx="6" fill="#3291ff" stroke="#3291ff"/>
+<rect x="1052" y="140" width="106" height="64" rx="6" fill="#1f1f1f" stroke="#4d4d4d"/>
+<rect x="40" y="228" width="18" height="18" rx="4" fill="#3291ff" stroke="#3291ff"/>
+<text x="68" y="243" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Turns that name this work</text>
+<rect x="330" y="228" width="18" height="18" rx="4" fill="#1f1f1f" stroke="#4d4d4d"/>
+<text x="358" y="243" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Other work</text>
+<rect x="500" y="228" width="18" height="18" rx="4" fill="none" stroke="#4d4d4d" stroke-dasharray="4 3"/>
+<text x="528" y="243" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Pause over 5 minutes</text>
+<rect x="40" y="290" width="300" height="100" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="58" y="318" font-size="13" fill="#3291ff" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ADD UP THE BLUE PARTS</text>
+<text x="58" y="346" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">2.9 hours</text>
+<rect x="450" y="290" width="300" height="100" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="468" y="318" font-size="13" fill="#707070" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">8 HOURS = SP 1</text>
+<text x="468" y="346" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Take the lower step</text>
+<rect x="860" y="290" width="300" height="100" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="878" y="318" font-size="13" fill="#3291ff" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">RESULT</text>
+<text x="878" y="346" font-size="20" fill="#fff" font-weight="600" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 0.25</text>
+<path d="M340 340L446 340" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<path d="M750 340L856 340" stroke="#a1a1a1" stroke-width="2" fill="none" marker-end="url(#w)"/>
+<rect x="40" y="430" width="216" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="148" y="464" font-size="20" fill="#fff" font-weight="600" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 0.062</text>
+<text x="148" y="492" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">up to 30 min</text>
+<rect x="266" y="430" width="216" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="374" y="464" font-size="20" fill="#fff" font-weight="600" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 0.125</text>
+<text x="374" y="492" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">1 hour</text>
+<rect x="492" y="430" width="216" height="80" rx="10" fill="#0a0a0a" stroke="#3291ff"/>
+<text x="600" y="464" font-size="20" fill="#fff" font-weight="600" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 0.25</text>
+<text x="600" y="492" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">2 hours</text>
+<rect x="718" y="430" width="216" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="826" y="464" font-size="20" fill="#fff" font-weight="600" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 0.5</text>
+<text x="826" y="492" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">4 hours</text>
+<rect x="944" y="430" width="216" height="80" rx="10" fill="#0a0a0a" stroke="#2e2e2e"/>
+<text x="1052" y="464" font-size="20" fill="#fff" font-weight="600" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SP 1</text>
+<text x="1052" y="492" font-size="17" fill="#a1a1a1" font-weight="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">8 hours</text>
+</svg>
