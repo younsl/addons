@@ -4,9 +4,7 @@ system-configuration-operator (SCO) is a set of controllers that each do one job
 
 The chart runs these parts as separate workloads, split by responsibility. Node configuration has a Deployment and an agent DaemonSet, and storage has a Deployment of its own. They share no image, no permission, no leader, and no configuration.
 
-<p align="center"><img src="assets/workloads.png" alt="Each Deployment has its own image and its own identity" width="760"></p>
-
-Diagram source: [workloads.svg](assets/workloads.svg)
+<p align="center"><a href="assets/workloads.svg"><img src="assets/workloads.png" alt="Each controller serves its own custom resources" width="760"></a></p>
 
 This page describes the components, where they keep their state, and the path a change takes through them. To choose what runs, refer to [Choose the controllers](installation.md#choose-the-controllers).
 
@@ -83,9 +81,7 @@ status:
 
 ## Node configuration path
 
-<p align="center"><img src="assets/kubernetes-architecture.png" alt="Node configuration on Kubernetes" width="760"></p>
-
-Diagram source: [kubernetes-architecture.svg](assets/kubernetes-architecture.svg)
+<p align="center"><a href="assets/kubernetes-architecture.svg"><img src="assets/kubernetes-architecture.png" alt="Node configuration on Kubernetes" width="760"></a></p>
 
 On a high level, the path of a NodeConfiguration works as follows:
 
@@ -105,9 +101,7 @@ Root volumes and claims take different paths, because only a claim has a CSI dri
 
 ### Root volumes
 
-<p align="center"><img src="assets/volume-path.png" alt="A root volume grows first, and its filesystem follows over SSM" width="760"></p>
-
-Diagram source: [volume-path.svg](assets/volume-path.svg)
+<p align="center"><a href="assets/volume-path.svg"><img src="assets/volume-path.png" alt="A root volume grows first, and its filesystem follows over SSM" width="760"></a></p>
 
 On a high level, the path of a root volume works as follows:
 

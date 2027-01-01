@@ -2,9 +2,7 @@
 
 Node configuration runs in two images. The node controller (system-configuration-operator) is a Deployment that decides which node applies which revision. The agent (system-configuration-agent) is a single DaemonSet that the controller creates, with one pod per targeted node, and that one pod applies every NodeConfiguration assigned to its node.
 
-<p align="center"><img src="assets/architecture.png" alt="system-configuration-operator architecture" width="760"></p>
-
-Diagram source: [architecture.svg](assets/architecture.svg)
+<p align="center"><a href="assets/architecture.svg"><img src="assets/architecture.png" alt="system-configuration-operator architecture" width="760"></a></p>
 
 Where the two run, and how they relate to the [storage controllers](storage/overview.md), is in [Architecture](architecture.md).
 

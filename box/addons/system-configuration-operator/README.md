@@ -11,9 +11,7 @@ system-configuration-operator (SCO) is a [Kubernetes operator](https://kubernete
 
 Each responsibility runs in its own pods with its own permissions. The storage controller calls the AWS and Kubernetes APIs, and the node controller works through an agent on each node.
 
-<p align="center"><img src="docs/assets/overview.png" alt="Storage and node configuration run apart, each with its own controller" width="760"></p>
-
-Diagram source: [overview.svg](docs/assets/overview.svg)
+<p align="center"><a href="docs/assets/workloads.svg"><img src="docs/assets/workloads.png" alt="Each controller serves its own custom resources" width="760"></a></p>
 
 Components, state, and the path of a change are in [Architecture](docs/architecture.md).
 
