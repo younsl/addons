@@ -14,6 +14,7 @@ use std::sync::{Arc, OnceLock};
 use tracing::{debug, info};
 
 mod escape;
+mod session_id;
 
 /// Errors raised while running a PTY-backed session.
 #[derive(Debug, thiserror::Error)]
@@ -31,6 +32,16 @@ pub enum PtyError {
 }
 
 type Result<T> = std::result::Result<T, PtyError>;
+
+/// How a session ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SessionEnd {
+    Closed,
+    /// Cut off by the escape sequence, which leaves the session open on the AWS side.
+    Escaped {
+        session_id: Option<String>,
+    },
+}
 
 /// Flags shared with the process-wide signal handlers.
 struct SessionSignals {
@@ -59,7 +70,7 @@ fn session_signals() -> &'static SessionSignals {
 }
 
 /// Connect to SSM session with PTY and escape sequence detection.
-pub fn connect_with_pty(cmd: &Command) -> Result<()> {
+pub fn connect_with_pty(cmd: &Command) -> Result<SessionEnd> {
     let (pty, pts) = pty_process::blocking::open().map_err(PtyError::Open)?;
 
     let stdin = std::io::stdin();
@@ -124,8 +135,14 @@ fn copy_window_size(stdin: &Stdin, pty: &Pty) -> Option<(u16, u16)> {
     Some((ws.ws_col, ws.ws_row))
 }
 
-fn run_io_loop(pty: &Pty, child: &mut Child, stdin: &Stdin, winch: &AtomicBool) -> Result<()> {
+fn run_io_loop(
+    pty: &Pty,
+    child: &mut Child,
+    stdin: &Stdin,
+    winch: &AtomicBool,
+) -> Result<SessionEnd> {
     let mut detector = escape::EscapeDetector::new();
+    let mut session_id = session_id::SessionIdScanner::default();
 
     let mut stdin_buf = [0u8; 8192];
     let mut master_buf = [0u8; 8192];
@@ -172,7 +189,9 @@ fn run_io_loop(pty: &Pty, child: &mut Child, stdin: &Stdin, winch: &AtomicBool) 
                                 );
                                 let _ = child.kill();
                                 let _ = child.wait();
-                                return Ok(());
+                                return Ok(SessionEnd::Escaped {
+                                    session_id: session_id.into_id(),
+                                });
                             }
                         }
                         let _ = master.write_all(&stdin_buf[..n]);
@@ -192,6 +211,7 @@ fn run_io_loop(pty: &Pty, child: &mut Child, stdin: &Stdin, winch: &AtomicBool) 
                 match master.read(&mut master_buf) {
                     Ok(0) => break,
                     Ok(n) => {
+                        session_id.scan(&master_buf[..n]);
                         let _ = std::io::stdout().write_all(&master_buf[..n]);
                         let _ = std::io::stdout().flush();
                     }
@@ -201,5 +221,5 @@ fn run_io_loop(pty: &Pty, child: &mut Child, stdin: &Stdin, winch: &AtomicBool) 
             }
         }
     }
-    Ok(())
+    Ok(SessionEnd::Closed)
 }

@@ -1,6 +1,8 @@
 //! SSM session management with escape sequence support.
 
 use std::process::Command;
+#[cfg(unix)]
+use std::process::Stdio;
 use tracing::debug;
 
 use crate::ec2::Instance;
@@ -129,7 +131,11 @@ impl SessionManager {
 
         #[cfg(unix)]
         {
-            pty::connect_with_pty(&cmd).map_err(|e| Error::Session(e.to_string()))
+            let end = pty::connect_with_pty(&cmd).map_err(|e| Error::Session(e.to_string()))?;
+            if let pty::SessionEnd::Escaped { session_id } = end {
+                self.terminate(instance, session_id.as_deref());
+            }
+            Ok(())
         }
 
         #[cfg(not(unix))]
@@ -146,6 +152,44 @@ impl SessionManager {
             }
             Ok(())
         }
+    }
+
+    /// Close the session on the AWS side, where it would stay open until its idle timeout.
+    #[cfg(unix)]
+    fn terminate(&self, instance: &Instance, session_id: Option<&str>) {
+        let Some(session_id) = session_id else {
+            debug!("No session ID seen, nothing to terminate");
+            return;
+        };
+        let mut cmd = self.terminate_command(instance, session_id);
+        debug!("Executing: {:?}", cmd);
+        let reason = match cmd.stdin(Stdio::null()).output() {
+            Ok(output) if output.status.success() => return,
+            Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            Err(e) => e.to_string(),
+        };
+        eprintln!("Session {session_id} stays open on AWS until its idle timeout: {reason}");
+    }
+
+    /// The escape sequence is for stuck connections, so the call gives up after a few seconds.
+    #[cfg(unix)]
+    fn terminate_command(&self, instance: &Instance, session_id: &str) -> Command {
+        let mut cmd = Command::new("aws");
+        cmd.args([
+            "ssm",
+            "terminate-session",
+            "--session-id",
+            session_id,
+            "--region",
+            instance.region(),
+            "--cli-connect-timeout",
+            "3",
+            "--cli-read-timeout",
+            "5",
+        ])
+        .env("AWS_MAX_ATTEMPTS", "1");
+        self.apply_auth(&mut cmd);
+        cmd
     }
 
     /// Start a port forwarding session via SSM.
@@ -250,6 +294,18 @@ mod tests {
         let args = args(&manager.connect_command(&instance()));
         assert!(args.contains(&"AWS-StartInteractiveCommand".to_string()));
         assert!(args.contains(&r#"{"command":["cd /tmp; bash"]}"#.to_string()));
+    }
+
+    #[test]
+    fn terminating_uses_the_same_region_and_profile_and_gives_up_quickly() {
+        let manager = SessionManager::new(Some("prod".into()), vec![]);
+        let cmd = manager.terminate_command(&instance(), "user-0abc");
+        assert_eq!(
+            args(&cmd).join(" "),
+            "ssm terminate-session --session-id user-0abc --region ap-northeast-2 \
+             --cli-connect-timeout 3 --cli-read-timeout 5 --profile prod"
+        );
+        assert_eq!(env(&cmd, "AWS_MAX_ATTEMPTS").as_deref(), Some("1"));
     }
 
     #[test]

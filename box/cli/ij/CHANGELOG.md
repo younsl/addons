@@ -4,7 +4,7 @@ Notable changes to the ij CLI (the release binaries), newest first. Entries are 
 
 ## 0.2.0 (2027-01-02)
 
-SSM session data is protected by a post-quantum key exchange, as the AWS API calls already were.
+SSM session data is protected by a post-quantum key exchange, as the AWS API calls already were. The binaries were rebuilt at the same version with the Fixed entry below. `ij --version` of the first build prints commit c7ce931.
 
 ### Added
 
@@ -14,6 +14,10 @@ SSM session data is protected by a post-quantum key exchange, as the AWS API cal
 ### Changed
 
 - All dependencies are at their latest compatible releases. New major lines: dialoguer 0.12, dirs 7.0, nix 0.32, signal-hook 0.4, and tabled 0.22. The AWS SDK, tokio, serde_json, anyhow, and thiserror move within their current lines.
+
+### Fixed
+
+- `Enter ~ .` also ends the session on AWS. It used to stay open there until its idle timeout. This needs `ssm:TerminateSession`, and without it ij prints why the session stays open.
 
 ## 0.1.0 (2026-10-11)
 
