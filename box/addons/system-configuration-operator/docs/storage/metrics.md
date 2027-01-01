@@ -31,7 +31,7 @@ root EBS volume when usage crosses a threshold. One full scan is called a
 5. `wait` poll until the modification reaches the `optimizing` state.
 6. `resize` extend the filesystem with `growpart` and `resize2fs`.
 
-The controller serves these metrics at `/metrics` on port 8080 (`http`), next to the [node metrics](../metrics.md), when `--controllers` enables a storage controller. The chart value `podMonitor.enabled` scrapes them. Prometheus
+The storage Deployment serves these metrics at `/metrics` on port 8080 (`http`). The chart value `podMonitor.enabled` scrapes them. Prometheus
 scrapes that endpoint on its own schedule. All metric names share the prefix
 `volume_autoscaler_`.
 

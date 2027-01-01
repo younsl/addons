@@ -9,9 +9,9 @@ system-configuration-operator (SCO) is a [Kubernetes operator](https://kubernete
 
 ## Architecture
 
-One Deployment runs every controller. Volume autoscaling calls the AWS and Kubernetes APIs, and node configuration works through an agent on each node.
+Each responsibility runs in its own pods with its own permissions. The storage controller calls the AWS and Kubernetes APIs, and the node controller works through an agent on each node.
 
-<p align="center"><img src="docs/assets/overview.png" alt="One operator grows volumes and configures nodes from custom resources" width="760"></p>
+<p align="center"><img src="docs/assets/overview.png" alt="Storage and node configuration run apart, each with its own controller" width="760"></p>
 
 Diagram source: [overview.svg](docs/assets/overview.svg)
 

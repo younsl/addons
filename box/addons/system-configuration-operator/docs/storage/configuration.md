@@ -68,9 +68,9 @@ orphanPvcCleanup:                      # deletes unused claims, never a volume; 
 A third environment-injected value applies whenever `metrics.url` is queried:
 `PROMETHEUS_BEARER_TOKEN`, for a gateway that fronts the metrics backend with token
 auth. Like the Grafana token it is never a config-file key, so it stays out of the
-ConfigMap; inject it from a Secret via the chart's `extraEnv`.
+ConfigMap; inject it from a Secret via the chart value `storageController.extraEnv`.
 
-Leader election, logging, and the HTTP port are flags of the operator shared by every controller (chart values `leaderElection` and `logging`), not keys of this file. The retired `leaderElect`, `leaseName`, `logLevel`, `logFormat`, `healthPort`, and `metricsPort` keys are ignored with a warning.
+Leader election, logging, and the HTTP port are flags of the operator with the same settings in both controller Deployments (chart values `leaderElection` and `logging`), not keys of this file. The retired `leaderElect`, `leaseName`, `logLevel`, `logFormat`, `healthPort`, and `metricsPort` keys are ignored with a warning.
 
 Everything the recommender does not list above (the observation quantile, headroom,
 recommendation step, throughput bounds, device matcher, query timeout, [annotation][k8s-annotations]

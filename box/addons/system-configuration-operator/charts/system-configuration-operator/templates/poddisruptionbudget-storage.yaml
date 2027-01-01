@@ -1,0 +1,3 @@
+{{- if and (include "system-configuration-operator.storageEnabled" .) .Values.storageController.podDisruptionBudget.enabled }}
+{{- include "system-configuration-operator.controllerPodDisruptionBudget" (dict "root" . "values" .Values.storageController.podDisruptionBudget "name" (include "system-configuration-operator.storageName" .) "selectorLabels" "system-configuration-operator.storageSelectorLabels") }}
+{{- end }}

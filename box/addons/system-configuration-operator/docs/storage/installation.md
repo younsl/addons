@@ -12,12 +12,13 @@ through [EKS Pod Identity][pod-identity], so the following must already exist:
 2. The [EKS Pod Identity Agent][pod-identity-agent] add-on installed on the
    cluster.
 3. An [EKS Pod Identity association][pod-identity-assoc] that maps the role to
-   the addon's ServiceAccount (`system-configuration-operator` in the `kube-system`
+   the addon's ServiceAccount (`system-configuration-operator-storage` in the `kube-system`
    namespace by default). Create it after the chart is installed, or pre-create
    the ServiceAccount and reuse it.
 
 With Pod Identity the role mapping lives in the association, so no
 `eks.amazonaws.com/role-arn` [annotation][k8s-annotations] is needed on the ServiceAccount.
+With IRSA instead, set it in `storageController.serviceAccount.annotations`.
 
 
 ## IAM
@@ -123,7 +124,7 @@ helm upgrade --install system-configuration-operator \
 | `persistent-volume-claim-autoscaler` | none | needed | needed |
 | `unused-volume-scan` | none | needed | none |
 
-To run only the storage controllers, leave `node-configuration` out. The chart then installs no agent template and no agent RBAC.
+They run in the Deployment `system-configuration-operator-storage`, apart from node configuration, with their pod settings under `storageController`. To run only the storage controllers, leave `node-configuration` out. The chart then installs no agent template and no agent RBAC.
 
 The chart installs every CRD (`crds.install`, kept on uninstall by `crds.keep`). Nothing is resized until an autoscaler targets an instance or a claim, so apply one next, or render them from the `instanceVolumeAutoscalers` and `persistentVolumeClaimAutoscalers` values. See [InstanceVolumeAutoscaler](instance-volume-autoscaler.md) and [PersistentVolumeClaimAutoscaler](persistent-volume-claim-autoscaler.md).
 
@@ -132,7 +133,7 @@ kubectl apply -f examples/storage/instance.yaml
 kubectl get iva
 ```
 
-Health and metrics are served with those of the operator, at `/healthz`, `/readyz`, and `/metrics` on port 8080.
+Health and metrics are served at `/healthz`, `/readyz`, and `/metrics` on port 8080.
 
 See [metrics.md](metrics.md) for the full list of exposed metrics,
 their labels, and example PromQL queries. See
@@ -151,4 +152,4 @@ events on Grafana dashboards.
 
 ## Conclusion
 
-Before the first install, create an IAM role with the policy above, install the EKS Pod Identity Agent, associate the role with the controller ServiceAccount, and make sure every target instance runs the SSM Agent with `AmazonSSMManagedInstanceCore` attached. Then list the controllers in the chart values with `storage.region`, and apply an InstanceVolumeAutoscaler for every instance group to grow. The throughput recommender additionally needs `ec2:DescribeInstanceTypes`, while the protective auto-cordon needs no IAM permission at all.
+Before the first install, create an IAM role with the policy above, install the EKS Pod Identity Agent, associate the role with the ServiceAccount `system-configuration-operator-storage`, and make sure every target instance runs the SSM Agent with `AmazonSSMManagedInstanceCore` attached. Then list the controllers in the chart values with `storage.region`, and apply an InstanceVolumeAutoscaler for every instance group to grow. The throughput recommender additionally needs `ec2:DescribeInstanceTypes`, while the protective auto-cordon needs no IAM permission at all.

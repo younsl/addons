@@ -1,0 +1,13 @@
+{{- if include "system-configuration-operator.storageEnabled" . }}
+{{- if not .Values.storage.region }}
+{{- fail "storage.region is required by the storage controllers" }}
+{{- end }}
+{{- if and (has "persistent-volume-claim-autoscaler" .Values.controllers) (not .Values.storage.metrics.url) }}
+{{- fail "storage.metrics.url is required by the persistent-volume-claim-autoscaler controller" }}
+{{- end }}
+{{- $serviceAccount := include "system-configuration-operator.storageServiceAccountName" . }}
+{{- if and (include "system-configuration-operator.nodeConfigurationEnabled" .) (eq $serviceAccount (include "system-configuration-operator.serviceAccountName" .)) }}
+{{- fail "serviceAccount and storageController.serviceAccount must name different ServiceAccounts, or both controllers hold the permissions of each other" }}
+{{- end }}
+{{- include "system-configuration-operator.controllerDeployment" (dict "root" . "values" .Values.storageController "name" (include "system-configuration-operator.storageName" .) "selectorLabels" "system-configuration-operator.storageSelectorLabels" "serviceAccountName" $serviceAccount "controllers" (without .Values.controllers "node-configuration") "storage" true) }}
+{{- end }}

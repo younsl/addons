@@ -1,84 +1,84 @@
-# -- (string) Overrides the chart name used in resource names and the app.kubernetes.io/name label
+# -- (string) Chart name override
 nameOverride: ""
-# -- (string) Overrides the full generated resource name
+# -- (string) Full name override
 fullnameOverride: ""
 
 crds:
-  # -- (bool) Whether to install CRDs. Set to false if CRDs are managed externally.
+  # -- (bool) Install the CRDs
   install: true
-  # -- (bool) Whether to keep CRDs on chart uninstall.
+  # -- (bool) Keep the CRDs on uninstall
   keep: true
-  # -- (object) Annotations to add to the CRD resources.
+  # -- (object) Annotations
   annotations: {}
-  # -- (object) Additional labels to add to the CRD resources.
+  # -- (object) Labels
   additionalLabels: {}
 
-# -- (list) Controllers to run: `node-configuration`, `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan`. RBAC, the agent, and the storage config follow the enabled ones
+# -- (list) `node-configuration`, and for storage `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan`
 controllers:
   - node-configuration
 
-# -- (int) Number of controller replicas to run. Above 1 requires `leaderElection.enabled`, and the replicas beyond the leader stand by.
+# -- (int) Replicas, above 1 requires leader election
 replicaCount: 1
 
 leaderElection:
-  # -- (bool) Whether a controller replica acts only while it holds a Lease in the release namespace. One replica keeps it on so that two pods never act at once during a rolling update.
+  # -- (bool) Act only while holding a Lease
   enabled: true
-  # -- (int) Seconds a standby waits on a Lease that is not renewed before it takes over.
+  # -- (int) Seconds until an expired Lease is taken over
   leaseDurationSeconds: 15
-  # -- (int) Seconds the leader keeps trying to renew the Lease before it steps down. Must be below `leaseDurationSeconds`.
+  # -- (int) Seconds to retry a renewal, below the duration
   renewDeadlineSeconds: 10
-  # -- (int) Seconds between two attempts to take or renew the Lease. Must be below `renewDeadlineSeconds`.
+  # -- (int) Seconds between attempts, below the deadline
   retryPeriodSeconds: 2
 
 podDisruptionBudget:
-  # -- (bool) Whether to create a PodDisruptionBudget for the controller pods. Leave it off with one replica, or a node drain waits on it.
+  # -- (bool) Create a PodDisruptionBudget, for 2 or more replicas
   enabled: false
-  # -- (int/string) Controller pods that must stay available during a voluntary disruption, as a count or a percentage. When set it replaces `maxUnavailable`.
+  # -- (int/string) Count or percentage, replaces `maxUnavailable`
   minAvailable: ""
-  # -- (int/string) Controller pods that may be unavailable during a voluntary disruption, as a count or a percentage.
+  # -- (int/string) Count or percentage
   maxUnavailable: 1
-  # -- (string) `IfHealthyBudget` evicts an unhealthy pod only while the budget is met. `AlwaysAllow` always evicts it. Empty leaves it unset.
+  # -- (string) `IfHealthyBudget` or `AlwaysAllow`
   unhealthyPodEvictionPolicy: IfHealthyBudget
 
-# -- (int) Number of old ReplicaSets and DaemonSet revisions to retain for rollback.
+# -- (int) Old revisions to keep
 revisionHistoryLimit: 5
 
 image:
-  # -- (string) Container image registry host, prefixed to `repository`. Set empty when `repository` carries the full path.
+  # -- (string) Registry host
   registry: ghcr.io
-  # -- (string) Container image repository path of the controller without registry prefix. The agent has its own image under `agent.image`.
+  # -- (string) Image repository
   repository: younsl/system-configuration-operator
-  # -- (string) Image pull policy of the controller pods.
+  # -- (string) Pull policy
   pullPolicy: IfNotPresent
-  # -- (string) Image tag. Defaults to `.Chart.AppVersion` if empty.
+  # -- (string) Defaults to `appVersion`
   tag: ""
-  # -- (string) Image digest (`sha256:...`). When set, appended to the tag as `tag@digest` and takes precedence.
+  # -- (string) Digest, wins over the tag
   digest: ""
 
-# -- (list) Image pull secrets of the controller and the agent pods.
+# -- (list) Pull secrets of every pod
 imagePullSecrets: []
 
 serviceAccount:
-  # -- (bool) Whether to create the controller ServiceAccount.
+  # -- (bool) Create it
   create: true
-  # -- (object) Annotations to add to the controller ServiceAccount, e.g. an IRSA role ARN for the storage controllers.
+  # -- (object) Annotations
   annotations: {}
-  # -- (string) Controller ServiceAccount name. Defaults to the fullname template if empty.
+  # -- (string) Defaults to the fullname
   name: ""
-  # -- (list) Image pull secrets attached to the controller ServiceAccount, used by every pod that runs as it.
+  # -- (list) Pull secrets
   imagePullSecrets: []
 
 resources:
   limits:
-    # -- (string) Memory limit of the controller.
+    # -- (string) Memory limit
     memory: 128Mi
   requests:
-    # -- (string) CPU request of the controller.
+    # -- (string) CPU request
     cpu: 10m
-    # -- (string) Memory request of the controller.
+    # -- (string) Memory request
     memory: 64Mi
 
-# -- (object) Container security context of the controller.
+# -- (object) Security context
 securityContext:
   runAsNonRoot: true
   runAsUser: 65532
@@ -88,22 +88,22 @@ securityContext:
     drop:
       - ALL
 
-# -- (string) Pod priority class name of the controller. Empty uses the Kubernetes default.
+# -- (string) Priority class
 priorityClassName: ""
-# -- (string) Pod DNS policy of the controller. Empty uses the Kubernetes default (`ClusterFirst`).
+# -- (string) DNS policy
 dnsPolicy: ""
-# -- (object) Pod DNS config of the controller, required when dnsPolicy is `None`.
+# -- (object) DNS config
 dnsConfig: {}
 
-# -- (object) Annotations to add to the controller pod.
+# -- (object) Pod annotations
 podAnnotations: {}
-# -- (object) Node selector for controller pod scheduling.
+# -- (object) Node selector
 nodeSelector: {}
-# -- (list) Tolerations for controller pod scheduling.
+# -- (list) Tolerations
 tolerations: []
-# -- (object) Affinity rules for controller pod scheduling.
+# -- (object) Affinity
 affinity: {}
-# -- (list) Topology spread constraints of the controller pods. Spreading the replicas keeps one node or zone loss from taking the leader and every standby at once.
+# -- (list) Topology spread constraints
 topologySpreadConstraints: []
   # - maxSkew: 1
   #   topologyKey: kubernetes.io/hostname
@@ -111,10 +111,10 @@ topologySpreadConstraints: []
   #   labelSelector:
   #     matchLabels:
   #       app.kubernetes.io/name: system-configuration-operator
-# -- (object) Extra Pod spec fields of the controller, e.g. runtimeClassName. Fields the chart already renders are rejected.
+# -- (object) Extra Pod spec fields
 extraPodSpec: {}
 
-# -- (list) Extra environment variables of the controller, e.g. `PROMETHEUS_BEARER_TOKEN`
+# -- (list) Extra environment variables
 extraEnv: []
   # - name: HTTP_PROXY
   #   value: http://proxy.example.com:3128
@@ -124,56 +124,56 @@ extraEnv: []
   #       name: my-secret
   #       key: token
 
-# -- (list) Extra envFrom sources of the controller
+# -- (list) Extra envFrom sources
 extraEnvFrom: []
   # - secretRef:
   #     name: extra-secret
 
 logging:
-  # -- (string) Log level of the controller and the agent pods: trace, debug, info, warn, error. `RUST_LOG` on the pod overrides it.
+  # -- (string) `trace`, `debug`, `info`, `warn`, or `error`
   level: info
-  # -- (string) Log format: json or text
+  # -- (string) `json` or `text`
   format: json
 
 agent:
   image:
-    # -- (string) Container image registry host of the agent, prefixed to `repository`. Set empty when `repository` carries the full path.
+    # -- (string) Registry host
     registry: ghcr.io
-    # -- (string) Container image repository path of the agent without registry prefix.
+    # -- (string) Image repository
     repository: younsl/system-configuration-agent
-    # -- (string) Image pull policy of the agent pods.
+    # -- (string) Pull policy
     pullPolicy: IfNotPresent
-    # -- (string) Agent image tag. Defaults to `.Chart.AppVersion` if empty. The agent and the controller are released together, so keep both on the same version.
+    # -- (string) Defaults to `appVersion`
     tag: ""
-    # -- (string) Agent image digest (`sha256:...`). When set, appended to the tag as `tag@digest` and takes precedence.
+    # -- (string) Digest, wins over the tag
     digest: ""
   serviceAccount:
-    # -- (bool) Whether to create the ServiceAccount the agent pods run as.
+    # -- (bool) Create it
     create: true
-    # -- (object) Annotations to add to the agent ServiceAccount.
+    # -- (object) Annotations
     annotations: {}
-    # -- (string) Agent ServiceAccount name. Defaults to the fullname template with an `-agent` suffix if empty.
+    # -- (string) Defaults to `<fullname>-agent`
     name: ""
-    # -- (list) Image pull secrets attached to the agent ServiceAccount, used by every pod that runs as it.
+    # -- (list) Pull secrets
     imagePullSecrets: []
   resources:
     limits:
-      # -- (string) Memory limit of the agent.
+      # -- (string) Memory limit
       memory: 64Mi
     requests:
-      # -- (string) CPU request of the agent.
+      # -- (string) CPU request
       cpu: 10m
-      # -- (string) Memory request of the agent.
+      # -- (string) Memory request
       memory: 16Mi
-  # -- (bool) Whether rules with a `script` action may run. It makes the agent pod privileged with the host PID namespace and replaces `agent.securityContext`, because a script runs as root in the host root filesystem. Left off, a script rule fails and every other rule still runs.
+  # -- (bool) Allow `script` rules, makes the agent privileged
   allowScripts: false
-  # -- (list) In-place resize policy of the agent container. The default resizes CPU without a restart and restarts the container on a memory resize.
+  # -- (list) In-place resize policy
   resizePolicy:
     - resourceName: cpu
       restartPolicy: NotRequired
     - resourceName: memory
       restartPolicy: RestartContainer
-  # -- (object) Container security context of the agent, unused when `agent.allowScripts` is on. It writes host files as root, and the three capabilities cover modes and owners of files that belong to other accounts.
+  # -- (object) Security context, unused with `allowScripts`
   securityContext:
     runAsUser: 0
     runAsGroup: 0
@@ -190,71 +190,71 @@ agent:
         - FOWNER
     seccompProfile:
       type: RuntimeDefault
-  # -- (object) Update strategy of the agent DaemonSet itself, used when the image, these settings, or the set of targeted nodes changes. Rule changes roll out per NodeConfiguration instead.
+  # -- (object) DaemonSet update strategy
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 10%
-  # -- (string) Pod priority class name of the agent. Empty uses the Kubernetes default.
+  # -- (string) Priority class
   priorityClassName: ""
-  # -- (string) Pod DNS policy of the agent. Empty uses the Kubernetes default (`ClusterFirst`).
+  # -- (string) DNS policy
   dnsPolicy: ""
-  # -- (object) Pod DNS config of the agent, required when dnsPolicy is `None`.
+  # -- (object) DNS config
   dnsConfig: {}
-  # -- (object) Annotations to add to the agent pods.
+  # -- (object) Pod annotations
   podAnnotations: {}
-  # -- (object) Node selector of the agent pods, on top of the node affinity the controller adds.
+  # -- (object) Node selector
   nodeSelector: {}
-  # -- (object) Extra affinity of the agent pods. The controller sets the required node affinity from the targets of the NodeConfiguration resources and replaces one given here.
+  # -- (object) Affinity, except the node affinity
   affinity: {}
-  # -- (list) Tolerations of the agent pods. The default tolerates every taint so a tainted node is still configured.
+  # -- (list) Tolerations
   tolerations:
     - operator: Exists
-  # -- (object) Extra Pod spec fields of the agent, e.g. runtimeClassName. Fields the chart already renders are rejected.
+  # -- (object) Extra Pod spec fields
   extraPodSpec: {}
   podMonitor:
-    # -- (bool) Whether the controller creates a Prometheus Operator PodMonitor for the agent pods. It is created with the agent DaemonSet and removed with it, and needs the PodMonitor CRD in the cluster.
+    # -- (bool) Create one with the DaemonSet
     enabled: false
-    # -- (string) Scrape interval, e.g. `30s`. Empty uses the default of Prometheus.
+    # -- (string) Scrape interval
     interval: ""
-    # -- (string) Scrape timeout, e.g. `10s`. Empty uses the default of Prometheus.
+    # -- (string) Scrape timeout
     scrapeTimeout: ""
-    # -- (object) Labels to add to the PodMonitor, e.g. the `release` label a Prometheus selects monitors by.
+    # -- (object) Labels
     additionalLabels: {}
-    # -- (list) Relabelings of the scrape target. The default copies the node name onto every series as `node`.
+    # -- (list) Target relabelings
     relabelings:
       - sourceLabels: [__meta_kubernetes_pod_node_name]
         targetLabel: node
-    # -- (list) Relabelings of the scraped samples.
+    # -- (list) Sample relabelings
     metricRelabelings: []
 
 podMonitor:
-  # -- (bool) Whether to create a Prometheus Operator PodMonitor for the controller pods. Needs the PodMonitor CRD in the cluster.
+  # -- (bool) Create one per controller Deployment
   enabled: false
-  # -- (string) Scrape interval, e.g. `30s`. Empty uses the default of Prometheus.
+  # -- (string) Scrape interval
   interval: ""
-  # -- (string) Scrape timeout, e.g. `10s`. Empty uses the default of Prometheus.
+  # -- (string) Scrape timeout
   scrapeTimeout: ""
-  # -- (object) Labels to add to the PodMonitor, e.g. the `release` label a Prometheus selects monitors by.
+  # -- (object) Labels
   additionalLabels: {}
-  # -- (list) Relabelings of the scrape target.
+  # -- (list) Target relabelings
   relabelings: []
-  # -- (list) Relabelings of the scraped samples.
+  # -- (list) Sample relabelings
   metricRelabelings: []
 
 prometheusRule:
-  # -- (bool) Create a PrometheusRule. Needs the metrics scraped, see `podMonitor` and `agent.podMonitor`.
+  # -- (bool) Create a PrometheusRule
   enabled: false
-  # -- (string) PrometheusRule namespace. Empty uses the release namespace.
+  # -- (string) Defaults to the release namespace
   namespace: ""
-  # -- (object) Extra PrometheusRule labels, e.g. the one Prometheus selects rules by.
+  # -- (object) Labels
   additionalLabels: {}
-  # -- (object) PrometheusRule annotations.
+  # -- (object) Annotations
   annotations: {}
-  # -- (list) Rule groups as written. Empty creates no rule.
+  # -- (list) Rule groups
   groups: []
 
-# -- (list) NodeConfiguration custom resources to create. One agent pod per node applies all of them, and a change of the rules of one rolls out under its own strategy.
+# -- (list) NodeConfigurations to create
 nodeConfigurations: []
   # - name: os-hardening
   #   spec:
@@ -330,7 +330,7 @@ nodeConfigurations: []
   #           pattern: '^#?Banner .*'
   #           replacement: Banner /etc/issue.net
 
-# -- (list) InstanceVolumeAutoscalers to render (`name`, `labels`, `annotations`, `spec`). See examples/storage/
+# -- (list) InstanceVolumeAutoscalers to create
 instanceVolumeAutoscalers: []
   # - name: bastion
   #   spec:
@@ -361,7 +361,7 @@ instanceVolumeAutoscalers: []
   #           - type: GiB
   #             value: 50
 
-# -- (list) PersistentVolumeClaimAutoscalers to render, like the above plus `namespace`
+# -- (list) PersistentVolumeClaimAutoscalers to create
 persistentVolumeClaimAutoscalers: []
   # - name: web
   #   namespace: web
@@ -387,82 +387,148 @@ persistentVolumeClaimAutoscalers: []
   #       scaleUp:
   #         cooldownDuration: 30m
 
-# Settings of the storage controllers, used when `controllers` enables one of them.
+# Pod settings of the storage controllers
+storageController:
+  # -- (int) Replicas, above 1 requires leader election
+  replicaCount: 1
+  podDisruptionBudget:
+    # -- (bool) Create a PodDisruptionBudget, for 2 or more replicas
+    enabled: false
+    # -- (int/string) Count or percentage, replaces `maxUnavailable`
+    minAvailable: ""
+    # -- (int/string) Count or percentage
+    maxUnavailable: 1
+    # -- (string) `IfHealthyBudget` or `AlwaysAllow`
+    unhealthyPodEvictionPolicy: IfHealthyBudget
+  serviceAccount:
+    # -- (bool) Create it
+    create: true
+    # -- (object) Annotations, e.g. an IRSA role ARN
+    annotations: {}
+    # -- (string) Defaults to `<fullname>-storage`
+    name: ""
+    # -- (list) Pull secrets
+    imagePullSecrets: []
+  resources:
+    limits:
+      # -- (string) Memory limit
+      memory: 128Mi
+    requests:
+      # -- (string) CPU request
+      cpu: 25m
+      # -- (string) Memory request
+      memory: 64Mi
+  # -- (object) Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  # -- (string) Priority class
+  priorityClassName: ""
+  # -- (string) DNS policy
+  dnsPolicy: ""
+  # -- (object) DNS config
+  dnsConfig: {}
+  # -- (object) Pod annotations
+  podAnnotations: {}
+  # -- (object) Node selector
+  nodeSelector: {}
+  # -- (list) Tolerations
+  tolerations: []
+  # -- (object) Affinity
+  affinity: {}
+  # -- (list) Topology spread constraints
+  topologySpreadConstraints: []
+  # -- (object) Extra Pod spec fields
+  extraPodSpec: {}
+  # -- (list) Extra environment variables, e.g. `PROMETHEUS_BEARER_TOKEN`
+  extraEnv: []
+    # - name: PROMETHEUS_BEARER_TOKEN
+    #   valueFrom:
+    #     secretKeyRef:
+    #       name: prometheus-token
+    #       key: token
+  # -- (list) Extra envFrom sources
+  extraEnvFrom: []
+
+# Settings of the storage controllers
 storage:
-  # -- (string) AWS region. Required by every storage controller
+  # -- (string) AWS region, required
   region: ""
-  # -- (string) InstanceVolumeAutoscaler reconcile interval
+  # -- (string) InstanceVolumeAutoscaler interval
   reconcileInterval: "5m"
-  # -- (string) PersistentVolumeClaimAutoscaler reconcile interval, at least 10s
+  # -- (string) PersistentVolumeClaimAutoscaler interval, at least 10s
   claimReconcileInterval: "1m"
-  # -- (int) Max instances reconciled in parallel
+  # -- (int) Instances reconciled in parallel
   reconcileConcurrency: 10
   # -- (string) SSM command timeout, at least 30s
   ssmCommandTimeout: "5m"
-  # -- (string) SSM and volume modification poll interval
+  # -- (string) SSM and volume poll interval
   ssmPollInterval: "1s"
-  # -- (string) ModifyVolume optimizing-wait timeout
+  # -- (string) ModifyVolume wait timeout
   volumeModifyTimeout: "10m"
-  # -- (bool) Measure and decide only, never modify
+  # -- (bool) Decide only, never modify
   dryRun: false
   alertmanager:
-    # -- (bool) Alert resize outcomes to Alertmanager, requires url
+    # -- (bool) Alert resize outcomes
     enabled: false
     # -- (string) Alertmanager v2 base URL
     url: ""
-    # -- (string) Alertmanager POST timeout
+    # -- (string) POST timeout
     timeout: "5s"
-    # -- (object) Labels added to every alert
+    # -- (object) Labels of every alert
     labels: {}
-    # -- (string) Outcomes to alert: `all`, `success`, or `failure`
+    # -- (string) `all`, `success`, or `failure`
     notifyOn: "success"
-    # -- (string) Dashboard link template with {instance_id} and similar, empty disables
+    # -- (string) Dashboard link template
     dashboardUrl: ""
   grafanaAnnotation:
-    # -- (bool) Annotate resize outcomes in Grafana, requires url and a token
+    # -- (bool) Annotate resize outcomes, requires a token
     enabled: false
     # -- (string) Grafana base URL
     url: "http://grafana.monitoring:3000"
-    # -- (string) Grafana POST timeout
+    # -- (string) POST timeout
     timeout: "5s"
-    # -- (list) Tags added to every annotation
+    # -- (list) Tags of every annotation
     tags:
       - event:ebs-resize
-    # -- (string) Outcomes to annotate: `all`, `success`, or `failure`
+    # -- (string) `all`, `success`, or `failure`
     annotateOn: "all"
-    # -- (string) Grafana token, stored in a generated Secret. Prefer existingSecret
+    # -- (string) Token, prefer `existingSecret`
     apiToken: ""
-    # -- (string) Existing Secret holding the Grafana token
+    # -- (string) Secret with the token
     existingSecret: ""
-    # -- (string) Token key in the Secret
+    # -- (string) Key in the Secret
     existingSecretKey: "token"
   metrics:
-    # -- (string) Prometheus or Mimir base URL. Token auth via `PROMETHEUS_BEARER_TOKEN` in extraEnv
+    # -- (string) Prometheus or Mimir base URL
     url: ""
-    # -- (string) Mimir tenant (`X-Scope-OrgID`), empty for Prometheus
+    # -- (string) Mimir tenant (`X-Scope-OrgID`)
     tenantId: ""
-    # -- (object) Label matchers added to every query
+    # -- (object) Label matchers of every query
     labelSelector: {}
       # cluster: prd
-  # -- (object) Node gp3 throughput recommendations as Node annotations
   throughputRecommendation:
-    # -- (bool) Enable recommendations, requires metrics.url
+    # -- (bool) Recommend gp3 throughput, requires `metrics.url`
     enabled: false
-    # -- (string) Metric label holding the Node name (`node`, or `instance` for a plain node exporter)
+    # -- (string) Metric label with the Node name
     metricNodeNameLabel: "node"
-    # -- (string) Observation window as a Prometheus duration (7d, 12h)
+    # -- (string) Observation window
     lookbackWindow: "7d"
     # -- (string) Recommendation interval
     interval: "30m"
-    # -- (bool) Apply a fresh increase together with a volume growth
+    # -- (bool) Apply an increase with a volume growth
     applyOnResize: true
-  # -- (object) Orphan PVC cleanup: deletes PersistentVolumeClaims the unused volume scan reports, never a PersistentVolume or EBS volume
   orphanPvcCleanup:
-    # -- (bool) Enable deletion, requires the `unused-volume-scan` controller
+    # -- (bool) Delete unused claims, requires `unused-volume-scan`
     enabled: false
-    # -- (string) How long a claim stays unused before it is deleted, at least 24h. Units `m`, `h`, `d`
+    # -- (string) Unused time before deletion, at least 24h
     minUnusedAge: "3d"
-    # -- (list) Unused reasons eligible for deletion: `no_consumer_pod`, `statefulset_scaled_down`, `unbound`
+    # -- (list) Unused reasons eligible for deletion
     reasons:
       - no_consumer_pod
       - statefulset_scaled_down
@@ -472,30 +538,29 @@ storage:
     # -- (list) Namespaces never cleaned up
     excludeNamespaces:
       - kube-system
-    # -- (int) Max claims deleted per hourly scan, 1 to 100
+    # -- (int) Deletions per hourly scan, 1 to 100
     maxDeletionsPerPass: 1
-    # -- (bool) Alert upcoming, deleted, and failed deletions to Alertmanager, requires alertmanager.enabled
+    # -- (bool) Alert deletions, requires `alertmanager.enabled`
     alertEnabled: true
-    # -- (string) Schedule the claim and send the one upcoming alert this long before deletion, at least 1h
+    # -- (string) Lead time of the alert, at least 1h
     alertBefore: "6h"
-    # -- (string) ConfigMap in the release namespace that holds the unused clock and the deadline of every claim. The controller creates it. The default is the name volume-autoscaler used, so its state carries over
+    # -- (string) ConfigMap of the cleanup state
     stateConfigMap: "volume-autoscaler-orphan-pvc"
-    # -- (object) Final snapshot: a Velero Backup of each bound claim that must complete before the claim is deleted
     finalSnapshot:
-      # -- (bool) Take a Velero backup before every deletion, requires Velero with a volume snapshotter
+      # -- (bool) Velero backup before every deletion
       enabled: false
-      # -- (string) Namespace Velero watches for Backup objects. The chart creates a Role and RoleBinding in it
+      # -- (string) Velero namespace
       namespace: "velero"
-      # -- (string) How long Velero keeps the backup and its snapshots, at least 1h. Units `m`, `h`, `d`
+      # -- (string) Backup retention, at least 1h
       ttl: "30d"
-      # -- (string) BackupStorageLocation name, empty uses the Velero default
+      # -- (string) BackupStorageLocation
       storageLocation: ""
-      # -- (list) VolumeSnapshotLocation names, empty uses the Velero defaults
+      # -- (list) VolumeSnapshotLocations
       volumeSnapshotLocations: []
-      # -- (bool) Upload the snapshot data to the backup storage location (CSI snapshot data movement)
+      # -- (bool) Move snapshot data
       snapshotMoveData: false
 
-# -- (list) Additional Kubernetes resources to create alongside the chart.
+# -- (list) Extra Kubernetes resources
 extraObjects: []
   # - apiVersion: v1
   #   kind: ConfigMap

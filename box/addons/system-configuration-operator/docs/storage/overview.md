@@ -1,6 +1,6 @@
 # Storage controllers
 
-The storage controllers of system-configuration-operator grow two kinds of volumes when usage crosses a threshold: the [root filesystem][ebs-extend-fs] (ext2/3/4 or XFS) of **EC2 instances**, declared with an [InstanceVolumeAutoscaler](instance-volume-autoscaler.md), and **PersistentVolumeClaims**, declared with a [PersistentVolumeClaimAutoscaler](persistent-volume-claim-autoscaler.md). They ship in the controller image, and `--controllers` picks which ones a process runs. See [CLI](cli.md#the---controllers-flag).
+The storage controllers of system-configuration-operator grow two kinds of volumes when usage crosses a threshold: the [root filesystem][ebs-extend-fs] (ext2/3/4 or XFS) of **EC2 instances**, declared with an [InstanceVolumeAutoscaler](instance-volume-autoscaler.md), and **PersistentVolumeClaims**, declared with a [PersistentVolumeClaimAutoscaler](persistent-volume-claim-autoscaler.md). They ship in the controller image and run in a Deployment of their own, apart from node configuration. `--controllers` picks which ones a process runs. See [CLI](cli.md#the---controllers-flag).
 
 It works through [SSM Run Command][ssm-run-command] instead of SSH: it measures disk usage on the instance, grows the EBS volume with the EC2 [ModifyVolume][ec2-modifyvolume] API, then extends the filesystem in place. See [How it works](how-it-works.md#ssm-execution-context).
 

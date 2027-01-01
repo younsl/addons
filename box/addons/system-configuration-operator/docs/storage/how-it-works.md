@@ -63,7 +63,7 @@ instances have no Node object, so they keep Pod-side Events only.
 
 ## High availability
 
-The storage controllers share the [Lease][k8s-leases] and the [leader election][k8s-leader-election] of the operator, so extra replicas stand by and only the leader reconciles. This avoids concurrent `ModifyVolume` calls against the same volume. See [High availability](../installation.md#high-availability).
+The storage Deployment has a [Lease][k8s-leases] and a [leader election][k8s-leader-election] of its own, apart from node configuration, so extra replicas stand by and only the leader reconciles. This avoids concurrent `ModifyVolume` calls against the same volume. See [High availability](../installation.md#high-availability).
 
 A leader that loses the Lease or is stopped drops the pass in progress at once. If it stops after `ModifyVolume` and before the filesystem is extended, the volume still grows but the filesystem keeps its old size. The next leader sees the volume inside its cooldown and waits for it to end, so extend the filesystem by hand when the disk cannot wait that long.
 

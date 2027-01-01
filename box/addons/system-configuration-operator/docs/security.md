@@ -26,18 +26,18 @@ The three capabilities are what the rules need: `FOWNER` to change the mode of f
 
 Anyone who can create or update a NodeConfiguration can write any file on every selected node, including `/etc/sudoers` and files under `/etc/ssh`. Treat write access to the resource as node root on the managed node groups, and grant it as narrowly as cluster-admin.
 
-The controller creates the agent DaemonSet, so its ServiceAccount can create DaemonSets in the release namespace and patch or delete the one named after the agent. It can read only the template ConfigMap. With `agent.podMonitor.enabled` it can also create PodMonitors there and patch the one named after the agent. It can also patch every Node, which the cordon option of a rollout uses to set `spec.unschedulable` and one annotation. Whoever can edit that ConfigMap decides what the agent pods run.
+The node-configuration controller creates the agent DaemonSet, so its ServiceAccount can create DaemonSets in the release namespace and patch or delete the one named after the agent. It can read only the template ConfigMap. With `agent.podMonitor.enabled` it can also create PodMonitors there and patch the one named after the agent. It can also patch every Node, which the cordon option of a rollout uses to set `spec.unschedulable` and one annotation. Whoever can edit that ConfigMap decides what the agent pods run.
 
 The same holds for write access to NodeConfigurationBindings, because a binding is what the agent applies. Only the controller needs it. The agent can read bindings and write their status, and holds no AWS permission.
 
 ## With storage controllers enabled
 
-The storage controllers run in the controller pod, not in the agent, and the chart grants their permissions only when `controllers` names them.
+The storage controllers run in a Deployment of their own, and the chart grants their permissions only when `controllers` names them.
 
-- **AWS**: The IAM role of the controller ServiceAccount can modify EBS volumes and run shell scripts as root on instances over SSM. The role is the outer bound of what the operator can change, so narrow it with a tag condition, see [IAM](storage/installation.md#iam).
+- **AWS**: The IAM role of their ServiceAccount can modify EBS volumes and run shell scripts as root on instances over SSM. The role is the outer bound of what the operator can change, so narrow it with a tag condition, see [IAM](storage/installation.md#iam).
 - **Autoscaler authors**: Anyone who can create an InstanceVolumeAutoscaler can grow the root volume of any instance the role reaches, see [Who can create an autoscaler](storage/instance-volume-autoscaler.md#who-can-create-an-autoscaler).
 - **Deletion**: The controller can delete PersistentVolumeClaims only with `storage.orphanPvcCleanup.enabled`, and never deletes a volume itself.
-- **Shared identity**: Node and storage controllers in one release share one ServiceAccount. Install two releases when the AWS role must not sit next to the right to create the agent DaemonSet, see [Choose the controllers](installation.md#choose-the-controllers).
+- **Separate identity**: Node and storage controllers run under different ServiceAccounts, and the chart refuses a shared one. The AWS role never sits next to the right to create the agent DaemonSet. Whoever can create pods in the release namespace can still use either, so keep that right narrow.
 
 ## Paths other accounts can write to
 

@@ -44,9 +44,9 @@ An agent counts a run only when it applies the rules: when the spec of a binding
 
 ### node_configuration_controller_leader
 
-1 on the controller replica that rolls configurations out, 0 on a standby. Without leader election the single replica always reports 1. An agent always reports 0.
+1 on the controller replica that acts, 0 on a standby. Each controller Deployment has a leader of its own, the one of the [storage controllers](storage/overview.md) included. Without leader election the single replica always reports 1. An agent always reports 0.
 
-The sum over all controller pods is 1 in a healthy release. It is 0 for a moment during a handover and stays 0 when no replica can take the Lease.
+The sum over the pods of one Deployment is 1 in a healthy release. It is 0 for a moment during a handover and stays 0 when no replica can take the Lease.
 
 ### node_configuration_agent_rule_outcomes_total
 
@@ -126,27 +126,17 @@ agent:
 
 ### Controller
 
-The controller pods are not covered by that PodMonitor. Ship one with the chart value `extraObjects`:
+The controller pods are not covered by that PodMonitor. Set `podMonitor.enabled`, and the chart creates one for each controller Deployment, so node configuration and storage have a `job` label of their own.
 
 ```yaml
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  name: system-configuration-operator
-  namespace: kube-system
-spec:
-  namespaceSelector:
-    matchNames:
-      - kube-system
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: system-configuration-operator
-  podMetricsEndpoints:
-    - port: http
-      path: /metrics
+podMonitor:
+  enabled: true
+  interval: 30s
+  additionalLabels:
+    release: kube-prometheus-stack
 ```
 
-For annotation-based discovery set `podAnnotations` and `agent.podAnnotations` instead.
+For annotation-based discovery set `podAnnotations`, `storageController.podAnnotations`, and `agent.podAnnotations` instead.
 
 ## Queries
 
@@ -209,13 +199,13 @@ prometheusRule:
             description: '[{{ $externalLabels.cluster }}] Reconciles of {{ $labels.pod }} keep failing. Check its logs, then its RBAC and the API server.'
         - alert: NodeConfigurationControllerNoLeader
           expr: |-
-            sum by (cluster, namespace) (node_configuration_controller_leader) < 1
+            sum by (cluster, namespace, job) (node_configuration_controller_leader{job!~".*-agent"}) < 1
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: No node configuration controller leads
-            description: '[{{ $externalLabels.cluster }}] No controller replica in {{ $labels.namespace }} holds the leader Lease, so rollouts and new nodes wait. Check the controller Pods and the Lease.'
+            summary: A controller has no leader
+            description: '[{{ $externalLabels.cluster }}] No replica of {{ $labels.job }} holds the leader Lease, so its resources are not reconciled. Check the controller Pods and the Lease.'
 ```
 
 | Alert | Severity | Fires when |
@@ -223,10 +213,10 @@ prometheusRule:
 | `NodeConfigurationRulesFailing` | warning | Rules of a configuration fail on a node for 15 minutes |
 | `NodeConfigurationAgentStalled` | warning | An agent ran no configuration for an hour |
 | `NodeConfigurationReconcileErrors` | warning | Reconciles of a controller or agent pod keep failing |
-| `NodeConfigurationControllerNoLeader` | warning | No controller replica leads for 10 minutes |
+| `NodeConfigurationControllerNoLeader` | warning | A controller Deployment has no leader for 10 minutes |
 
 - With `intervalSeconds` above 1800, raise the 3600 second threshold of `NodeConfigurationAgentStalled`.
-- `NodeConfigurationControllerNoLeader` needs the controller scraped too, see [Controller](#controller). It stays silent without it.
+- `NodeConfigurationControllerNoLeader` needs the controllers scraped too, see [Controller](#controller). It stays silent without it. It leaves the agents out by their `job`, because they always report 0.
 - For repeated drift, add a rule on `increase(node_configuration_agent_rule_outcomes_total{outcome="changed"}[1h])`. How much drift is normal depends on the node, so the example leaves it out.
 
 ## Conclusion

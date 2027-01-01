@@ -55,7 +55,7 @@ sorted longest-unused first. It reads the Kubernetes API and writes nothing, so
 it is safe to run at any time. It uses the in-cluster config, else the local kubeconfig.
 
 ```console
-$ kubectl exec deploy/system-configuration-operator -- /app/system-configuration-operator storage unused
+$ kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-operator storage unused
 KIND                   NAMESPACE  NAME               REASON                   UNUSED_FOR  CAPACITY  STORAGE_CLASS  EBS_VOLUME             BOUND_TO
 persistentvolume       -          pvc-9f2c1a4b       released                 512h0m0s    100.0Gi   gp3            vol-0a1b2c3d4e5f67890  legacy/reports
 persistentvolumeclaim  analytics  data-clickhouse-3  statefulset_scaled_down  336h0m0s    500.0Gi   gp3            vol-0123456789abcdef0  pvc-3d7e2b91
@@ -89,7 +89,7 @@ will ever read again look identical from here.
 The container image ships the same binary, so every command works via `kubectl exec` against the mounted ConfigMap:
 
 ```bash
-kubectl exec deploy/system-configuration-operator -- /app/system-configuration-operator storage unused
+kubectl exec deploy/system-configuration-operator-storage -- /app/system-configuration-operator storage unused
 ```
 
 `unused` needs no AWS credentials, only the [ClusterRole][k8s-rbac] rules the chart creates with the `unused-volume-scan` controller.

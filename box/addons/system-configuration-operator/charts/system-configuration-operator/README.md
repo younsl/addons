@@ -73,143 +73,164 @@ The following table lists the configurable parameters and their default values.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| nameOverride | string | `""` | Overrides the chart name used in resource names and the app.kubernetes.io/name label |
-| fullnameOverride | string | `""` | Overrides the full generated resource name |
-| crds.install | bool | `true` | Whether to install CRDs. Set to false if CRDs are managed externally. |
-| crds.keep | bool | `true` | Whether to keep CRDs on chart uninstall. |
-| crds.annotations | object | `{}` | Annotations to add to the CRD resources. |
-| crds.additionalLabels | object | `{}` | Additional labels to add to the CRD resources. |
-| controllers | list | `["node-configuration"]` | Controllers to run: `node-configuration`, `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan`. RBAC, the agent, and the storage config follow the enabled ones |
-| replicaCount | int | `1` | Number of controller replicas to run. Above 1 requires `leaderElection.enabled`, and the replicas beyond the leader stand by. |
-| leaderElection.enabled | bool | `true` | Whether a controller replica acts only while it holds a Lease in the release namespace. One replica keeps it on so that two pods never act at once during a rolling update. |
-| leaderElection.leaseDurationSeconds | int | `15` | Seconds a standby waits on a Lease that is not renewed before it takes over. |
-| leaderElection.renewDeadlineSeconds | int | `10` | Seconds the leader keeps trying to renew the Lease before it steps down. Must be below `leaseDurationSeconds`. |
-| leaderElection.retryPeriodSeconds | int | `2` | Seconds between two attempts to take or renew the Lease. Must be below `renewDeadlineSeconds`. |
-| podDisruptionBudget.enabled | bool | `false` | Whether to create a PodDisruptionBudget for the controller pods. Leave it off with one replica, or a node drain waits on it. |
-| podDisruptionBudget.minAvailable | int/string | `""` | Controller pods that must stay available during a voluntary disruption, as a count or a percentage. When set it replaces `maxUnavailable`. |
-| podDisruptionBudget.maxUnavailable | int/string | `1` | Controller pods that may be unavailable during a voluntary disruption, as a count or a percentage. |
-| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` evicts an unhealthy pod only while the budget is met. `AlwaysAllow` always evicts it. Empty leaves it unset. |
-| revisionHistoryLimit | int | `5` | Number of old ReplicaSets and DaemonSet revisions to retain for rollback. |
-| image.registry | string | `"ghcr.io"` | Container image registry host, prefixed to `repository`. Set empty when `repository` carries the full path. |
-| image.repository | string | `"younsl/system-configuration-operator"` | Container image repository path of the controller without registry prefix. The agent has its own image under `agent.image`. |
-| image.pullPolicy | string | `"IfNotPresent"` | Image pull policy of the controller pods. |
-| image.tag | string | `""` | Image tag. Defaults to `.Chart.AppVersion` if empty. |
-| image.digest | string | `""` | Image digest (`sha256:...`). When set, appended to the tag as `tag@digest` and takes precedence. |
-| imagePullSecrets | list | `[]` | Image pull secrets of the controller and the agent pods. |
-| serviceAccount.create | bool | `true` | Whether to create the controller ServiceAccount. |
-| serviceAccount.annotations | object | `{}` | Annotations to add to the controller ServiceAccount, e.g. an IRSA role ARN for the storage controllers. |
-| serviceAccount.name | string | `""` | Controller ServiceAccount name. Defaults to the fullname template if empty. |
-| serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets attached to the controller ServiceAccount, used by every pod that runs as it. |
-| resources.limits.memory | string | `"128Mi"` | Memory limit of the controller. |
-| resources.requests.cpu | string | `"10m"` | CPU request of the controller. |
-| resources.requests.memory | string | `"64Mi"` | Memory request of the controller. |
-| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true,"runAsUser":65532}` | Container security context of the controller. |
-| priorityClassName | string | `""` | Pod priority class name of the controller. Empty uses the Kubernetes default. |
-| dnsPolicy | string | `""` | Pod DNS policy of the controller. Empty uses the Kubernetes default (`ClusterFirst`). |
-| dnsConfig | object | `{}` | Pod DNS config of the controller, required when dnsPolicy is `None`. |
-| podAnnotations | object | `{}` | Annotations to add to the controller pod. |
-| nodeSelector | object | `{}` | Node selector for controller pod scheduling. |
-| tolerations | list | `[]` | Tolerations for controller pod scheduling. |
-| affinity | object | `{}` | Affinity rules for controller pod scheduling. |
-| topologySpreadConstraints | list | `[]` | Topology spread constraints of the controller pods. Spreading the replicas keeps one node or zone loss from taking the leader and every standby at once. |
-| extraPodSpec | object | `{}` | Extra Pod spec fields of the controller, e.g. runtimeClassName. Fields the chart already renders are rejected. |
-| extraEnv | list | `[]` | Extra environment variables of the controller, e.g. `PROMETHEUS_BEARER_TOKEN` |
-| extraEnvFrom | list | `[]` | Extra envFrom sources of the controller |
-| logging.level | string | `"info"` | Log level of the controller and the agent pods: trace, debug, info, warn, error. `RUST_LOG` on the pod overrides it. |
-| logging.format | string | `"json"` | Log format: json or text |
-| agent.image.registry | string | `"ghcr.io"` | Container image registry host of the agent, prefixed to `repository`. Set empty when `repository` carries the full path. |
-| agent.image.repository | string | `"younsl/system-configuration-agent"` | Container image repository path of the agent without registry prefix. |
-| agent.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy of the agent pods. |
-| agent.image.tag | string | `""` | Agent image tag. Defaults to `.Chart.AppVersion` if empty. The agent and the controller are released together, so keep both on the same version. |
-| agent.image.digest | string | `""` | Agent image digest (`sha256:...`). When set, appended to the tag as `tag@digest` and takes precedence. |
-| agent.serviceAccount.create | bool | `true` | Whether to create the ServiceAccount the agent pods run as. |
-| agent.serviceAccount.annotations | object | `{}` | Annotations to add to the agent ServiceAccount. |
-| agent.serviceAccount.name | string | `""` | Agent ServiceAccount name. Defaults to the fullname template with an `-agent` suffix if empty. |
-| agent.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets attached to the agent ServiceAccount, used by every pod that runs as it. |
-| agent.resources.limits.memory | string | `"64Mi"` | Memory limit of the agent. |
-| agent.resources.requests.cpu | string | `"10m"` | CPU request of the agent. |
-| agent.resources.requests.memory | string | `"16Mi"` | Memory request of the agent. |
-| agent.allowScripts | bool | `false` | Whether rules with a `script` action may run. It makes the agent pod privileged with the host PID namespace and replaces `agent.securityContext`, because a script runs as root in the host root filesystem. Left off, a script rule fails and every other rule still runs. |
-| agent.resizePolicy | list | `[{"resourceName":"cpu","restartPolicy":"NotRequired"},{"resourceName":"memory","restartPolicy":"RestartContainer"}]` | In-place resize policy of the agent container. The default resizes CPU without a restart and restarts the container on a memory resize. |
-| agent.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"add":["CHOWN","DAC_OVERRIDE","FOWNER"],"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":0,"runAsNonRoot":false,"runAsUser":0,"seccompProfile":{"type":"RuntimeDefault"}}` | Container security context of the agent, unused when `agent.allowScripts` is on. It writes host files as root, and the three capabilities cover modes and owners of files that belong to other accounts. |
-| agent.updateStrategy | object | `{"rollingUpdate":{"maxUnavailable":"10%"},"type":"RollingUpdate"}` | Update strategy of the agent DaemonSet itself, used when the image, these settings, or the set of targeted nodes changes. Rule changes roll out per NodeConfiguration instead. |
-| agent.priorityClassName | string | `""` | Pod priority class name of the agent. Empty uses the Kubernetes default. |
-| agent.dnsPolicy | string | `""` | Pod DNS policy of the agent. Empty uses the Kubernetes default (`ClusterFirst`). |
-| agent.dnsConfig | object | `{}` | Pod DNS config of the agent, required when dnsPolicy is `None`. |
-| agent.podAnnotations | object | `{}` | Annotations to add to the agent pods. |
-| agent.nodeSelector | object | `{}` | Node selector of the agent pods, on top of the node affinity the controller adds. |
-| agent.affinity | object | `{}` | Extra affinity of the agent pods. The controller sets the required node affinity from the targets of the NodeConfiguration resources and replaces one given here. |
-| agent.tolerations | list | `[{"operator":"Exists"}]` | Tolerations of the agent pods. The default tolerates every taint so a tainted node is still configured. |
-| agent.extraPodSpec | object | `{}` | Extra Pod spec fields of the agent, e.g. runtimeClassName. Fields the chart already renders are rejected. |
-| agent.podMonitor.enabled | bool | `false` | Whether the controller creates a Prometheus Operator PodMonitor for the agent pods. It is created with the agent DaemonSet and removed with it, and needs the PodMonitor CRD in the cluster. |
-| agent.podMonitor.interval | string | `""` | Scrape interval, e.g. `30s`. Empty uses the default of Prometheus. |
-| agent.podMonitor.scrapeTimeout | string | `""` | Scrape timeout, e.g. `10s`. Empty uses the default of Prometheus. |
-| agent.podMonitor.additionalLabels | object | `{}` | Labels to add to the PodMonitor, e.g. the `release` label a Prometheus selects monitors by. |
-| agent.podMonitor.relabelings | list | `[{"sourceLabels":["__meta_kubernetes_pod_node_name"],"targetLabel":"node"}]` | Relabelings of the scrape target. The default copies the node name onto every series as `node`. |
-| agent.podMonitor.metricRelabelings | list | `[]` | Relabelings of the scraped samples. |
-| podMonitor.enabled | bool | `false` | Whether to create a Prometheus Operator PodMonitor for the controller pods. Needs the PodMonitor CRD in the cluster. |
-| podMonitor.interval | string | `""` | Scrape interval, e.g. `30s`. Empty uses the default of Prometheus. |
-| podMonitor.scrapeTimeout | string | `""` | Scrape timeout, e.g. `10s`. Empty uses the default of Prometheus. |
-| podMonitor.additionalLabels | object | `{}` | Labels to add to the PodMonitor, e.g. the `release` label a Prometheus selects monitors by. |
-| podMonitor.relabelings | list | `[]` | Relabelings of the scrape target. |
-| podMonitor.metricRelabelings | list | `[]` | Relabelings of the scraped samples. |
-| prometheusRule.enabled | bool | `false` | Create a PrometheusRule. Needs the metrics scraped, see `podMonitor` and `agent.podMonitor`. |
-| prometheusRule.namespace | string | `""` | PrometheusRule namespace. Empty uses the release namespace. |
-| prometheusRule.additionalLabels | object | `{}` | Extra PrometheusRule labels, e.g. the one Prometheus selects rules by. |
-| prometheusRule.annotations | object | `{}` | PrometheusRule annotations. |
-| prometheusRule.groups | list | `[]` | Rule groups as written. Empty creates no rule. |
-| nodeConfigurations | list | `[]` | NodeConfiguration custom resources to create. One agent pod per node applies all of them, and a change of the rules of one rolls out under its own strategy. |
-| instanceVolumeAutoscalers | list | `[]` | InstanceVolumeAutoscalers to render (`name`, `labels`, `annotations`, `spec`). See examples/storage/ |
-| persistentVolumeClaimAutoscalers | list | `[]` | PersistentVolumeClaimAutoscalers to render, like the above plus `namespace` |
-| storage.region | string | `""` | AWS region. Required by every storage controller |
-| storage.reconcileInterval | string | `"5m"` | InstanceVolumeAutoscaler reconcile interval |
-| storage.claimReconcileInterval | string | `"1m"` | PersistentVolumeClaimAutoscaler reconcile interval, at least 10s |
-| storage.reconcileConcurrency | int | `10` | Max instances reconciled in parallel |
+| nameOverride | string | `""` | Chart name override |
+| fullnameOverride | string | `""` | Full name override |
+| crds.install | bool | `true` | Install the CRDs |
+| crds.keep | bool | `true` | Keep the CRDs on uninstall |
+| crds.annotations | object | `{}` | Annotations |
+| crds.additionalLabels | object | `{}` | Labels |
+| controllers | list | `["node-configuration"]` | `node-configuration`, and for storage `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, `unused-volume-scan` |
+| replicaCount | int | `1` | Replicas, above 1 requires leader election |
+| leaderElection.enabled | bool | `true` | Act only while holding a Lease |
+| leaderElection.leaseDurationSeconds | int | `15` | Seconds until an expired Lease is taken over |
+| leaderElection.renewDeadlineSeconds | int | `10` | Seconds to retry a renewal, below the duration |
+| leaderElection.retryPeriodSeconds | int | `2` | Seconds between attempts, below the deadline |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget, for 2 or more replicas |
+| podDisruptionBudget.minAvailable | int/string | `""` | Count or percentage, replaces `maxUnavailable` |
+| podDisruptionBudget.maxUnavailable | int/string | `1` | Count or percentage |
+| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` or `AlwaysAllow` |
+| revisionHistoryLimit | int | `5` | Old revisions to keep |
+| image.registry | string | `"ghcr.io"` | Registry host |
+| image.repository | string | `"younsl/system-configuration-operator"` | Image repository |
+| image.pullPolicy | string | `"IfNotPresent"` | Pull policy |
+| image.tag | string | `""` | Defaults to `appVersion` |
+| image.digest | string | `""` | Digest, wins over the tag |
+| imagePullSecrets | list | `[]` | Pull secrets of every pod |
+| serviceAccount.create | bool | `true` | Create it |
+| serviceAccount.annotations | object | `{}` | Annotations |
+| serviceAccount.name | string | `""` | Defaults to the fullname |
+| serviceAccount.imagePullSecrets | list | `[]` | Pull secrets |
+| resources.limits.memory | string | `"128Mi"` | Memory limit |
+| resources.requests.cpu | string | `"10m"` | CPU request |
+| resources.requests.memory | string | `"64Mi"` | Memory request |
+| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true,"runAsUser":65532}` | Security context |
+| priorityClassName | string | `""` | Priority class |
+| dnsPolicy | string | `""` | DNS policy |
+| dnsConfig | object | `{}` | DNS config |
+| podAnnotations | object | `{}` | Pod annotations |
+| nodeSelector | object | `{}` | Node selector |
+| tolerations | list | `[]` | Tolerations |
+| affinity | object | `{}` | Affinity |
+| topologySpreadConstraints | list | `[]` | Topology spread constraints |
+| extraPodSpec | object | `{}` | Extra Pod spec fields |
+| extraEnv | list | `[]` | Extra environment variables |
+| extraEnvFrom | list | `[]` | Extra envFrom sources |
+| logging.level | string | `"info"` | `trace`, `debug`, `info`, `warn`, or `error` |
+| logging.format | string | `"json"` | `json` or `text` |
+| agent.image.registry | string | `"ghcr.io"` | Registry host |
+| agent.image.repository | string | `"younsl/system-configuration-agent"` | Image repository |
+| agent.image.pullPolicy | string | `"IfNotPresent"` | Pull policy |
+| agent.image.tag | string | `""` | Defaults to `appVersion` |
+| agent.image.digest | string | `""` | Digest, wins over the tag |
+| agent.serviceAccount.create | bool | `true` | Create it |
+| agent.serviceAccount.annotations | object | `{}` | Annotations |
+| agent.serviceAccount.name | string | `""` | Defaults to `<fullname>-agent` |
+| agent.serviceAccount.imagePullSecrets | list | `[]` | Pull secrets |
+| agent.resources.limits.memory | string | `"64Mi"` | Memory limit |
+| agent.resources.requests.cpu | string | `"10m"` | CPU request |
+| agent.resources.requests.memory | string | `"16Mi"` | Memory request |
+| agent.allowScripts | bool | `false` | Allow `script` rules, makes the agent privileged |
+| agent.resizePolicy | list | `[{"resourceName":"cpu","restartPolicy":"NotRequired"},{"resourceName":"memory","restartPolicy":"RestartContainer"}]` | In-place resize policy |
+| agent.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"add":["CHOWN","DAC_OVERRIDE","FOWNER"],"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":0,"runAsNonRoot":false,"runAsUser":0,"seccompProfile":{"type":"RuntimeDefault"}}` | Security context, unused with `allowScripts` |
+| agent.updateStrategy | object | `{"rollingUpdate":{"maxUnavailable":"10%"},"type":"RollingUpdate"}` | DaemonSet update strategy |
+| agent.priorityClassName | string | `""` | Priority class |
+| agent.dnsPolicy | string | `""` | DNS policy |
+| agent.dnsConfig | object | `{}` | DNS config |
+| agent.podAnnotations | object | `{}` | Pod annotations |
+| agent.nodeSelector | object | `{}` | Node selector |
+| agent.affinity | object | `{}` | Affinity, except the node affinity |
+| agent.tolerations | list | `[{"operator":"Exists"}]` | Tolerations |
+| agent.extraPodSpec | object | `{}` | Extra Pod spec fields |
+| agent.podMonitor.enabled | bool | `false` | Create one with the DaemonSet |
+| agent.podMonitor.interval | string | `""` | Scrape interval |
+| agent.podMonitor.scrapeTimeout | string | `""` | Scrape timeout |
+| agent.podMonitor.additionalLabels | object | `{}` | Labels |
+| agent.podMonitor.relabelings | list | `[{"sourceLabels":["__meta_kubernetes_pod_node_name"],"targetLabel":"node"}]` | Target relabelings |
+| agent.podMonitor.metricRelabelings | list | `[]` | Sample relabelings |
+| podMonitor.enabled | bool | `false` | Create one per controller Deployment |
+| podMonitor.interval | string | `""` | Scrape interval |
+| podMonitor.scrapeTimeout | string | `""` | Scrape timeout |
+| podMonitor.additionalLabels | object | `{}` | Labels |
+| podMonitor.relabelings | list | `[]` | Target relabelings |
+| podMonitor.metricRelabelings | list | `[]` | Sample relabelings |
+| prometheusRule.enabled | bool | `false` | Create a PrometheusRule |
+| prometheusRule.namespace | string | `""` | Defaults to the release namespace |
+| prometheusRule.additionalLabels | object | `{}` | Labels |
+| prometheusRule.annotations | object | `{}` | Annotations |
+| prometheusRule.groups | list | `[]` | Rule groups |
+| nodeConfigurations | list | `[]` | NodeConfigurations to create |
+| instanceVolumeAutoscalers | list | `[]` | InstanceVolumeAutoscalers to create |
+| persistentVolumeClaimAutoscalers | list | `[]` | PersistentVolumeClaimAutoscalers to create |
+| storageController.replicaCount | int | `1` | Replicas, above 1 requires leader election |
+| storageController.podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget, for 2 or more replicas |
+| storageController.podDisruptionBudget.minAvailable | int/string | `""` | Count or percentage, replaces `maxUnavailable` |
+| storageController.podDisruptionBudget.maxUnavailable | int/string | `1` | Count or percentage |
+| storageController.podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` or `AlwaysAllow` |
+| storageController.serviceAccount.create | bool | `true` | Create it |
+| storageController.serviceAccount.annotations | object | `{}` | Annotations, e.g. an IRSA role ARN |
+| storageController.serviceAccount.name | string | `""` | Defaults to `<fullname>-storage` |
+| storageController.serviceAccount.imagePullSecrets | list | `[]` | Pull secrets |
+| storageController.resources.limits.memory | string | `"128Mi"` | Memory limit |
+| storageController.resources.requests.cpu | string | `"25m"` | CPU request |
+| storageController.resources.requests.memory | string | `"64Mi"` | Memory request |
+| storageController.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true,"runAsUser":65532}` | Security context |
+| storageController.priorityClassName | string | `""` | Priority class |
+| storageController.dnsPolicy | string | `""` | DNS policy |
+| storageController.dnsConfig | object | `{}` | DNS config |
+| storageController.podAnnotations | object | `{}` | Pod annotations |
+| storageController.nodeSelector | object | `{}` | Node selector |
+| storageController.tolerations | list | `[]` | Tolerations |
+| storageController.affinity | object | `{}` | Affinity |
+| storageController.topologySpreadConstraints | list | `[]` | Topology spread constraints |
+| storageController.extraPodSpec | object | `{}` | Extra Pod spec fields |
+| storageController.extraEnv | list | `[]` | Extra environment variables, e.g. `PROMETHEUS_BEARER_TOKEN` |
+| storageController.extraEnvFrom | list | `[]` | Extra envFrom sources |
+| storage.region | string | `""` | AWS region, required |
+| storage.reconcileInterval | string | `"5m"` | InstanceVolumeAutoscaler interval |
+| storage.claimReconcileInterval | string | `"1m"` | PersistentVolumeClaimAutoscaler interval, at least 10s |
+| storage.reconcileConcurrency | int | `10` | Instances reconciled in parallel |
 | storage.ssmCommandTimeout | string | `"5m"` | SSM command timeout, at least 30s |
-| storage.ssmPollInterval | string | `"1s"` | SSM and volume modification poll interval |
-| storage.volumeModifyTimeout | string | `"10m"` | ModifyVolume optimizing-wait timeout |
-| storage.dryRun | bool | `false` | Measure and decide only, never modify |
-| storage.alertmanager.enabled | bool | `false` | Alert resize outcomes to Alertmanager, requires url |
+| storage.ssmPollInterval | string | `"1s"` | SSM and volume poll interval |
+| storage.volumeModifyTimeout | string | `"10m"` | ModifyVolume wait timeout |
+| storage.dryRun | bool | `false` | Decide only, never modify |
+| storage.alertmanager.enabled | bool | `false` | Alert resize outcomes |
 | storage.alertmanager.url | string | `""` | Alertmanager v2 base URL |
-| storage.alertmanager.timeout | string | `"5s"` | Alertmanager POST timeout |
-| storage.alertmanager.labels | object | `{}` | Labels added to every alert |
-| storage.alertmanager.notifyOn | string | `"success"` | Outcomes to alert: `all`, `success`, or `failure` |
-| storage.alertmanager.dashboardUrl | string | `""` | Dashboard link template with {instance_id} and similar, empty disables |
-| storage.grafanaAnnotation.enabled | bool | `false` | Annotate resize outcomes in Grafana, requires url and a token |
+| storage.alertmanager.timeout | string | `"5s"` | POST timeout |
+| storage.alertmanager.labels | object | `{}` | Labels of every alert |
+| storage.alertmanager.notifyOn | string | `"success"` | `all`, `success`, or `failure` |
+| storage.alertmanager.dashboardUrl | string | `""` | Dashboard link template |
+| storage.grafanaAnnotation.enabled | bool | `false` | Annotate resize outcomes, requires a token |
 | storage.grafanaAnnotation.url | string | `"http://grafana.monitoring:3000"` | Grafana base URL |
-| storage.grafanaAnnotation.timeout | string | `"5s"` | Grafana POST timeout |
-| storage.grafanaAnnotation.tags | list | `["event:ebs-resize"]` | Tags added to every annotation |
-| storage.grafanaAnnotation.annotateOn | string | `"all"` | Outcomes to annotate: `all`, `success`, or `failure` |
-| storage.grafanaAnnotation.apiToken | string | `""` | Grafana token, stored in a generated Secret. Prefer existingSecret |
-| storage.grafanaAnnotation.existingSecret | string | `""` | Existing Secret holding the Grafana token |
-| storage.grafanaAnnotation.existingSecretKey | string | `"token"` | Token key in the Secret |
-| storage.metrics.url | string | `""` | Prometheus or Mimir base URL. Token auth via `PROMETHEUS_BEARER_TOKEN` in extraEnv |
-| storage.metrics.tenantId | string | `""` | Mimir tenant (`X-Scope-OrgID`), empty for Prometheus |
-| storage.metrics.labelSelector | object | `{}` | Label matchers added to every query |
-| storage.throughputRecommendation | object | `{"applyOnResize":true,"enabled":false,"interval":"30m","lookbackWindow":"7d","metricNodeNameLabel":"node"}` | Node gp3 throughput recommendations as Node annotations |
-| storage.throughputRecommendation.enabled | bool | `false` | Enable recommendations, requires metrics.url |
-| storage.throughputRecommendation.metricNodeNameLabel | string | `"node"` | Metric label holding the Node name (`node`, or `instance` for a plain node exporter) |
-| storage.throughputRecommendation.lookbackWindow | string | `"7d"` | Observation window as a Prometheus duration (7d, 12h) |
+| storage.grafanaAnnotation.timeout | string | `"5s"` | POST timeout |
+| storage.grafanaAnnotation.tags | list | `["event:ebs-resize"]` | Tags of every annotation |
+| storage.grafanaAnnotation.annotateOn | string | `"all"` | `all`, `success`, or `failure` |
+| storage.grafanaAnnotation.apiToken | string | `""` | Token, prefer `existingSecret` |
+| storage.grafanaAnnotation.existingSecret | string | `""` | Secret with the token |
+| storage.grafanaAnnotation.existingSecretKey | string | `"token"` | Key in the Secret |
+| storage.metrics.url | string | `""` | Prometheus or Mimir base URL |
+| storage.metrics.tenantId | string | `""` | Mimir tenant (`X-Scope-OrgID`) |
+| storage.metrics.labelSelector | object | `{}` | Label matchers of every query |
+| storage.throughputRecommendation.enabled | bool | `false` | Recommend gp3 throughput, requires `metrics.url` |
+| storage.throughputRecommendation.metricNodeNameLabel | string | `"node"` | Metric label with the Node name |
+| storage.throughputRecommendation.lookbackWindow | string | `"7d"` | Observation window |
 | storage.throughputRecommendation.interval | string | `"30m"` | Recommendation interval |
-| storage.throughputRecommendation.applyOnResize | bool | `true` | Apply a fresh increase together with a volume growth |
-| storage.orphanPvcCleanup | object | `{"alertBefore":"6h","alertEnabled":true,"enabled":false,"excludeNamespaces":["kube-system"],"finalSnapshot":{"enabled":false,"namespace":"velero","snapshotMoveData":false,"storageLocation":"","ttl":"30d","volumeSnapshotLocations":[]},"includeNamespaces":[],"maxDeletionsPerPass":1,"minUnusedAge":"3d","reasons":["no_consumer_pod","statefulset_scaled_down","unbound"],"stateConfigMap":"volume-autoscaler-orphan-pvc"}` | Orphan PVC cleanup: deletes PersistentVolumeClaims the unused volume scan reports, never a PersistentVolume or EBS volume |
-| storage.orphanPvcCleanup.enabled | bool | `false` | Enable deletion, requires the `unused-volume-scan` controller |
-| storage.orphanPvcCleanup.minUnusedAge | string | `"3d"` | How long a claim stays unused before it is deleted, at least 24h. Units `m`, `h`, `d` |
-| storage.orphanPvcCleanup.reasons | list | `["no_consumer_pod","statefulset_scaled_down","unbound"]` | Unused reasons eligible for deletion: `no_consumer_pod`, `statefulset_scaled_down`, `unbound` |
+| storage.throughputRecommendation.applyOnResize | bool | `true` | Apply an increase with a volume growth |
+| storage.orphanPvcCleanup.enabled | bool | `false` | Delete unused claims, requires `unused-volume-scan` |
+| storage.orphanPvcCleanup.minUnusedAge | string | `"3d"` | Unused time before deletion, at least 24h |
+| storage.orphanPvcCleanup.reasons | list | `["no_consumer_pod","statefulset_scaled_down","unbound"]` | Unused reasons eligible for deletion |
 | storage.orphanPvcCleanup.includeNamespaces | list | `[]` | Namespaces in scope, empty means all |
 | storage.orphanPvcCleanup.excludeNamespaces | list | `["kube-system"]` | Namespaces never cleaned up |
-| storage.orphanPvcCleanup.maxDeletionsPerPass | int | `1` | Max claims deleted per hourly scan, 1 to 100 |
-| storage.orphanPvcCleanup.alertEnabled | bool | `true` | Alert upcoming, deleted, and failed deletions to Alertmanager, requires alertmanager.enabled |
-| storage.orphanPvcCleanup.alertBefore | string | `"6h"` | Schedule the claim and send the one upcoming alert this long before deletion, at least 1h |
-| storage.orphanPvcCleanup.stateConfigMap | string | `"volume-autoscaler-orphan-pvc"` | ConfigMap in the release namespace that holds the unused clock and the deadline of every claim. The controller creates it. The default is the name volume-autoscaler used, so its state carries over |
-| storage.orphanPvcCleanup.finalSnapshot | object | `{"enabled":false,"namespace":"velero","snapshotMoveData":false,"storageLocation":"","ttl":"30d","volumeSnapshotLocations":[]}` | Final snapshot: a Velero Backup of each bound claim that must complete before the claim is deleted |
-| storage.orphanPvcCleanup.finalSnapshot.enabled | bool | `false` | Take a Velero backup before every deletion, requires Velero with a volume snapshotter |
-| storage.orphanPvcCleanup.finalSnapshot.namespace | string | `"velero"` | Namespace Velero watches for Backup objects. The chart creates a Role and RoleBinding in it |
-| storage.orphanPvcCleanup.finalSnapshot.ttl | string | `"30d"` | How long Velero keeps the backup and its snapshots, at least 1h. Units `m`, `h`, `d` |
-| storage.orphanPvcCleanup.finalSnapshot.storageLocation | string | `""` | BackupStorageLocation name, empty uses the Velero default |
-| storage.orphanPvcCleanup.finalSnapshot.volumeSnapshotLocations | list | `[]` | VolumeSnapshotLocation names, empty uses the Velero defaults |
-| storage.orphanPvcCleanup.finalSnapshot.snapshotMoveData | bool | `false` | Upload the snapshot data to the backup storage location (CSI snapshot data movement) |
-| extraObjects | list | `[]` | Additional Kubernetes resources to create alongside the chart. |
+| storage.orphanPvcCleanup.maxDeletionsPerPass | int | `1` | Deletions per hourly scan, 1 to 100 |
+| storage.orphanPvcCleanup.alertEnabled | bool | `true` | Alert deletions, requires `alertmanager.enabled` |
+| storage.orphanPvcCleanup.alertBefore | string | `"6h"` | Lead time of the alert, at least 1h |
+| storage.orphanPvcCleanup.stateConfigMap | string | `"volume-autoscaler-orphan-pvc"` | ConfigMap of the cleanup state |
+| storage.orphanPvcCleanup.finalSnapshot.enabled | bool | `false` | Velero backup before every deletion |
+| storage.orphanPvcCleanup.finalSnapshot.namespace | string | `"velero"` | Velero namespace |
+| storage.orphanPvcCleanup.finalSnapshot.ttl | string | `"30d"` | Backup retention, at least 1h |
+| storage.orphanPvcCleanup.finalSnapshot.storageLocation | string | `""` | BackupStorageLocation |
+| storage.orphanPvcCleanup.finalSnapshot.volumeSnapshotLocations | list | `[]` | VolumeSnapshotLocations |
+| storage.orphanPvcCleanup.finalSnapshot.snapshotMoveData | bool | `false` | Move snapshot data |
+| extraObjects | list | `[]` | Extra Kubernetes resources |
 
 ## Source Code
 

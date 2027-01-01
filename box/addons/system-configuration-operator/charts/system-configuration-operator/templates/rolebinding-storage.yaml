@@ -1,0 +1,17 @@
+{{- if and (include "system-configuration-operator.storageEnabled" .) (or (include "system-configuration-operator.orphanPvcCleanupEnabled" .) .Values.leaderElection.enabled) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "system-configuration-operator.storageName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "system-configuration-operator.storageName" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "system-configuration-operator.storageServiceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

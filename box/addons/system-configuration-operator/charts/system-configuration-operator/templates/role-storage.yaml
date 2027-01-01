@@ -1,0 +1,28 @@
+{{- if and (include "system-configuration-operator.storageEnabled" .) (or (include "system-configuration-operator.orphanPvcCleanupEnabled" .) .Values.leaderElection.enabled) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "system-configuration-operator.storageName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "system-configuration-operator.labels" . | nindent 4 }}
+rules:
+  {{- if include "system-configuration-operator.orphanPvcCleanupEnabled" . }}
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ .Values.storage.orphanPvcCleanup.stateConfigMap | quote }}]
+    verbs: ["get", "patch"]
+  {{- end }}
+  {{- if .Values.leaderElection.enabled }}
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: [{{ include "system-configuration-operator.storageName" . | quote }}]
+    verbs: ["get", "update"]
+  {{- end }}
+{{- end }}

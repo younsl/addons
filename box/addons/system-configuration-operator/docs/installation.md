@@ -18,11 +18,11 @@ crane ls ghcr.io/younsl/charts/system-configuration-operator
 helm upgrade --install system-configuration-operator oci://ghcr.io/younsl/charts/system-configuration-operator --namespace kube-system
 ```
 
-The chart installs the controller Deployment and the agent template in the release namespace. The controller creates the agent DaemonSet once the first NodeConfiguration exists, on the nodes the resources target and on no Karpenter node. Pod settings of the agent are the `agent` chart values.
+The chart installs the node-configuration controller and the agent template in the release namespace. The controller creates the agent DaemonSet once the first NodeConfiguration exists, on the nodes the resources target and on no Karpenter node. Pod settings of the agent are the `agent` chart values.
 
 ## Choose the controllers
 
-One Deployment runs every controller named in the `controllers` value, under one leader Lease. Only `node-configuration` runs by default.
+The `controllers` value names the controllers to run, and only `node-configuration` runs by default. Node configuration and storage never share a pod.
 
 | Controller | Resources | Purpose |
 | --- | --- | --- |
@@ -31,9 +31,17 @@ One Deployment runs every controller named in the `controllers` value, under one
 | `persistent-volume-claim-autoscaler` | PersistentVolumeClaimAutoscaler | Grows PersistentVolumeClaims |
 | `unused-volume-scan` | none | Reports claims and volumes no workload uses |
 
-The chart renders RBAC, the agent template, and the storage config only for the controllers listed. The storage controllers need `storage.region`, see [Installing the storage controllers](storage/installation.md).
+The chart installs one Deployment per responsibility, and only for the controllers listed.
 
-To keep a fault or a permission of one group away from the other, install the chart twice with different release names and `controllers`, and set `crds.install: false` on the second release.
+| Deployment | Runs | Pod settings |
+| --- | --- | --- |
+| `system-configuration-operator` | `node-configuration`, which creates the agent DaemonSet | Top-level values |
+| `system-configuration-operator-storage` | The three storage controllers | `storageController` |
+
+- Each Deployment has its own ServiceAccount, RBAC, Lease, replicas, and resources, so a crash, a bad config, or a permission of one never reaches the other.
+- The chart refuses one ServiceAccount for both.
+- Both run the same image, and share the `image`, `logging`, `leaderElection`, and `podMonitor` values.
+- The storage controllers need `storage.region`, see [Installing the storage controllers](storage/installation.md).
 
 ## Declare resources in the chart
 
@@ -50,11 +58,13 @@ nodeConfigurations:
             mode: "4750"
 ```
 
+The CRDs come with the same chart, so `helm install` rejects a first install that already holds such a resource. Install the chart without it once, then add the value and upgrade. The same applies to `instanceVolumeAutoscalers` and `persistentVolumeClaimAutoscalers`.
+
 Every value is described in the [chart README](../charts/system-configuration-operator/README.md).
 
 ## Private registry
 
-The controller and the agent are two images, system-configuration-operator and system-configuration-agent, released together under the same version and pulled with the same `imagePullSecrets`. Mirror both and set `image.registry` and `agent.image.registry`.
+The controllers and the agent are two images, system-configuration-operator and system-configuration-agent, released together under the same version and pulled with the same `imagePullSecrets`. Mirror both and set `image.registry` and `agent.image.registry`.
 
 ## RBAC
 
@@ -68,12 +78,12 @@ The controller and the agent are two images, system-configuration-operator and s
 | `unused-volume-scan` with `storage.orphanPvcCleanup.enabled` | Cluster | Delete PersistentVolumeClaims, list workloads |
 | `unused-volume-scan` with `storage.orphanPvcCleanup.enabled` | Release namespace | Create ConfigMaps, read and patch the cleanup state |
 | `unused-volume-scan` with `storage.orphanPvcCleanup.finalSnapshot.enabled` | Velero namespace | Create and read Backups |
-| Every controller | Release namespace | Create and update the leader Lease |
+| Each Deployment | Release namespace | Create Leases, read and update its own |
 | Agent | Cluster | Read NodeConfigurationBindings and write their status |
 
 ## High availability
 
-The controller elects a leader through a Lease named after the release in the release namespace. Only the leader runs the controllers, and the other replicas stay ready and idle.
+Each Deployment elects a leader through a Lease of its own name in the release namespace. Only the leader runs its controllers, and the other replicas stay ready and idle. The values below are for the node-configuration controller. Set `replicaCount`, `podDisruptionBudget`, and `topologySpreadConstraints` under `storageController` for the storage controllers, whose pods carry the name label `system-configuration-operator-storage`.
 
 ```yaml
 replicaCount: 2
@@ -99,12 +109,13 @@ topologySpreadConstraints:
 - Leader election is on by default with one replica too, so the old and the new pod never act together during a rolling update.
 - The chart refuses `replicaCount` above 1 with `leaderElection.enabled: false`.
 - `topologySpreadConstraints` keeps the replicas on different nodes, and `podDisruptionBudget` keeps a node drain from evicting them all at once. The budget is off by default, because with one replica it would block the drain.
-- Watch `node_configuration_controller_leader`, which is 1 on the leader.
+- Watch `node_configuration_controller_leader`, which is 1 on the leader of each Deployment.
 
 ```console
-$ kubectl get lease system-configuration-operator -n kube-system
-NAME                            HOLDER                                          AGE
-system-configuration-operator   system-configuration-operator-7d9f6c5b8-x2k4q   3d
+$ kubectl get lease system-configuration-operator system-configuration-operator-storage -n kube-system
+NAME                                    HOLDER                                                  AGE
+system-configuration-operator           system-configuration-operator-7d9f6c5b8-x2k4q           3d
+system-configuration-operator-storage   system-configuration-operator-storage-5c7b9d4f6-m8t2w   3d
 ```
 
 The agents are a DaemonSet and need no election.
@@ -115,4 +126,4 @@ Deleting a NodeConfiguration makes the controller remove its bindings. A binding
 
 ## Conclusion
 
-One chart installs the controllers, the agent template, and the RBAC they need, and the custom resources can ship in the same release. Keep leader election on, add a second replica where the controller must not pause, and remember that an uninstall leaves the nodes as they were configured.
+One chart installs a Deployment for node configuration and one for storage, each with only the RBAC it needs, and the custom resources can ship in the same release. Keep leader election on, add a second replica where the controller must not pause, and remember that an uninstall leaves the nodes as they were configured.

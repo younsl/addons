@@ -296,6 +296,60 @@
         "$ref": "#/definitions/claimAutoscaler"
       }
     },
+    "storageController": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicaCount": {
+          "$ref": "#/properties/replicaCount"
+        },
+        "podDisruptionBudget": {
+          "$ref": "#/properties/podDisruptionBudget"
+        },
+        "serviceAccount": {
+          "$ref": "#/properties/serviceAccount"
+        },
+        "resources": {
+          "$ref": "#/properties/resources"
+        },
+        "securityContext": {
+          "$ref": "#/properties/securityContext"
+        },
+        "priorityClassName": {
+          "$ref": "#/properties/priorityClassName"
+        },
+        "dnsPolicy": {
+          "$ref": "#/properties/dnsPolicy"
+        },
+        "dnsConfig": {
+          "$ref": "#/properties/dnsConfig"
+        },
+        "podAnnotations": {
+          "$ref": "#/properties/podAnnotations"
+        },
+        "nodeSelector": {
+          "$ref": "#/properties/nodeSelector"
+        },
+        "tolerations": {
+          "$ref": "#/properties/tolerations"
+        },
+        "affinity": {
+          "$ref": "#/properties/affinity"
+        },
+        "topologySpreadConstraints": {
+          "$ref": "#/properties/topologySpreadConstraints"
+        },
+        "extraPodSpec": {
+          "$ref": "#/properties/extraPodSpec"
+        },
+        "extraEnv": {
+          "$ref": "#/properties/extraEnv"
+        },
+        "extraEnvFrom": {
+          "$ref": "#/properties/extraEnvFrom"
+        }
+      }
+    },
     "storage": {
       "$ref": "#/definitions/storage"
     },

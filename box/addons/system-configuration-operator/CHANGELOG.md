@@ -9,7 +9,7 @@ First release. It combines node-configuration-operator 0.3.1 and volume-autoscal
 ### Added
 
 - API group `node.system-configuration-operator.sh` with NodeConfiguration and NodeConfigurationBinding, and API group `storage.system-configuration-operator.sh` with InstanceVolumeAutoscaler and PersistentVolumeClaimAutoscaler.
-- `--controllers` (env `CONTROLLERS`) picks the controllers to run: `node-configuration` (the default), `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, and `unused-volume-scan`. They share one Deployment and one leader Lease.
+- `--controllers` (env `CONTROLLERS`) picks the controllers to run: `node-configuration` (the default), `instance-volume-autoscaler`, `persistent-volume-claim-autoscaler`, and `unused-volume-scan`. The chart runs node configuration and the storage controllers in separate Deployments, each with its own ServiceAccount, RBAC, and leader Lease.
 - `--storage-config` (env `STORAGE_CONFIG_FILE`) names the config file of the storage controllers.
 - `storage validate` and `storage unused` subcommands.
 - `orphanPvcCleanup.stateConfigMap` names the ConfigMap of the cleanup state.

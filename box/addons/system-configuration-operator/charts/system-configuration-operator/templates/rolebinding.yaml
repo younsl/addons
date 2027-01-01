@@ -1,4 +1,4 @@
-{{- if or (include "system-configuration-operator.nodeConfigurationEnabled" .) (include "system-configuration-operator.orphanPvcCleanupEnabled" .) .Values.leaderElection.enabled }}
+{{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:

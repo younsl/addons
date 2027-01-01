@@ -35,7 +35,7 @@ sed -i.bak -e 's/node\.node-configuration-operator\.sh/node.system-configuration
 ```
 
 2. Map the values of both charts with the table below.
-3. Associate the IAM role of volume-autoscaler with the new ServiceAccount, `system-configuration-operator` by default, through EKS Pod Identity or the IRSA trust policy.
+3. Associate the IAM role of volume-autoscaler with the ServiceAccount of the storage controllers, `system-configuration-operator-storage` by default, through EKS Pod Identity or the IRSA trust policy.
 4. Uninstall both old releases. Their CRDs and resources stay while `crds.keep` is true.
 5. Install the new chart, and apply the saved files unless the chart values render the resources.
 6. Check `kubectl get nc,iva` and `kubectl get pvca -A`, then delete the old CRDs by hand. Deleting a CRD deletes every resource of it.
@@ -44,7 +44,7 @@ Apply the resources right after the install. A controller that finds no NodeConf
 
 ## Values
 
-The values of node-configuration-operator keep their keys. The values of volume-autoscaler move:
+The values of node-configuration-operator keep their keys. They apply to the node-configuration controller. The values of volume-autoscaler move:
 
 | volume-autoscaler | system-configuration-operator |
 | --- | --- |
@@ -54,7 +54,7 @@ The values of node-configuration-operator keep their keys. The values of volume-
 | `instanceVolumeAutoscalers`, `persistentVolumeClaimAutoscalers` | unchanged |
 | `serviceMonitor` | `podMonitor` |
 | `service` | removed, the PodMonitor scrapes the pods |
-| `extraEnv`, `extraEnvFrom` | unchanged |
+| `replicaCount`, `serviceAccount`, `resources`, `extraEnv`, and the other pod settings | `storageController.*` |
 
 The environment variable `CONFIG_FILE` is now `STORAGE_CONFIG_FILE`, and `volume-autoscaler unused` is now `system-configuration-operator storage unused`.
 

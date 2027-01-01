@@ -1,6 +1,6 @@
 # How it works
 
-system-configuration-operator (SCO) ships two images. The controller (system-configuration-operator) is a Deployment that runs the controllers its `controllers` value names. This page covers the node-configuration controller, which decides which node applies which revision. The others are in [Storage controllers](storage/overview.md). The agent (system-configuration-agent) is a single DaemonSet that the controller creates, with one pod per targeted node, and that one pod applies every NodeConfiguration assigned to its node.
+system-configuration-operator (SCO) ships two images. The controller image (system-configuration-operator) runs as one Deployment for node configuration and a second one for storage, see [Choose the controllers](installation.md#choose-the-controllers). This page covers the node-configuration controller, which decides which node applies which revision. The others are in [Storage controllers](storage/overview.md). The agent (system-configuration-agent) is a single DaemonSet that the controller creates, with one pod per targeted node, and that one pod applies every NodeConfiguration assigned to its node.
 
 <p align="center"><img src="assets/architecture.png" alt="system-configuration-operator architecture" width="760"></p>
 

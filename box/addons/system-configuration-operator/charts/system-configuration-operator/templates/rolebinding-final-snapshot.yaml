@@ -13,6 +13,6 @@ roleRef:
   name: {{ include "system-configuration-operator.fullname" . }}-final-snapshot
 subjects:
   - kind: ServiceAccount
-    name: {{ include "system-configuration-operator.serviceAccountName" . }}
+    name: {{ include "system-configuration-operator.storageServiceAccountName" . }}
     namespace: {{ .Release.Namespace }}
 {{- end }}

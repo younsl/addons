@@ -1,0 +1,3 @@
+{{- if and (include "system-configuration-operator.storageEnabled" .) .Values.podMonitor.enabled }}
+{{- include "system-configuration-operator.controllerPodMonitor" (dict "root" . "values" .Values.podMonitor "name" (include "system-configuration-operator.storageName" .) "selectorLabels" "system-configuration-operator.storageSelectorLabels") }}
+{{- end }}

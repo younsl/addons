@@ -17,7 +17,13 @@
 Storage region: {{ .Values.storage.region }}. Dry run: {{ .Values.storage.dryRun }}.
 {{- end }}
 {{- if has "instance-volume-autoscaler" .Values.controllers }}
-The instance-volume-autoscaler controller needs an IAM role, through EKS Pod Identity or IRSA, for the ServiceAccount {{ include "system-configuration-operator.serviceAccountName" . }}.
+The instance-volume-autoscaler controller needs an IAM role, through EKS Pod Identity or IRSA, for the ServiceAccount {{ include "system-configuration-operator.storageServiceAccountName" . }}.
 {{- end }}
+{{- if include "system-configuration-operator.nodeConfigurationEnabled" . }}
 
   kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "system-configuration-operator.fullname" . }} -f
+{{- end }}
+{{- if include "system-configuration-operator.storageEnabled" . }}
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "system-configuration-operator.storageName" . }} -f
+{{- end }}
