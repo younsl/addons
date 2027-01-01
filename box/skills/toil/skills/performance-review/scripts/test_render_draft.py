@@ -192,6 +192,18 @@ class RenderDraft(unittest.TestCase):
         self.rejects_self("needs 'To improve'", "To improve\n", "Other\n")
         self.rejects_self("needs 'role:", "role: led | search dashboard\n", "")
 
+    def test_statement_formats(self):
+        star = SELF.replace("[Behavior]", "[Action]").replace("[Impact]", "[Result]")
+        config = {"self": {"statement": ["Situation", "Action", "Result"]}}
+        self.accepts(star, SELF_LEDGER, config=config)
+        self.rejects("[Action]", SELF, SELF_LEDGER, config=config)
+        free = self.edit(SELF, "- [Behavior] I automated the move.", "- I automated the move.")
+        self.accepts(free, SELF_LEDGER, config={"self": {"statement": []}})
+
+    def test_maximum_length(self):
+        self.rejects("above 300", SELF, SELF_LEDGER, config={"self": {"max_chars": 300}})
+        self.rejects("above 50", PEER, PEER_LEDGER, config={**KOREAN, "peer": {**KOREAN["peer"], "max_chars": 50}})
+
     def test_wording(self):
         self.rejects_self("ticket number", "I automated the move", "I automated the move in OPS-123")
         self.rejects_self("activity count", "I automated the move", "I automated the move in 40 commits")

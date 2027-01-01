@@ -40,12 +40,14 @@ DEFAULTS = {
         "roles": ["led", "shared", "supported"],
         "statement": ["Situation", "Behavior", "Impact"],
         "min_chars": 0,
+        "max_chars": 0,
         "max_sentence": 180,
     },
     "peer": {
         "forms": {"peer": []},
         "score": "",
         "min_chars": 0,
+        "max_chars": 0,
         "multi": 0,
         "multi_from": [],
         "verdicts": ["direct", "shared", "none", "none (kept)"],
@@ -300,10 +302,15 @@ def wording(where, s, year, rule_sets):
             rule_sets[0][1].append(f"{where}: {m[0]} needs ({want})")
 
 
+def check_length(answer, where, limit, errors):
+    if limit and len(text(answer)) > limit:
+        errors.append(f"{where}: {len(text(answer))} chars, above {limit}")
+
+
 def check_statement(topic, label, errors, warnings):
     names = S.me.statement
     found = [re.match(r"\[([^\]]+)\] ", x) for x in topic["points"]]
-    if [m and m[1] for m in found] != names:
+    if names and [m and m[1] for m in found] != names:
         errors.append(f"{label}: needs {', '.join(f'[{x}]' for x in names)} once each, in this order")
     for m, x in zip(found, topic["points"]):
         size = len(plain(x[m.end():] if m else x))
@@ -319,6 +326,7 @@ def check_self(p, year, errors, warnings):
         errors.append(f"{p['name']}: no {S.evidence} line")
     for a in p["answers"]:
         where, titles = a["q"], [t["title"] for t in a["topics"]]
+        check_length(a, where, S.me.max_chars, errors)
         wording(where, text(a), year, [(S.errors, errors)])
         check_bold(a, errors)
         for t in a["topics"]:
@@ -373,6 +381,7 @@ def check(people, year, minimum, final, min_multi):
             (errors if final else warnings).append(f"{n}: only {len(multi)} questions have 2+ titles, needs {min_multi} {multi}")
         for a in p["answers"]:
             where = f"{n} / {a['q']}"
+            check_length(a, where, S.peer.max_chars, errors)
             if not a["topics"]:
                 errors.append(f"{where}: no titles")
             for t in a["topics"]:
@@ -532,7 +541,7 @@ def render(title, preface, people, goals):
 def template(kind):
     joint = f"{S.joint}: {S.peer.verdicts[0]} | ..."
     if kind == S.self:
-        points = "\n".join(f"- [{x}] ..." for x in S.me.statement)
+        points = "\n".join(f"- [{x}] ..." for x in S.me.statement) or "- ..."
         topics = [f"{x}\n- ..." for x in S.me.topics]
         body = "\n\n".join([topics[0], f"...\n{points}", *topics[1:], f"{S.me.plan}\n- ..."])
         body = f"## 1. ... | {' / '.join(S.me.statuses)}\n{body}\n{S.role}: {' / '.join(S.me.roles)} | ...\n\n## {S.overall}\n...\n- ..."

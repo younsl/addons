@@ -28,6 +28,13 @@
       "prompt": "새 반기가 시작됐어. 평가 대비해서 지금 뭘 해두면 좋을까?",
       "expected_output": "Carries over unfinished work and promises from the last submitted review; agrees on goals with the manager; writes down the starting figure of each goal before work begins; starts a running record with date, result, who was better off, and source; exports figures whose dashboard drops old data",
       "files": []
+    },
+    {
+      "id": 5,
+      "name": "first-setup",
+      "prompt": "회사를 옮겨서 평가 양식이 바뀌었어. 처음부터 설정하자.",
+      "expected_output": "Asks first for a guide, form screenshot, or past review to read; asks at most four questions in the first round, covering what is written, period, language, and where it is entered; offers concrete choices with a recommended one and allows skipping; does not ask for names, scores, salaries, or passwords; shows a summary of both files and waits for a yes before writing them",
+      "files": []
     }
   ]
 }

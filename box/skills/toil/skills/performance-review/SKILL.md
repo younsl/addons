@@ -1,12 +1,12 @@
 ---
 name: performance-review
 description: Draft and check a half-year, mid-year, or annual performance review, both the self-review of an individual contributor and feedback about a colleague, as Situation, Behavior, Impact statements whose every figure traces to a source, and keep a running record of results between reviews.
-when_to_use: Writing, shortening, or checking a self-review, self-assessment, peer review, upward feedback, or promotion case, keeping a record of results, or planning a review half, e.g. "자기평가 작성해줘", "상반기 성과 정리해줘", "하반기 자기실적 초안", "동료 피드백 초안", "이 성과 기록해둬", "write my self-review", "peer review for a teammate". Not for reviewing code (use code-review), project retrospectives, or job applications.
-argument-hint: "[self|peer|record] [period]"
+when_to_use: Writing, shortening, or checking a self-review, self-assessment, peer review, upward feedback, or promotion case, keeping a record of results, planning a review half, or setting up the review form, e.g. "자기평가 작성해줘", "상반기 성과 정리해줘", "하반기 자기실적 초안", "동료 피드백 초안", "이 성과 기록해둬", "평가 양식 설정", "write my self-review", "peer review for a teammate". Not for reviewing code (use code-review), project retrospectives, or job applications.
+argument-hint: "[setup|self|peer|record] [period]"
 license: Apache-2.0
 compatibility: python3 3.9+, macOS with swiftc for clip.swift only
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   category: generator
   related: writing-style
 allowed-tools: Bash(python3 */performance-review/scripts/render_draft.py *) Read Grep Glob
@@ -21,6 +21,7 @@ This skill holds the method. Everything that belongs to one company or one perso
 ## Contents
 
 - [Configuration](#configuration)
+- [First Setup](#first-setup)
 - [Output Requirements](#output-requirements)
   - [Evidence](#evidence)
   - [Statements](#statements)
@@ -46,9 +47,40 @@ This skill holds the method. Everything that belongs to one company or one perso
 
 - Both are optional, and `company.md` wins over this file where they differ. The names below are the defaults. `render_draft.py --template <kind>` prints an empty draft and ledger in the configured names, with the words each state needs in the text, and a draft starts from it. `--show-config` prints every setting
 - Only changed keys go into `config.json`. An unknown key is an error, so a typo never falls back to a default unnoticed
-- When neither file exists, the user is asked once for the form's questions, its limits, and the calendar, and both files are offered
+- When `--show-config` says that no file was found, [First Setup](#first-setup) comes before the draft
 - A company fact learned during the work (a changed question, an answer from HR) goes into `company.md` with its date, never into this skill
 - Names, scores, and results of a review go into neither
+
+## First Setup
+
+Runs when no config exists, or when the user asks to set up or change one.
+
+- The first question is whether there is a guide, a form screenshot, or a past review to read. Whatever it answers is filled in and shown, not asked again
+- Questions come in rounds of up to four, one topic per round, in the user's language. Each offers two to four concrete choices with the recommended one first and says in a few words what it changes. Lists such as the form's questions are pasted as text
+- Every question can be skipped. A skipped one takes the default, and the summary names it
+- Round 1 is enough to start. Later rounds wait until the work needs them, so nobody answers twelve questions before seeing a draft
+
+| Round | Question | Choices | Goes to |
+|-------|----------|---------|---------|
+| 1 Basics | What is written | Self-review, peer feedback, both | Which rows below are asked |
+| 1 Basics | Period and deadline | Half, year, quarter, with dates | `company.md` calendar |
+| 1 Basics | Language of the text | The user's language, English | `lang`, `labels`, `ui`, `units`, state words, `wording` |
+| 1 Basics | Where it is entered | Review system by name, document, e-mail | `company.md` entry |
+| 2 Form | Questions of each peer form, word for word, and the scale | Pasted text, free form | `peer.forms`, `peer.score` |
+| 2 Form | Goal statuses and required parts | Pasted text, the defaults | `self.statuses`, `self.done`, `self.topics`, `self.plan` |
+| 2 Form | Length per field or person | Minimum, maximum, none | `min_chars`, `max_chars` |
+| 2 Form | Who reads it, and whether the author is visible | Manager only, executives too, the colleague | `company.md` readers |
+| 3 Style | Statement format | SBI, STAR, free | `self.statement` (empty for free) |
+| 3 Style | Weaknesses in peer feedback | Ask each time, include one, leave out | `company.md` standing choices |
+| 3 Style | Tone and words to avoid | Examples from a past review | `company.md`, `wording` |
+| 4 Evidence | Where results are recorded | Issue tracker, wiki, chat, code host | `company.md` evidence sources |
+| 4 Evidence | Source of cost and wage figures | Billing tool, published wage table, none | `company.md` savings |
+| 4 Evidence | Folder for drafts | The default, another local folder | `reviews_dir` |
+
+- Names, scores, salaries, passwords, and tokens are never asked for
+- Both files are shown as a short summary, one line per answer with its source (answered, read from the guide, default), and written after one yes. An existing file is changed only in the rows that were asked
+- After writing, `--show-config` loads without an error and `--template` is shown to the user as the proof that the form matches
+- Changing one thing later asks only that row
 
 ## Output Requirements
 
@@ -64,7 +96,7 @@ This skill holds the method. Everything that belongs to one company or one perso
 
 ### Statements
 
-- In a self-review each result has a title that carries the outcome and its main figure, then one sentence per label: `[Situation]` the problem and its starting figure, `[Behavior]` what the person did, `[Impact]` the result against that starting figure
+- In a self-review with the default format each result has a title that carries the outcome and its main figure, then one sentence per label: `[Situation]` the problem and its starting figure, `[Behavior]` what the person did, `[Impact]` the result against that starting figure
 - A figure is readable alone: before and after, or a part with its whole. Two or three per sentence at most
 - Readers are executives and managers who do not know the project. Plain words, and a technical name only with a few words on what it does
 - Order by what matters to the business: cost saved or avoided, outages prevented, and labor time saved, then security and compliance, then coverage
