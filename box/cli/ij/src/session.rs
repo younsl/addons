@@ -22,6 +22,14 @@ pub struct SessionCredentials {
     pub session_token: String,
 }
 
+/// `session-manager-plugin` is built with `tlsmlkem=0`, and the last entry for a key wins.
+fn with_post_quantum_tls(godebug: Option<&str>) -> String {
+    match godebug {
+        Some(current) if !current.is_empty() => format!("{current},tlsmlkem=1"),
+        _ => "tlsmlkem=1".to_string(),
+    }
+}
+
 /// Session manager for SSM connections.
 pub struct SessionManager {
     profile: Option<String>,
@@ -60,14 +68,7 @@ impl SessionManager {
         }
     }
 
-    /// Connect to an EC2 instance via SSM.
-    pub fn connect(&self, instance: &Instance) -> Result<()> {
-        debug!(
-            "Connecting to {} in {} via Session Manager",
-            instance.instance_id,
-            instance.region()
-        );
-
+    fn start_session_command(&self, instance: &Instance, document_args: &[&str]) -> Command {
         let mut cmd = Command::new("aws");
         cmd.args([
             "ssm",
@@ -76,22 +77,54 @@ impl SessionManager {
             &instance.instance_id,
             "--region",
             instance.region(),
-        ]);
+        ])
+        .args(document_args)
+        .env(
+            "GODEBUG",
+            with_post_quantum_tls(std::env::var("GODEBUG").ok().as_deref()),
+        );
+        self.apply_auth(&mut cmd);
+        cmd
+    }
 
-        if !self.shell_commands.is_empty() {
-            debug!("Using shell commands: {:?}", self.shell_commands);
-            let joined = self.shell_commands.join("; ");
-            let params = serde_json::json!({"command": [joined]}).to_string();
-            cmd.args([
+    fn connect_command(&self, instance: &Instance) -> Command {
+        if self.shell_commands.is_empty() {
+            return self.start_session_command(instance, &[]);
+        }
+        debug!("Using shell commands: {:?}", self.shell_commands);
+        let params = serde_json::json!({"command": [self.shell_commands.join("; ")]}).to_string();
+        self.start_session_command(
+            instance,
+            &[
                 "--document-name",
                 "AWS-StartInteractiveCommand",
                 "--parameters",
                 &params,
-            ]);
-        }
+            ],
+        )
+    }
 
-        self.apply_auth(&mut cmd);
+    fn port_forward_command(&self, instance: &Instance, pf: &PortForward) -> Command {
+        self.start_session_command(
+            instance,
+            &[
+                "--document-name",
+                pf.document_name(),
+                "--parameters",
+                &pf.parameters_json(),
+            ],
+        )
+    }
 
+    /// Connect to an EC2 instance via SSM.
+    pub fn connect(&self, instance: &Instance) -> Result<()> {
+        debug!(
+            "Connecting to {} in {} via Session Manager",
+            instance.instance_id,
+            instance.region()
+        );
+
+        let cmd = self.connect_command(instance);
         debug!("Executing: {:?}", cmd);
 
         #[cfg(unix)]
@@ -124,22 +157,7 @@ impl SessionManager {
             pf.display_info(),
         );
 
-        let mut cmd = Command::new("aws");
-        cmd.args([
-            "ssm",
-            "start-session",
-            "--target",
-            &instance.instance_id,
-            "--region",
-            instance.region(),
-            "--document-name",
-            pf.document_name(),
-            "--parameters",
-            &pf.parameters_json(),
-        ]);
-
-        self.apply_auth(&mut cmd);
-
+        let mut cmd = self.port_forward_command(instance, pf);
         debug!("Executing: {:?}", cmd);
 
         let status = cmd
@@ -152,5 +170,102 @@ impl SessionManager {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn instance() -> Instance {
+        Instance {
+            name: "web".into(),
+            instance_id: "i-0123456789abcdef0".into(),
+            instance_type: "t4g.micro".into(),
+            state: "running".into(),
+            az: "ap-northeast-2a".into(),
+            private_ip: "10.0.0.1".into(),
+            platform: "Linux".into(),
+            age: "1d".into(),
+        }
+    }
+
+    fn env(cmd: &Command, name: &str) -> Option<String> {
+        cmd.get_envs()
+            .find(|(key, _)| *key == name)
+            .and_then(|(_, value)| Some(value?.to_string_lossy().into_owned()))
+    }
+
+    fn args(cmd: &Command) -> Vec<String> {
+        cmd.get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn post_quantum_tls_is_last_and_keeps_the_users_settings() {
+        assert_eq!(with_post_quantum_tls(None), "tlsmlkem=1");
+        assert_eq!(with_post_quantum_tls(Some("")), "tlsmlkem=1");
+        assert_eq!(
+            with_post_quantum_tls(Some("netdns=go,tlsmlkem=0")),
+            "netdns=go,tlsmlkem=0,tlsmlkem=1"
+        );
+    }
+
+    #[test]
+    fn every_session_enables_post_quantum_tls_in_the_plugin() {
+        let forward = PortForward::parse("8080:80").unwrap();
+        for shell_commands in [vec![], vec!["bash".to_string()]] {
+            let manager = SessionManager::new(Some("prod".into()), shell_commands);
+            for cmd in [
+                manager.connect_command(&instance()),
+                manager.port_forward_command(&instance(), &forward),
+            ] {
+                assert!(env(&cmd, "GODEBUG").unwrap().ends_with("tlsmlkem=1"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_plain_session_passes_the_target_region_and_profile() {
+        let manager = SessionManager::new(Some("prod".into()), vec![]);
+        assert_eq!(
+            args(&manager.connect_command(&instance())),
+            [
+                "ssm",
+                "start-session",
+                "--target",
+                "i-0123456789abcdef0",
+                "--region",
+                "ap-northeast-2",
+                "--profile",
+                "prod"
+            ]
+        );
+    }
+
+    #[test]
+    fn shell_commands_run_through_the_interactive_document() {
+        let manager = SessionManager::new(None, vec!["cd /tmp".into(), "bash".into()]);
+        let args = args(&manager.connect_command(&instance()));
+        assert!(args.contains(&"AWS-StartInteractiveCommand".to_string()));
+        assert!(args.contains(&r#"{"command":["cd /tmp; bash"]}"#.to_string()));
+    }
+
+    #[test]
+    fn resolved_credentials_replace_the_profile() {
+        let manager =
+            SessionManager::new(Some("prod".into()), vec![]).with_credentials(SessionCredentials {
+                access_key_id: "id".into(),
+                secret_access_key: "key".into(),
+                session_token: "token".into(),
+            });
+        let cmd = manager.connect_command(&instance());
+        assert!(!args(&cmd).contains(&"--profile".to_string()));
+        assert_eq!(env(&cmd, "AWS_ACCESS_KEY_ID").as_deref(), Some("id"));
+        assert!(
+            cmd.get_envs()
+                .any(|(key, value)| key == "AWS_PROFILE" && value.is_none())
+        );
     }
 }

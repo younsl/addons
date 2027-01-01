@@ -1,6 +1,6 @@
 [package]
 name = "ij"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.101.0"
 authors = ["Younsung Lee <cysl@kakao.com>"]
@@ -23,17 +23,17 @@ clap = { version = "4.5", features = ["derive", "env"] }
 ratatui = "0.30"
 nucleo = "0.5"
 crossterm = { version = "0.29", features = ["event-stream"] }
-dialoguer = "0.11"
+dialoguer = "0.12"
 
 # Configuration
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serde_yaml = "0.9"
-dirs = "6.0"
+dirs = "7.0"
 
 # Terminal UI
 colored = "3.1"
-tabled = "0.20"
+tabled = "0.22"
 
 # Async runtime
 tokio = { version = "1.41", features = ["macros", "rt-multi-thread", "sync", "time"] }
@@ -48,10 +48,10 @@ chrono = "0.4"
 
 # Unix process control (for proper Ctrl+C handling in SSM sessions)
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.29", features = ["poll", "term"] }
+nix = { version = "0.32", features = ["poll", "term"] }
 pty-process = "0.5"
 rustix = { version = "1", features = ["termios"] }
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 # Logging
 tracing = "0.1"

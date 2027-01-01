@@ -9,6 +9,8 @@ mod forward;
 mod session;
 mod ssm_connect;
 mod tabs;
+#[cfg(test)]
+mod tls_offer;
 mod ui;
 mod wizard;
 

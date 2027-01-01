@@ -20,6 +20,7 @@
 - SSM port forwarding (`-L` flag, SSH-style syntax)
 - MFA-protected profiles with a single OTP prompt per invocation
 - File-based config with `ij init` wizard
+- Post-quantum key exchange on every AWS connection, the session itself included
 
 ## Usage
 
@@ -68,7 +69,7 @@ Requires AWS CLI v2 and [Session Manager plugin](https://docs.aws.amazon.com/sys
 Prebuilt binaries for Linux and macOS (amd64, arm64) live in [`dist/<version>/`](dist/) with a `SHA256SUMS` file per version.
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -fsSL "https://raw.githubusercontent.com/younsl/addons/main/box/cli/ij/dist/${VERSION}/ij-${OS}-${ARCH}.tar.gz" | tar -xz
@@ -166,6 +167,14 @@ mfa_serial = arn:aws:iam::123456789012:mfa/your-device
 Profiles without `mfa_serial` continue to use the standard provider chain
 unchanged. Credentials are cached in-memory only, a fresh `ij` invocation
 prompts again.
+
+## Post-Quantum TLS
+
+> Available since app version 0.2.0.
+
+Every AWS connection offers the X25519MLKEM768 hybrid key exchange first and falls back to a classical group when the other side lacks it. This covers the API calls of ij and the AWS CLI, and the session data that session-manager-plugin carries for shells and port forwarding.
+
+The plugin ships with the hybrid turned off, so ij starts it with `GODEBUG=tlsmlkem=1`, appended to any `GODEBUG` you already set. Running `aws ssm start-session` directly does not get this.
 
 ## Requirements
 

@@ -138,7 +138,7 @@ pub fn run_wizard() -> Result<()> {
 
     let level_idx = Select::new()
         .with_prompt(style("Default log level").bold().to_string())
-        .items(&log_levels)
+        .items(log_levels)
         .default(existing_level_idx)
         .interact()
         .map_err(|_| crate::error::Error::Cancelled)?;

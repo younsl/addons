@@ -2,6 +2,19 @@
 
 Notable changes to the ij CLI (the release binaries), newest first. Entries are headed by the version and its release date (KST).
 
+## 0.2.0 (2027-01-02)
+
+SSM session data is protected by a post-quantum key exchange, as the AWS API calls already were.
+
+### Added
+
+- Shell sessions and port forwarding negotiate the X25519MLKEM768 hybrid on the session data channel. session-manager-plugin ships with it turned off and fell back to P-256, so ij now starts the plugin with `GODEBUG=tlsmlkem=1`, appended to any `GODEBUG` already set. AWS API calls of ij and the AWS CLI negotiated the hybrid before this version too. A peer without it still gets a classical key exchange.
+- A test fails the release when the AWS SDK stops offering X25519MLKEM768 first.
+
+### Changed
+
+- All dependencies are at their latest compatible releases. New major lines: dialoguer 0.12, dirs 7.0, nix 0.32, signal-hook 0.4, and tabled 0.22. The AWS SDK, tokio, serde_json, anyhow, and thiserror move within their current lines.
+
 ## 0.1.0 (2026-10-11)
 
 Initial release. The binaries were rebuilt at the same version on 2027-01-01 with the Security and Changed entries below and no behavior change. `ij --version` prints the build date.

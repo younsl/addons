@@ -34,6 +34,8 @@ bypasses it and silently reorders precedence.
 - **MFA resolves once per invocation.** STS credentials are fetched before the region scan so the user
   is prompted for a single OTP. Do not move credential resolution into the per-region scan path.
 
+- **The session data channel belongs to `session-manager-plugin`, not to `ij`.** The plugin is built with `tlsmlkem=0`, so every spawned `aws` process gets `GODEBUG=tlsmlkem=1` from `start_session_command` (`src/session.rs`). A session started any other way silently drops to a classical key exchange. Measure the negotiated group again after a plugin upgrade.
+
 ## AWS Permissions
 
 Caller needs `ec2:DescribeInstances` (all resources), `ec2:StartInstances` / `ec2:StopInstances`, `ssm:StartSession` on instances plus the `AWS-StartInteractiveCommand` (used when `shell_commands` is set), `AWS-StartPortForwardingSession`, and `AWS-StartPortForwardingSessionToRemoteHost` documents, and `ssmmessages:OpenDataChannel` on `arn:aws:ssm:*:*:session/*`. Target instances need `AmazonSSMManagedInstanceCore`.
