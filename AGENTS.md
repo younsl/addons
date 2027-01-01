@@ -14,7 +14,7 @@ Each component does one thing well. Prefer a new small component over extending 
 
 Everything committed here is public, including commit messages and PR attachments. Never commit company names, internal domains, hostnames, IP ranges, account IDs, ARNs, credentials, personal info, ticket keys (Jira issue IDs), internal service names, or screenshots taken against company systems. Use `example.com`, `10.0.0.0/16`, `123456789012`, `${SECRET_NAME}` instead.
 
-The resume in `site/resume/` is the one exception. It names its owner, their contact address, and their employers.
+The resume in `resume/` is the one exception. It names its owner, their contact address, and their employers.
 
 ## Git
 
@@ -40,7 +40,7 @@ Applies to READMEs, docs, this file, commit messages, and chart annotations.
 - No em dash (`—`), middle dot (`·`), or semicolon. Use a period, comma, colon, or parentheses. Code and command snippets are exempt.
 - One physical line per paragraph or list item. Hard wraps turn a one-word edit into a multi-line diff.
 - README prose paragraphs (announcements, introductions) prefer plain text over inline code. Fenced command blocks and tables are fine.
-- The docs site shows only the current version. Mark a feature added after the first release with `> Available since app version x.y.z.` right under its heading.
+- Docs describe only the current version. Mark a feature added after the first release with `> Available since app version x.y.z.` right under its heading.
 
 ### Doc assets
 

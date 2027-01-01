@@ -19,14 +19,14 @@ repos:
         files: 'box/.*\.(yaml|tpl|gotmpl)$'
         pass_filenames: false
 
-  # Site
+  # Resume
   - repo: local
     hooks:
       - id: resume-pdf
         name: resume-pdf
-        entry: make -C site pdf
+        entry: make -C resume pdf
         language: system
-        files: '^site/resume/index\.html$'
+        files: '^resume/index\.html$'
         pass_filenames: false
 
   # Rust
