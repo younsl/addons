@@ -75,7 +75,7 @@ Runs when no config exists, or when the user asks to set up or change one.
 | 3 Style | Statement format | SBI, STAR, free | `self.statement` (empty for free) |
 | 3 Style | Weaknesses in peer feedback | Ask each time, include one, leave out | `company.md` standing choices |
 | 3 Style | Tone and words to avoid | Examples from a past review | `company.md`, `wording` |
-| 4 Evidence | Where results are recorded (several can be chosen) | Issue tracker (Jira), wiki (Confluence), chat (Slack), code host (GitHub) | `company.md` evidence sources |
+| 4 Evidence | Where results are recorded (several can be chosen) | Confluence, Jira, Slack, GitHub | `company.md` evidence sources |
 | 4 Evidence | Source of cost and wage figures | Billing tool, published wage table, none | `company.md` savings |
 | 4 Evidence | Folder for drafts | The default, another local folder | `reviews_dir` |
 
@@ -102,19 +102,16 @@ Runs when no config exists, or when the user asks to set up or change one.
 
 ### Where to look
 
-| Platform | Look for | Gives |
-|----------|----------|-------|
-| Wiki (Confluence, Notion, Google Docs) | Team retrospectives and roadmaps | The big projects and their measured effect. The fastest start |
-| Wiki | Design, launch, and incident documents the person wrote | Scope, dates, before and after |
-| Wiki or chat | The manager's own summary of the period | How the work is grouped and named, and items the draft misses |
-| Issue tracker (Jira, Linear, GitHub Issues) | Epics and tickets assigned to the person, and tickets one reported and the other was assigned | Completion dates, and joint work |
-| Chat (Slack, Microsoft Teams) | Messages in which the two mention each other, oldest first, and project channels | Joint work, how long it goes back, results, thanks from other teams. Read to the end of the thread |
-| Code host (GitHub, GitLab) | Reviews, approvals, and merges | Who really reviewed a change |
-| Code host | Git history | When a tool began, and shares of a codebase. A repository that moved shows only the part after the move |
-| Dashboards (Grafana, Datadog) | The same metric before and after the change | Response time, errors, outages. Exported early, since old data is dropped |
-| Billing (AWS Cost Explorer or a cost tool) | Billed usage before and after | Money saved |
+Evidence is collected from four tools.
 
-- The names are examples. `company.md` says which ones this company uses and where in them to look
+| Tool | Look for | Gives |
+|------|----------|-------|
+| Confluence | Team retrospectives and roadmaps, the manager's summary of the period, and design, launch, and incident documents the person wrote | The big projects, their measured effect, and how the work is grouped. The fastest start |
+| Jira | Epics and tickets assigned to the person, and tickets one reported and the other was assigned | Completion dates, and joint work |
+| Slack | Messages in which the two mention each other, oldest first, and project channels | Joint work, how long it goes back, and results. Read to the end of the thread |
+| GitHub | Reviews, approvals, merges, and git history | Who really reviewed a change, when a tool began, and shares of a codebase. A repository that moved shows only the part after the move |
+
+- `company.md` says where in them to look, and names any other source this company needs, such as billing data for savings
 - Each is read through the connector or command line tool at hand, for reading only and within the period. One that cannot be reached is named in the reply, and the user is asked to paste what matters
 
 ### Statements
