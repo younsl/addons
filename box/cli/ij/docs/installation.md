@@ -16,7 +16,7 @@ AMI cleanup and ASG scaling call the AWS API directly. They need the AWS CLI onl
 Binaries for Linux and macOS (amd64, arm64) live in [dist](../dist/), one directory per version with a `SHA256SUMS` file.
 
 ```bash
-VERSION=0.2.0
+VERSION=0.2.1
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -fsSL "https://raw.githubusercontent.com/younsl/addons/main/box/cli/ij/dist/${VERSION}/ij-${OS}-${ARCH}.tar.gz" | tar -xz

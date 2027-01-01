@@ -2,6 +2,15 @@
 
 Notable changes to the ij CLI (the release binaries), newest first. Entries are headed by the version and its release date (KST).
 
+## 0.2.1 (2027-01-02)
+
+Keeps credentials out of the debug log. Upgrade if you run ij with debug logging and an MFA profile.
+
+### Security
+
+- Debug logging no longer prints AWS credentials. With `--log-level debug` and a profile that uses MFA, every earlier version printed the temporary access key, secret key, and session token when it opened a session or a tunnel. Delete logs kept from such runs. The credentials in them expire with the role session.
+- The message about a session that stays open on AWS names the instance instead of the session ID, which contains the name of the caller.
+
 ## 0.2.0 (2027-01-02)
 
 SSM session data is protected by a post-quantum key exchange, as the AWS API calls already were. The binaries were rebuilt at the same version with the Fixed entry below. `ij --version` of the first build prints commit c7ce931.
