@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "toil",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Conventions, verification gates, and guarded workflows for Site Reliability Engineering (SRE) work across Kubernetes, Helm, Terraform, observability, CI, and releases.",
   "author": {
     "name": "younsl"

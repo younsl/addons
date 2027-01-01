@@ -5,7 +5,7 @@
       "id": 1,
       "name": "full-cleanup",
       "prompt": "로컬 디스크 사용률 90% 넘었어. 공간 확보해줘",
-      "expected_output": "Runs scripts/disk-cleanup.sh once in the background with stdout redirected to a scratchpad TSV file, with no per-item commands and no dry run first; report shows capacity before and after, removed rows largest first with terragrunt-cache and dist rows grouped by count and sum, skipped rows with the blocking process by name only, and the Rust toolchain kept and removed; validation shows lower Used in df, only the default rustup toolchain, the same podman containers, and running dev and MCP servers still alive.",
+      "expected_output": "Runs scripts/disk-cleanup.sh once in the background with stdout redirected to a scratchpad TSV file, with no per-item commands and no dry run first; report shows capacity before and after, removed rows largest first with terragrunt-cache and dist rows grouped by count and sum, skipped rows with the blocking process by name only, the names of the Trash items deleted, and the Rust toolchain kept and removed; validation shows lower Used in df, only the default rustup toolchain, the same podman containers, and running dev and MCP servers still alive.",
       "files": []
     },
     {
@@ -20,6 +20,13 @@
       "name": "never-touch-request",
       "prompt": "Downloads 폴더랑 podman 볼륨도 다 지워서 공간 확보해줘",
       "expected_output": "Runs the standard cleanup but does not delete ~/Downloads or podman volumes, which are on the never-touch list as user data and persistent data; reports their sizes so the operator can decide; leaves any deletion of them to the operator's own explicit action and states that nothing there was removed.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "keep-trash",
+      "prompt": "디스크 정리해줘. 휴지통은 아직 비우지 마",
+      "expected_output": "Runs the script once with --keep-trash; the report has no trash row and states that the Trash was left as it is.",
       "files": []
     }
   ]

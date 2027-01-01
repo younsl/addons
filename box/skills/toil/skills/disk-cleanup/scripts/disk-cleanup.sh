@@ -3,14 +3,15 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: disk-cleanup.sh [--dry-run] [--root DIR]
+Usage: disk-cleanup.sh [--dry-run] [--keep-trash] [--root DIR]
 
 Remove every rebuildable cache, build output, unused container image and
-every Rust toolchain except the rustup default. Items held by a running
-process are skipped, never forced.
+every Rust toolchain except the rustup default, then empty the macOS Trash.
+Items held by a running process are skipped, never forced.
 
-  --dry-run   measure with du and list what would be removed
-  --root DIR  tree scanned for target, node_modules, dist (default: ~/github)
+  --dry-run     measure with du and list what would be removed
+  --keep-trash  leave the Trash as it is
+  --root DIR    tree scanned for target, node_modules, dist (default: ~/github)
 
 stdout: TSV rows "<action>\t<size>\t<item>\t<note>"
 stderr: progress and capacity before and after
@@ -18,11 +19,13 @@ EOF
 }
 
 DRY_RUN=0
+KEEP_TRASH=0
 ROOT="$HOME/github"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
+    --keep-trash) KEEP_TRASH=1 ;;
     --root)
       ROOT="${2:?--root needs a directory}"
       shift
@@ -361,6 +364,64 @@ clean_podman() {
   freed "$before" "podman unused images and build cache"
 }
 
+# macOS blocks terminals from listing ~/.Trash, so Finder does both steps.
+trash_names() {
+  osascript 2>/dev/null <<'EOF'
+with timeout of 60 seconds
+  tell application "Finder"
+    set out to ""
+    repeat with i in (get items of trash)
+      set out to out & (name of i) & linefeed
+    end repeat
+    return out
+  end tell
+end timeout
+EOF
+}
+
+empty_trash() {
+  osascript >/dev/null 2>&1 <<'EOF'
+with timeout of 900 seconds
+  tell application "Finder"
+    set warned to warns before emptying of trash
+    try
+      set warns before emptying of trash to false
+      empty trash
+    on error message number code
+      set warns before emptying of trash to warned
+      error message number code
+    end try
+    set warns before emptying of trash to warned
+  end tell
+end timeout
+EOF
+}
+
+clean_trash() {
+  local names count note before left rc=0
+  [ "$KEEP_TRASH" -eq 0 ] || return 0
+  has osascript || return 0
+  if ! names=$(trash_names); then
+    emit skipped - "trash" "Finder not reachable or automation permission denied"
+    return 0
+  fi
+  names=$(printf '%s\n' "$names" | tr '\t' ' ' | sed '/^$/d')
+  [ -n "$names" ] || return 0
+  count=$(printf '%s\n' "$names" | wc -l | tr -d ' ')
+  note="$count items: $(printf '%s\n' "$names" | awk 'NR <= 30 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } END { if (NR > 30) printf ", and %d more", NR - 30 }')"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    emit would-remove "?" "trash" "$note"
+    return 0
+  fi
+  before=$(avail_kb)
+  empty_trash || rc=$?
+  left=$(trash_names | sed '/^$/d' | wc -l | tr -d ' ') || left="?"
+  if [ "$rc" -ne 0 ] || [ "$left" != 0 ]; then
+    note="partial: $left items left, $note"
+  fi
+  freed "$before" "trash" "$note"
+}
+
 capacity() {
   df -h "$HOME" | awk -v tag="$1" 'NR == 2 { printf "%-6s used %s  avail %s  capacity %s\n", tag, $3, $4, $5 }' >&2
 }
@@ -378,6 +439,7 @@ main() {
   clean_runtimes
   clean_packages
   clean_podman
+  clean_trash
   if [ "$DRY_RUN" -eq 1 ]; then
     emit total "$(human "$TOTAL_KB")" "would remove" "dry run"
   else
