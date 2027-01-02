@@ -35,7 +35,3 @@ Polls the [AWS Health API](https://docs.aws.amazon.com/health/latest/ug/health-a
 - [Leader election design](docs/designs/leader-election.md): lease, ledger fencing, delivery retry policy
 - [Region filtering design](docs/designs/region-filtering.md): why region is a filter dimension, and its semantics
 - [Organization mode design](docs/designs/organization-mode.md): one release across an AWS organization, API constraints, and mode changes
-
-## AI Disclosure
-
-The entire codebase of this project was developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus) (High effort).

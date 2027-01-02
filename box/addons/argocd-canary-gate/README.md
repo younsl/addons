@@ -36,7 +36,3 @@ helm install argocd-canary-gate \
 - [UI extension](docs/ui-extension.md): the CANARY GATE tile, its wiring, and the verdict API
 - [Failure modes](docs/failure-modes.md): what happens to a sync when the gate or a lookup fails
 - [Development](docs/development.md): make targets, release trigger, and the local kind environment
-
-## AI Disclosure
-
-The entire codebase of this project was developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus) (High effort).

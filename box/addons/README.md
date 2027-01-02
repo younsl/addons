@@ -38,7 +38,3 @@ Every addon README carries a maturity badge. The level names follow the [CNCF pr
 ## License
 
 Apache License 2.0. See [LICENSE](../../LICENSE).
-
-## AI Disclosure
-
-Developed with [Claude Opus 5.6](https://www.anthropic.com/claude/opus).

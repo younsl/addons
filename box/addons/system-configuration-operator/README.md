@@ -99,7 +99,3 @@ More resources are in [examples](examples).
 ## License
 
 [Apache License 2.0](../../../LICENSE). The Kubernetes icon is from [CNCF artwork](https://github.com/cncf/artwork) and the AWS icons are from [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/). Both remain trademarks of their owners.
-
-## AI Disclosure
-
-Developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus).

@@ -63,7 +63,3 @@ Dry run is the default. Nothing is deleted without `--yes`.
 | `--local-only` | Keep the Go, Zig, and Cargo caches shared with other projects |
 
 A `target` directory counts only next to a `Cargo.toml`. Released CLI binaries under `box/cli/<name>/dist` are never touched. Everything removed is regenerable, at the cost of a cold rebuild and fresh downloads.
-
-## AI Disclosure
-
-The entire codebase of this project was developed with the assistance of [Claude Opus 5.6](https://www.anthropic.com/claude/opus) (High effort).
