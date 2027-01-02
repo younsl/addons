@@ -9,7 +9,7 @@ A skill holds only what the model cannot know by itself: conventions, site value
 - **Ship**
   - [git-ship](skills/git-ship/SKILL.md)
   - [dc](skills/dc/SKILL.md)
-  - [jira-issue](skills/jira-issue/SKILL.md)
+  - [jira-issue](skills/jira-issue/SKILL.md) ([how it works](docs/jira-issue.md))
   - [writing-style](skills/writing-style/SKILL.md)
   - [diagram](skills/diagram/SKILL.md)
 - **Release**
@@ -30,13 +30,11 @@ A skill holds only what the model cannot know by itself: conventions, site value
   - [promql-generator](skills/promql-generator/SKILL.md)
   - [falco-rules](skills/falco-rules/SKILL.md)
 - **Maintain**
-  - [disk-cleanup](skills/disk-cleanup/SKILL.md)
-  - [unfork](skills/unfork/SKILL.md)
+  - [disk-cleanup](skills/disk-cleanup/SKILL.md) ([how it works](docs/disk-cleanup.md))
+  - [unfork](skills/unfork/SKILL.md) ([how it works](docs/unfork.md))
   - [superset-password-reset](skills/superset-password-reset/SKILL.md)
 - **Review**
   - [performance-review](skills/performance-review/SKILL.md)
-
-How they work, in pictures: [disk-cleanup](docs/disk-cleanup.md), [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
 
 ## Hooks
 
