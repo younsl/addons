@@ -16,15 +16,10 @@ Focused on **DB Load analysis**: which wait events cause bottlenecks, which SQL 
 
 ## Features
 
-- **Auto-discovery**: Discovers Aurora instances via `rds:DescribeDBInstances`
 - **DB Load breakdown**: Wait events, Top SQL, per-user, per-host
-- **Exported tags**: AWS tags as Prometheus labels (YACE-style `exported_tags`)
-- **Background collection**: Cached metrics, no API calls during scrape
-- **Lean PI usage**: One batched `GetResourceMetrics` per instance and a SQL text cache, 3 + N PI calls per cycle
-- **Accurate DB Load**: `db_load` from the Performance Insights instance total, not a capped wait event sum
-- **Cycle reset**: Dynamic labels reset every collection cycle to prevent cardinality explosion
-- **Leader election**: Kubernetes Lease-based, seamless by default
-- **K8s native**: Helm chart with ServiceMonitor, IRSA/EKS Pod Identity support
+- **Auto-discovery**: Finds Aurora instances through the RDS API
+- **Background collection**: Serves cached metrics, with no API calls during a scrape
+- **Exported tags**: AWS tags as Prometheus labels
 
 ## Documentation
 

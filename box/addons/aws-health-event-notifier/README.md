@@ -13,14 +13,10 @@ Polls the [AWS Health API](https://docs.aws.amazon.com/health/latest/ug/health-a
 ## Features
 
 - **Pull model**: Polls the AWS Health API directly, no EventBridge rule or push endpoint
-- **Organization mode**: One release in a delegated administrator account can cover every account in the AWS organization, see [Organization mode](docs/configuration.md#organization-mode)
-- **No duplicate posts**: Records every send in a delivery ledger before posting, and suppresses the backlog on first start
-- **High availability**: Optional Lease-based leader election, so two or more replicas run without posting the same event twice
-- **In-process filtering**: Allow and deny by event type category, service code, region, and `SERVICE/EVENT_TYPE_CODE` pair
-- **Scheduled reminders**: Fires reminders at configurable offsets before a scheduled event starts
-- **[Kubernetes Events](https://kubernetes.io/docs/reference/kubernetes-api/events/event-v1/)**: Emits a Kubernetes Event per alarm on its own Pod, alongside Slack
-- **Interactive send**: The `send` subcommand picks recent events and forwards them on demand
-- **Scratch image**: Static musl binary for linux/amd64 and linux/arm64, runs as non-root
+- **[Organization mode](docs/configuration.md#organization-mode)**: One release can cover every account in the AWS organization
+- **No duplicate posts**: Records every send in a delivery ledger before posting
+- **Filtering**: Allow and deny by category, service, region, and event type
+- **Scheduled reminders**: Posts again at configurable offsets before a scheduled event starts
 
 ## Limitations
 

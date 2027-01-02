@@ -51,3 +51,13 @@ filter:
 - The daemon does not start if an account list is set in account mode, or if the organizational view cannot be read.
 - Changing the mode of an existing release clears its ledger, so the next cycle is a cold start and old events do not flood the channel.
 - Each poll reaches back 1 hour instead of 5 minutes, since AWS does not document how late an event appears in the organizational view. An `INITIAL_LOOKBACK_SECS` below 1 hour is raised to 1 hour.
+
+## Manual send
+
+The `send` subcommand lists recent events in the terminal, previews the Slack message of each one you pick, and posts it after confirmation. It ignores the delivery ledger and the allow and deny filters. Set `SLACK_WEBHOOK_URL` and AWS credentials first.
+
+```bash
+aws-health-event-notifier send
+```
+
+Run it with `--help` for the lookback window, service and category filters, and sending by event ARN.

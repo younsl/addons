@@ -25,16 +25,12 @@ Node configuration and storage both run by default, and nothing changes until yo
 - **Root volumes**: Grows the EBS volume and filesystem of EC2 instances and EKS nodes over SSM
 - **PersistentVolumeClaims**: Grows claims from their usage in Prometheus or Mimir
 - **HPA-style API**: Utilization target, step policies, cooldown, and max capacity
-- **Protective cordon**: Keeps new pods off a node until its root disk is back under the target
-- **Unused volumes**: Reports claims and volumes no workload uses, with opt-in cleanup
-- **Notifications**: Alertmanager alerts and Grafana annotations
 
 ### Node Configuration
 
 - **Declarative rules**: File mode, login shell, line edit, managed file, and opt-in scripts
 - **Drift correction**: Reverts changes on every interval and configures new nodes as they join
 - **Safe rollout**: Rolling update with maxUnavailable, cordon, pause, and dry run
-- **No remote access**: Works through the host mount, with no SSM, SSH, or AWS permission
 
 ## Quick Start
 

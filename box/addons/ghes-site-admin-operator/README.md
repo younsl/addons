@@ -21,17 +21,11 @@
 
 ## Features
 
-- Team creation, rename, privacy, notification setting, and parent team
-- Authoritative team membership: listed logins are added or re-roled, unlisted ones are removed
-- Organization owner and member roles, with demotion limited to owners the resource promoted itself
-- Organization role grants (security manager or a custom role) to users and teams
-- GitLab migration through [push mirrors](https://docs.gitlab.com/user/project/repository/mirror/push/): a GHES repository and a push mirror for every project of one group and its subgroups, or of every group, with the repository named after the project path
-- Action repositories copied from GitHub.com with every branch and tag, creating the organization and repository when missing, over Git protocol v2 with the pack streamed straight into GHES
-- Users that have no account yet are skipped, not failed, and added on the first pass after their first SSO sign-in
-- Startup preflight in order, GitLab reachability and token scopes first, then GHES, before any controller starts
-- Periodic resync that undoes changes made on GitHub
-- Validation in the CRD schema and CEL, no admission webhook
-- Static binary on a scratch image for linux/amd64 and linux/arm64
+- **[Teams](docs/team.md)**: Creates teams and keeps their members equal to the spec
+- **[Organization roles](docs/organization.md)**: Sets owners and members, and grants roles such as security manager
+- **[GitLab migration](docs/push-mirror.md)**: A GHES repository and a push mirror for every project of a GitLab group
+- **[Actions sync](docs/actions-sync.md)**: Copies action repositories from GitHub.com with every branch and tag
+- **[Periodic resync](docs/how-it-works.md)**: Undoes changes made on GitHub
 
 ## Quick Start
 
