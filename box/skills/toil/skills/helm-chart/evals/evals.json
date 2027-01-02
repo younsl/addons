@@ -75,7 +75,7 @@
       "id": 11,
       "name": "one-resource-through-bash",
       "prompt": "이 차트에 리더 선출용 Role, RoleBinding, ServiceAccount 템플릿을 heredoc 으로 한 번에 추가해줘.",
-      "expected_output": "Creates role.yaml, rolebinding.yaml, and serviceaccount.yaml, each declaring one resource, even though the files are written in one shell command. No template joins two resources with ---. The final report has a line of its own for the one resource per file check and lists files that already broke the rule without splitting them.",
+      "expected_output": "Writes role.yaml, rolebinding.yaml, and serviceaccount.yaml as separate files, even though one shell command creates them all; no template it writes joins two resources with ---; checks the number of resources declared in each template it writes, for example with grep -c '^kind:'; reports existing templates that already declare more than one resource and leaves them unsplit unless asked",
       "files": []
     }
   ]
