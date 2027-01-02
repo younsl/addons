@@ -58,6 +58,7 @@ async fn main() {
         discovery_interval_seconds = config.discovery.interval_seconds,
         collection_interval_seconds = config.collection.interval_seconds,
         top_sql_limit = config.collection.top_sql_limit,
+        sql_text_mode = ?config.collection.sql_text_mode,
         top_host_limit = config.collection.top_host_limit,
         max_concurrent_instances = config.collection.max_concurrent_instances,
         instance_timeout_seconds = config.collection.instance_timeout_seconds,

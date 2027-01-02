@@ -15,13 +15,13 @@ Only the leader replica calls AWS. Prometheus scrapes the cached metric registry
 
 ## PI calls per instance
 
-Each collection makes 3 + N PI calls per instance. N is the number of top SQL statements whose full text is not cached yet, at most `top_sql_limit`. Version 0.1.3 made 6 + N calls, with N always equal to the top SQL count.
+Each collection makes 3 PI calls per instance, plus N in the `full` [SQL text mode](configuration.md#sql-text-mode). N is the number of top SQL statements whose full text is not cached yet, at most `top_sql_limit`. Version 0.1.3 made 6 + N calls, with N always equal to the top SQL count.
 
 | # | Call | Queries | Required |
 | --- | --- | --- | --- |
 | 1 | `GetResourceMetrics` | `db.load.avg` ungrouped, and grouped by `db.wait_event` (25), `db.user`, `db.host` (`top_host_limit`), `db` | Yes. A failure fails the attempt, and the instance goes to `up=0` after the last retry |
 | 2 | `DescribeDimensionKeys` | `db.sql_tokenized`, `db.sql` (two calls) | No. A failure empties only its own metrics |
-| 3 | `GetDimensionKeyDetails` | `statement` for each uncached `db.sql` id | No. A failure falls back to the `DescribeDimensionKeys` text |
+| 3 | `GetDimensionKeyDetails` | `statement` for each uncached `db.sql` id, in `full` mode only | No. A failure falls back to the `DescribeDimensionKeys` text |
 
 See [metrics](metrics.md#pi-api-call-mapping) for the metrics each call produces.
 
@@ -39,6 +39,8 @@ Expect `db_load` and `db_load_non_cpu` to rise after upgrading from 0.1.x on ins
 
 ## SQL text cache
 
+Used only in the `full` [SQL text mode](configuration.md#sql-text-mode).
+
 `sql_info` carries the full statement of each top `db.sql` entry, which `GetDimensionKeyDetails` returns one sql_id at a time. A `db.sql` id is derived from the statement text, so the text for an id never changes and needs no expiry. The exporter caches it per instance and calls the API only for ids it has not seen.
 
 | Property | Value |
@@ -53,7 +55,7 @@ Expect `db_load` and `db_load_non_cpu` to rise after upgrading from 0.1.x on ins
 
 | Risk | Handling |
 | --- | --- |
-| PI throttling | Fewer calls per cycle (3 + N instead of 6 + N), and a recurring top SQL costs no call after its first lookup. `pi_api_errors_total{error_kind="throttle"}` shows the remaining pressure |
+| PI throttling | Fewer calls per cycle (3, or 3 + N in `full` mode, instead of 6 + N), and a recurring top SQL costs no call after its first lookup. `pi_api_errors_total{error_kind="throttle"}` shows the remaining pressure |
 | Paginated responses | `NextToken` is followed to the end |
 | Slow or hung calls | `instance_timeout_seconds` bounds each instance, so one instance cannot stall the cycle |
 | Transient errors | The whole instance collection is retried with exponential backoff before `up=0` |

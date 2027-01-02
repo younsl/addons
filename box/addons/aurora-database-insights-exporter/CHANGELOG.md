@@ -2,6 +2,18 @@
 
 Notable changes to the aurora-database-insights-exporter app (the container image), newest first. Entries are headed by the image version and its release date (KST).
 
+## 0.3.0 (2027-01-02)
+
+Actual SQL statements, which carry literal values, are no longer exported by default.
+
+### Changed
+
+- **Breaking**: `aurora_dbinsights_sql_info` and its `sql_text` and `sql_full_text` labels are exported only with `collection.sql_text_mode: full`. Dashboard panels that read them turn empty after the upgrade. Use `aurora_dbinsights_sql_tokenized_info` instead, or set `full` to keep the former behavior. Series already stored in Prometheus stay until their retention ends.
+
+### Added
+
+- `collection.sql_text_mode` picks the SQL text exported as labels: `full`, `tokenized` (default), or `none`. Without `full` the exporter makes no `GetDimensionKeyDetails` call, so a collection takes 3 PI calls per instance instead of 3 + N.
+
 ## 0.2.0 (2026-12-04)
 
 Fewer Performance Insights API calls per instance, and a `db_load` that counts every wait event.

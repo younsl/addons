@@ -85,12 +85,27 @@ pub struct TagFilter {
     pub value: String,
 }
 
+/// Which SQL text becomes a metric label. There is no `off`, because YAML 1.1 parsers such as
+/// Helm read a bare `off` as a boolean.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SqlTextMode {
+    /// Tokenized patterns and actual statements, literal values included.
+    Full,
+    /// Tokenized patterns only.
+    #[default]
+    Tokenized,
+    /// SQL ids only.
+    None,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct CollectionConfig {
     pub interval_seconds: u64,
     pub pi_period_seconds: i32,
     pub top_sql_limit: i32,
+    pub sql_text_mode: SqlTextMode,
     pub top_host_limit: i32,
     pub max_concurrent_instances: usize,
     /// Per-instance timeout in seconds. If a single instance's metrics collection
@@ -162,6 +177,7 @@ impl Default for CollectionConfig {
             interval_seconds: 60,
             pi_period_seconds: 60,
             top_sql_limit: 10,
+            sql_text_mode: SqlTextMode::default(),
             top_host_limit: 20,
             max_concurrent_instances: 10,
             instance_timeout_seconds: 30,
@@ -326,6 +342,37 @@ collection:
     fn test_parse_empty_yaml() {
         let config: Config = serde_yaml::from_str("{}").unwrap();
         assert_eq!(config.server.listen_address, "0.0.0.0:9090");
+    }
+
+    #[test]
+    fn test_sql_text_mode_defaults_to_tokenized() {
+        assert_eq!(
+            Config::default().collection.sql_text_mode,
+            SqlTextMode::Tokenized
+        );
+        let config: Config = serde_yaml::from_str("collection:\n  top_sql_limit: 5\n").unwrap();
+        assert_eq!(config.collection.sql_text_mode, SqlTextMode::Tokenized);
+    }
+
+    #[test]
+    fn test_parse_sql_text_mode() {
+        for (raw, expected) in [
+            ("full", SqlTextMode::Full),
+            ("tokenized", SqlTextMode::Tokenized),
+            ("none", SqlTextMode::None),
+        ] {
+            let yaml = format!("collection:\n  sql_text_mode: {raw}\n");
+            let config: Config = serde_yaml::from_str(&yaml).unwrap();
+            assert_eq!(config.collection.sql_text_mode, expected);
+        }
+    }
+
+    #[test]
+    fn test_unknown_sql_text_mode_is_rejected() {
+        for raw in ["off", "false", "FULL", "raw"] {
+            let yaml = format!("collection:\n  sql_text_mode: {raw}\n");
+            assert!(serde_yaml::from_str::<Config>(&yaml).is_err(), "{raw}");
+        }
     }
 
     #[test]

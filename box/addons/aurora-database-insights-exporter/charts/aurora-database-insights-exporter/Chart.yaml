@@ -3,8 +3,8 @@ name: aurora-database-insights-exporter
 description: Prometheus exporter for AWS Aurora MySQL Database Insights metrics
 type: application
 deprecated: false
-version: 0.4.0
-appVersion: "0.2.0"
+version: 0.5.0
+appVersion: "0.3.0"
 home: https://github.com/younsl/addons
 sources:
   - https://github.com/younsl/addons/tree/main/box/addons/aurora-database-insights-exporter
@@ -24,9 +24,7 @@ keywords:
 annotations:
   artifacthub.io/changes: |
     - kind: changed
-      description: "Default image moves to 0.2.0 (batched GetResourceMetrics, cached SQL full text, db_load from the ungrouped total)"
+      description: "Breaking: default image moves to 0.3.0, which no longer exports actual SQL statements (sql_info) unless config.collection.sqlTextMode is full"
     - kind: added
-      description: "dnsPolicy and dnsConfig values"
-    - kind: added
-      description: "extraEnv value"
+      description: "config.collection.sqlTextMode value (full, tokenized, or none)"
   artifacthub.io/license: Apache-2.0

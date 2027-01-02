@@ -8,13 +8,13 @@ use aws_sdk_pi::types::{DimensionGroup, MetricQuery};
 use chrono::Utc;
 use tokio::sync::RwLock;
 
-use crate::config::CollectionConfig;
+use crate::config::{CollectionConfig, SqlTextMode};
 use crate::observability::metrics::{
     API_DESCRIBE_DIMENSION_KEYS, API_GET_DIMENSION_KEY_DETAILS, API_GET_RESOURCE_METRICS, Metrics,
 };
 use crate::types::{
-    AuroraInstance, DatabaseMetric, HostMetric, InstanceLabels, MetricSnapshot, SqlMetric,
-    SqlTokenizedMetric, UserMetric, WaitEventMetric,
+    AuroraInstance, DatabaseMetric, HostMetric, InstanceLabels, MetricSnapshot, SqlMetric, SqlText,
+    SqlTokenizedMetric, SqlTokenizedText, UserMetric, WaitEventMetric,
 };
 
 const SQL_TEXT_MAX_LEN: usize = 200;
@@ -297,6 +297,48 @@ impl LoadBreakdown {
     }
 }
 
+/// The actual statement behind a `db.sql` id, or `fallback` when the lookup yields none.
+async fn fetch_sql_text<P: PiCollector>(
+    pi: &P,
+    instance: &AuroraInstance,
+    sql_id: &str,
+    fallback: String,
+    metrics: &Metrics,
+) -> SqlText {
+    let raw = if sql_id.is_empty() {
+        fallback
+    } else {
+        match pi
+            .get_dimension_key_details(&instance.dbi_resource_id, "db.sql", sql_id)
+            .await
+        {
+            Ok(full_text) => full_text.unwrap_or(fallback),
+            Err(e) => {
+                metrics.record_pi_api_error(
+                    &instance.db_instance_identifier,
+                    API_GET_DIMENSION_KEY_DETAILS,
+                    &e,
+                );
+                tracing::debug!(
+                    instance = %instance.db_instance_identifier,
+                    sql_id = %sql_id,
+                    error = %e,
+                    "Failed to get SQL full text via GetDimensionKeyDetails. Using describe text"
+                );
+                fallback
+            }
+        }
+    };
+
+    let (full_text, _) = truncate_at(&raw, SQL_FULL_TEXT_MAX_LEN);
+    let (text, truncated) = truncate_sql(&full_text);
+    SqlText {
+        text,
+        full_text,
+        truncated,
+    }
+}
+
 /// Collect metrics for a single instance. Returns a `MetricSnapshot` on success.
 #[allow(clippy::too_many_lines)]
 pub async fn collect_instance_metrics<P: PiCollector>(
@@ -359,11 +401,16 @@ pub async fn collect_instance_metrics<P: PiCollector>(
                     .iter()
                     .find(|(k, _)| k.contains("statement"))
                     .map_or_default(|(_, v)| v.clone());
-                let (sql_tokenized_text, sql_tokenized_text_truncated) = truncate_sql(&raw_text);
+                let text = match config.sql_text_mode {
+                    SqlTextMode::Full | SqlTextMode::Tokenized => {
+                        let (text, truncated) = truncate_sql(&raw_text);
+                        Some(SqlTokenizedText { text, truncated })
+                    }
+                    SqlTextMode::None => None,
+                };
                 SqlTokenizedMetric {
                     sql_tokenized_id,
-                    sql_tokenized_text,
-                    sql_tokenized_text_truncated,
+                    text,
                     value: dk.value,
                     calls_per_sec: dk
                         .additional_metrics
@@ -391,7 +438,7 @@ pub async fn collect_instance_metrics<P: PiCollector>(
         }
     };
 
-    // 3. Top SQL (DescribeDimensionKeys grouped by db.sql, then GetDimensionKeyDetails for full text)
+    // 3. Top SQL (DescribeDimensionKeys grouped by db.sql, then GetDimensionKeyDetails in full text mode)
     let top_sql: Vec<SqlMetric> = match pi
         .describe_dimension_keys(
             resource_id,
@@ -416,40 +463,15 @@ pub async fn collect_instance_metrics<P: PiCollector>(
                     .find(|(k, _)| k.contains("statement"))
                     .map_or_default(|(_, v)| v.clone());
 
-                // Fetch full SQL text via GetDimensionKeyDetails
-                let sql_full_text = if sql_id.is_empty() {
-                    raw_text.clone()
-                } else {
-                    match pi
-                        .get_dimension_key_details(resource_id, "db.sql", &sql_id)
-                        .await
-                    {
-                        Ok(Some(full_text)) => full_text,
-                        Ok(None) => raw_text.clone(),
-                        Err(e) => {
-                            metrics.record_pi_api_error(
-                                instance_id,
-                                API_GET_DIMENSION_KEY_DETAILS,
-                                &e,
-                            );
-                            tracing::debug!(
-                                instance = %instance.db_instance_identifier,
-                                sql_id = %sql_id,
-                                error = %e,
-                                "Failed to get SQL full text via GetDimensionKeyDetails. Using describe text"
-                            );
-                            raw_text.clone()
-                        }
+                let text = match config.sql_text_mode {
+                    SqlTextMode::Full => {
+                        Some(fetch_sql_text(pi, instance, &sql_id, raw_text, metrics).await)
                     }
+                    SqlTextMode::Tokenized | SqlTextMode::None => None,
                 };
-
-                let (sql_full_text, _) = truncate_at(&sql_full_text, SQL_FULL_TEXT_MAX_LEN);
-                let (sql_text, sql_text_truncated) = truncate_sql(&sql_full_text);
                 sql_metrics.push(SqlMetric {
                     sql_id,
-                    sql_text,
-                    sql_full_text,
-                    sql_text_truncated,
+                    text,
                     value: dk.value,
                 });
             }
@@ -804,6 +826,13 @@ mod tests {
         }
     }
 
+    fn full_text_config() -> CollectionConfig {
+        CollectionConfig {
+            sql_text_mode: SqlTextMode::Full,
+            ..CollectionConfig::default()
+        }
+    }
+
     fn test_instance() -> AuroraInstance {
         AuroraInstance {
             dbi_resource_id: "db-TEST".to_string(),
@@ -835,11 +864,10 @@ mod tests {
         assert_eq!(snapshot.wait_events.len(), 2);
         assert_eq!(snapshot.top_sql.len(), 1);
         assert_eq!(snapshot.top_sql[0].sql_id, "SQL_ABC");
-        assert!(!snapshot.top_sql[0].sql_text_truncated);
-        assert_eq!(
-            snapshot.top_sql[0].sql_full_text,
-            "SELECT * FROM orders WHERE id = 12345"
-        );
+        assert!(snapshot.top_sql[0].text.is_none());
+        let tokenized = snapshot.top_sql_tokenized[0].text.as_ref().unwrap();
+        assert_eq!(tokenized.text, "SELECT * FROM orders WHERE id = ?");
+        assert!(!tokenized.truncated);
         assert_eq!(snapshot.users.len(), 1);
         assert_eq!(snapshot.hosts.len(), 1);
         assert_eq!(snapshot.labels.instance, "test-writer");
@@ -1096,7 +1124,7 @@ mod tests {
         }];
         pi.sql_full_texts = HashMap::from([("LONG1".to_string(), long_sql.clone())]);
         let instance = test_instance();
-        let config = CollectionConfig::default();
+        let config = full_text_config();
 
         let metrics = Metrics::new(&[]).unwrap();
         let snapshot = collect_instance_metrics(&pi, &instance, "us-east-1", &config, &metrics)
@@ -1104,10 +1132,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(snapshot.top_sql.len(), 1);
-        assert!(snapshot.top_sql[0].sql_text_truncated);
-        assert!(snapshot.top_sql[0].sql_text.ends_with("..."));
+        let text = snapshot.top_sql[0].text.as_ref().unwrap();
+        assert!(text.truncated);
+        assert!(text.text.ends_with("..."));
         assert_eq!(snapshot.top_sql[0].sql_id, "LONG1");
-        assert_eq!(snapshot.top_sql[0].sql_full_text, long_sql);
+        assert_eq!(text.full_text, long_sql);
     }
 
     #[tokio::test]
@@ -1123,7 +1152,7 @@ mod tests {
         }];
         pi.sql_full_texts = HashMap::from([("HUGE1".to_string(), "y".repeat(8000))]);
         let instance = test_instance();
-        let config = CollectionConfig::default();
+        let config = full_text_config();
 
         let metrics = Metrics::new(&[]).unwrap();
         let snapshot = collect_instance_metrics(&pi, &instance, "us-east-1", &config, &metrics)
@@ -1132,7 +1161,7 @@ mod tests {
 
         // The full text becomes a Prometheus label, so it must not carry the raw 8 KB.
         assert_eq!(
-            snapshot.top_sql[0].sql_full_text.len(),
+            snapshot.top_sql[0].text.as_ref().unwrap().full_text.len(),
             SQL_FULL_TEXT_MAX_LEN + 3
         );
     }
@@ -2026,7 +2055,7 @@ mod tests {
             10,
         ));
         let instances = vec![test_instance()];
-        let config = CollectionConfig::default();
+        let config = full_text_config();
         let metrics = Arc::new(Metrics::new(&[]).unwrap());
         let semaphore = Arc::new(tokio::sync::Semaphore::new(1));
 
@@ -2044,5 +2073,513 @@ mod tests {
         );
         assert_eq!(pi.len("db-TEST"), 1);
         assert_eq!(pi.inner().details_calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// Answers each dimension group with its own text and counts the detail lookups.
+    struct TextModeCollector {
+        inner: MockPiCollector,
+        details_calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl PiCollector for TextModeCollector {
+        async fn get_load_metrics(
+            &self,
+            resource_id: &str,
+            queries: &[LoadQuery],
+            period: i32,
+        ) -> Result<GroupedMetricResult, String> {
+            self.inner
+                .get_load_metrics(resource_id, queries, period)
+                .await
+        }
+
+        async fn describe_dimension_keys(
+            &self,
+            _resource_id: &str,
+            group: &str,
+            _limit: i32,
+            _period: i32,
+            _engine: &str,
+        ) -> Result<Vec<DimensionKeyResult>, String> {
+            let (id, statement) = if group == "db.sql" {
+                ("SQL_ABC", "SELECT * FROM orders WHERE id = 12345")
+            } else {
+                ("TOK_ABC", "SELECT * FROM orders WHERE id = ?")
+            };
+            Ok(vec![DimensionKeyResult {
+                dimensions: vec![
+                    (format!("{group}.id"), id.to_string()),
+                    (format!("{group}.statement"), statement.to_string()),
+                ],
+                value: 1.2,
+                additional_metrics: HashMap::new(),
+            }])
+        }
+
+        async fn get_dimension_key_details(
+            &self,
+            resource_id: &str,
+            group: &str,
+            group_identifier: &str,
+        ) -> Result<Option<String>, String> {
+            self.details_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner
+                .get_dimension_key_details(resource_id, group, group_identifier)
+                .await
+        }
+    }
+
+    async fn exposition_in_mode(mode: SqlTextMode) -> (String, usize) {
+        let pi = TextModeCollector {
+            inner: MockPiCollector::new(),
+            details_calls: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let config = CollectionConfig {
+            sql_text_mode: mode,
+            ..CollectionConfig::default()
+        };
+        let metrics = Metrics::new(&[]).unwrap();
+        let snapshot =
+            collect_instance_metrics(&pi, &test_instance(), "us-east-1", &config, &metrics)
+                .await
+                .unwrap();
+        metrics.apply_snapshot(&snapshot);
+        let calls = pi.details_calls.load(std::sync::atomic::Ordering::SeqCst);
+        (metrics.encode(), calls)
+    }
+
+    #[tokio::test]
+    async fn test_sql_text_mode_decides_what_is_exported() {
+        for (mode, literal, pattern, lookups) in [
+            (SqlTextMode::Full, true, true, 1),
+            (SqlTextMode::Tokenized, false, true, 0),
+            (SqlTextMode::None, false, false, 0),
+        ] {
+            let (output, calls) = exposition_in_mode(mode).await;
+            assert_eq!(output.contains("12345"), literal, "{mode:?}");
+            assert_eq!(
+                output.contains("aurora_dbinsights_sql_info{"),
+                literal,
+                "{mode:?}"
+            );
+            assert_eq!(output.contains("WHERE id = ?"), pattern, "{mode:?}");
+            assert_eq!(calls, lookups, "{mode:?}");
+            assert!(output.contains(r#"sql_id="SQL_ABC""#), "{mode:?}");
+            assert!(output.contains(r#"sql_tokenized_id="TOK_ABC""#), "{mode:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_full_text_lookup_falls_back_to_the_describe_text() {
+        struct FailingDetails {
+            inner: MockPiCollector,
+        }
+
+        impl PiCollector for FailingDetails {
+            async fn get_load_metrics(
+                &self,
+                resource_id: &str,
+                queries: &[LoadQuery],
+                period: i32,
+            ) -> Result<GroupedMetricResult, String> {
+                self.inner
+                    .get_load_metrics(resource_id, queries, period)
+                    .await
+            }
+
+            async fn describe_dimension_keys(
+                &self,
+                resource_id: &str,
+                group: &str,
+                limit: i32,
+                period: i32,
+                engine: &str,
+            ) -> Result<Vec<DimensionKeyResult>, String> {
+                self.inner
+                    .describe_dimension_keys(resource_id, group, limit, period, engine)
+                    .await
+            }
+
+            async fn get_dimension_key_details(
+                &self,
+                _resource_id: &str,
+                _group: &str,
+                _group_identifier: &str,
+            ) -> Result<Option<String>, String> {
+                Err("ThrottlingException".to_string())
+            }
+        }
+
+        let describe_text = "SELECT * FROM orders WHERE id = ?";
+        let metrics = Metrics::new(&[]).unwrap();
+        let errors = |metrics: &Metrics| {
+            metrics
+                .pi_api_errors_total
+                .with_label_values(&["test-writer", API_GET_DIMENSION_KEY_DETAILS, "throttle"])
+                .get()
+        };
+
+        let mut pi = FailingDetails {
+            inner: MockPiCollector::new(),
+        };
+        let snapshot = collect_instance_metrics(
+            &pi,
+            &test_instance(),
+            "us-east-1",
+            &full_text_config(),
+            &metrics,
+        )
+        .await
+        .unwrap();
+        let text = snapshot.top_sql[0].text.as_ref().unwrap();
+        assert_eq!(text.full_text, describe_text);
+        assert_eq!(errors(&metrics), 1.0);
+
+        // Without an id there is nothing to look up.
+        pi.inner.sql_keys[0].dimensions.remove(0);
+        let snapshot = collect_instance_metrics(
+            &pi,
+            &test_instance(),
+            "us-east-1",
+            &full_text_config(),
+            &metrics,
+        )
+        .await
+        .unwrap();
+        let text = snapshot.top_sql[0].text.as_ref().unwrap();
+        assert_eq!(text.full_text, describe_text);
+        assert_eq!(errors(&metrics), 1.0);
+    }
+
+    #[tokio::test]
+    async fn test_a_panicking_instance_does_not_stop_the_others() {
+        struct PanicsFor(&'static str);
+
+        impl PiCollector for PanicsFor {
+            async fn get_load_metrics(
+                &self,
+                resource_id: &str,
+                _queries: &[LoadQuery],
+                _period: i32,
+            ) -> Result<GroupedMetricResult, String> {
+                assert_ne!(resource_id, self.0, "expected by the test");
+                Ok(vec![(HashMap::new(), 1.0)])
+            }
+
+            async fn describe_dimension_keys(
+                &self,
+                _resource_id: &str,
+                _group: &str,
+                _limit: i32,
+                _period: i32,
+                _engine: &str,
+            ) -> Result<Vec<DimensionKeyResult>, String> {
+                Ok(vec![])
+            }
+
+            async fn get_dimension_key_details(
+                &self,
+                _resource_id: &str,
+                _group: &str,
+                _group_identifier: &str,
+            ) -> Result<Option<String>, String> {
+                Ok(None)
+            }
+        }
+
+        let healthy = AuroraInstance {
+            dbi_resource_id: "db-HEALTHY".to_string(),
+            db_instance_identifier: "healthy".to_string(),
+            ..test_instance()
+        };
+        let result = run_collection_cycle(
+            &Arc::new(PanicsFor("db-TEST")),
+            &[test_instance(), healthy],
+            "us-east-1",
+            &CollectionConfig::default(),
+            &Arc::new(Metrics::new(&[]).unwrap()),
+            &Arc::new(tokio::sync::Semaphore::new(1)),
+        )
+        .await;
+        assert_eq!(result, (1, 1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_collection_loop_picks_up_new_instances_every_interval() {
+        let instances = Arc::new(RwLock::new(Vec::new()));
+        let metrics = Arc::new(Metrics::new(&[]).unwrap());
+        let task = tokio::spawn(collection_loop(
+            Arc::new(MockPiCollector::new()),
+            Arc::clone(&instances),
+            "us-east-1".to_string(),
+            CollectionConfig::default(),
+            Arc::clone(&metrics),
+        ));
+
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        assert!(!metrics.encode().contains("aurora_dbinsights_up{"));
+
+        instances.write().await.push(test_instance());
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        assert!(
+            metrics
+                .encode()
+                .contains(r#"aurora_dbinsights_up{db_cluster="test-cluster""#)
+        );
+        assert!(!task.is_finished());
+        task.abort();
+    }
+
+    /// A loopback Performance Insights endpoint that answers with queued responses and keeps
+    /// every request as (operation, body).
+    struct FakePi {
+        collector: AwsPiCollector,
+        requests: Arc<std::sync::Mutex<Vec<(String, serde_json::Value)>>>,
+    }
+
+    impl FakePi {
+        async fn start(responses: Vec<(u16, serde_json::Value)>) -> Self {
+            let requests = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let responses = Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from(
+                responses,
+            )));
+            let seen = Arc::clone(&requests);
+            let app = axum::Router::new().fallback(
+                move |headers: axum::http::HeaderMap, body: axum::body::Bytes| {
+                    let target = headers["x-amz-target"].to_str().unwrap();
+                    let operation = target.rsplit('.').next().unwrap().to_string();
+                    let body = serde_json::from_slice(&body).unwrap();
+                    seen.lock().unwrap().push((operation, body));
+                    let (status, reply) = responses.lock().unwrap().pop_front().unwrap();
+                    std::future::ready((
+                        axum::http::StatusCode::from_u16(status).unwrap(),
+                        [("content-type", "application/x-amz-json-1.1")],
+                        reply.to_string(),
+                    ))
+                },
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+            let config = aws_sdk_pi::Config::builder()
+                .behavior_version(aws_sdk_pi::config::BehaviorVersion::latest())
+                .region(aws_sdk_pi::config::Region::new("us-east-1"))
+                .credentials_provider(aws_sdk_pi::config::Credentials::new(
+                    "test", "test", None, None, "test",
+                ))
+                .retry_config(aws_sdk_pi::config::retry::RetryConfig::disabled())
+                .endpoint_url(endpoint)
+                .build();
+            Self {
+                collector: AwsPiCollector::new(PiClient::from_conf(config)),
+                requests,
+            }
+        }
+
+        fn requests(&self) -> Vec<(String, serde_json::Value)> {
+            self.requests.lock().unwrap().clone()
+        }
+    }
+
+    #[tokio::test]
+    async fn test_aws_load_metrics_follows_pages_and_reads_the_latest_point() {
+        let fake = FakePi::start(vec![
+            (
+                200,
+                serde_json::json!({
+                    "MetricList": [{
+                        "Key": {"Metric": "db.load.avg"},
+                        "DataPoints": [
+                            {"Timestamp": 1.0, "Value": 1.0},
+                            {"Timestamp": 61.0, "Value": 2.5}
+                        ]
+                    }],
+                    "NextToken": "page-2"
+                }),
+            ),
+            (
+                200,
+                serde_json::json!({
+                    "MetricList": [{
+                        "Key": {
+                            "Metric": "db.load.avg",
+                            "Dimensions": {"db.user.name": "app"}
+                        },
+                        "DataPoints": []
+                    }]
+                }),
+            ),
+        ])
+        .await;
+
+        let config = CollectionConfig::default();
+        let series = fake
+            .collector
+            .get_load_metrics("db-TEST", &load_queries(&config), 60)
+            .await
+            .unwrap();
+        assert_eq!(
+            series,
+            vec![
+                (HashMap::new(), 2.5),
+                (
+                    HashMap::from([("db.user.name".to_string(), "app".to_string())]),
+                    0.0
+                ),
+            ]
+        );
+
+        let requests = fake.requests();
+        assert_eq!(requests.len(), 2);
+        let (operation, first) = &requests[0];
+        assert_eq!(operation, "GetResourceMetrics");
+        assert_eq!(first["ServiceType"], "RDS");
+        assert_eq!(first["Identifier"], "db-TEST");
+        assert_eq!(first["PeriodInSeconds"], 60);
+        assert!(first.get("NextToken").is_none());
+        let span = first["EndTime"].as_f64().unwrap() - first["StartTime"].as_f64().unwrap();
+        assert_eq!(span, 120.0);
+        let queries = first["MetricQueries"].as_array().unwrap();
+        assert_eq!(queries.len(), 5);
+        assert!(queries[0].get("GroupBy").is_none());
+        assert_eq!(queries[1]["GroupBy"]["Group"], "db.wait_event");
+        assert_eq!(queries[1]["GroupBy"]["Limit"], WAIT_EVENT_LIMIT);
+        assert_eq!(queries[3]["GroupBy"]["Limit"], config.top_host_limit);
+
+        assert_eq!(requests[1].1["NextToken"], "page-2");
+        assert_eq!(requests[1].1["MetricQueries"], first["MetricQueries"]);
+    }
+
+    #[tokio::test]
+    async fn test_aws_dimension_keys_ask_for_statistics_only_where_supported() {
+        for (engine, group, statistics) in [
+            ("aurora-postgresql", "db.sql_tokenized", 3),
+            ("aurora-postgresql", "db.sql", 0),
+            ("aurora-mysql", "db.sql_tokenized", 0),
+        ] {
+            let fake = FakePi::start(vec![(
+                200,
+                serde_json::json!({
+                    "Keys": [
+                        {
+                            "Dimensions": {format!("{group}.id"): "ID1"},
+                            "Total": 1.5,
+                            "AdditionalMetrics": {
+                                "db.sql_tokenized.stats.calls_per_sec.avg": 7.0
+                            }
+                        },
+                        {"Dimensions": {format!("{group}.id"): "ID2"}},
+                        {"Total": 9.0}
+                    ]
+                }),
+            )])
+            .await;
+
+            let keys = fake
+                .collector
+                .describe_dimension_keys("db-TEST", group, 10, 60, engine)
+                .await
+                .unwrap();
+            assert_eq!(keys.len(), 2, "a key without dimensions is dropped");
+            assert_eq!(
+                keys[0].dimensions,
+                vec![(format!("{group}.id"), "ID1".to_string())]
+            );
+            assert_eq!(keys[0].value, 1.5);
+            assert_eq!(
+                keys[0].additional_metrics["db.sql_tokenized.stats.calls_per_sec.avg"],
+                7.0
+            );
+            assert_eq!(keys[1].value, 0.0);
+            assert!(keys[1].additional_metrics.is_empty());
+
+            let (operation, body) = fake.requests().remove(0);
+            assert_eq!(operation, "DescribeDimensionKeys");
+            assert_eq!(body["Metric"], "db.load.avg");
+            assert_eq!(body["MaxResults"], 10);
+            assert_eq!(
+                body["GroupBy"],
+                serde_json::json!({
+                    "Group": group,
+                    "Dimensions": [format!("{group}.id"), format!("{group}.statement")],
+                    "Limit": 10
+                })
+            );
+            let requested = body["AdditionalMetrics"].as_array().map_or(0, Vec::len);
+            assert_eq!(requested, statistics, "{engine} {group}");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_aws_dimension_key_details_returns_the_statement() {
+        let fake = FakePi::start(vec![
+            (
+                200,
+                serde_json::json!({
+                    "Dimensions": [
+                        {"Dimension": "db.sql.statement", "Status": "PROCESSING"},
+                        {
+                            "Dimension": "db.sql.statement",
+                            "Status": "AVAILABLE",
+                            "Value": "SELECT 1"
+                        }
+                    ]
+                }),
+            ),
+            (200, serde_json::json!({"Dimensions": []})),
+        ])
+        .await;
+
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            texts.push(
+                fake.collector
+                    .get_dimension_key_details("db-TEST", "db.sql", "SQL_ABC")
+                    .await
+                    .unwrap(),
+            );
+        }
+        assert_eq!(texts, vec![Some("SELECT 1".to_string()), None]);
+
+        let (operation, body) = fake.requests().remove(0);
+        assert_eq!(operation, "GetDimensionKeyDetails");
+        assert_eq!(body["Group"], "db.sql");
+        assert_eq!(body["GroupIdentifier"], "SQL_ABC");
+        assert_eq!(
+            body["RequestedDimensions"],
+            serde_json::json!(["statement"])
+        );
+    }
+
+    #[tokio::test]
+    async fn test_aws_errors_keep_the_code_that_classifies_them() {
+        use crate::observability::metrics::classify_pi_error;
+
+        for (code, kind) in [
+            ("ThrottlingException", "throttle"),
+            ("AccessDeniedException", "auth"),
+        ] {
+            let reply = (400, serde_json::json!({"__type": code, "Message": "no"}));
+            let fake = FakePi::start(vec![reply.clone(), reply.clone(), reply]).await;
+            let pi = &fake.collector;
+
+            let errors = [
+                pi.get_load_metrics("db-TEST", &load_queries(&CollectionConfig::default()), 60)
+                    .await
+                    .unwrap_err(),
+                pi.describe_dimension_keys("db-TEST", "db.sql", 10, 60, "aurora-mysql")
+                    .await
+                    .unwrap_err(),
+                pi.get_dimension_key_details("db-TEST", "db.sql", "SQL_ABC")
+                    .await
+                    .unwrap_err(),
+            ];
+            for error in errors {
+                assert_eq!(classify_pi_error(&error), kind, "{error}");
+            }
+        }
     }
 }

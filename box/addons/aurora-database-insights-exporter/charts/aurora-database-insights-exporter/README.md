@@ -1,6 +1,6 @@
 # aurora-database-insights-exporter
 
-![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.2.0](https://img.shields.io/badge/AppVersion-0.2.0-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.0](https://img.shields.io/badge/AppVersion-0.3.0-informational?style=flat-square)
 
 Prometheus exporter for AWS Aurora MySQL Database Insights metrics
 
@@ -39,7 +39,7 @@ helm install aurora-database-insights-exporter oci://ghcr.io/younsl/charts/auror
 Install a specific version:
 
 ```console
-helm install aurora-database-insights-exporter oci://ghcr.io/younsl/charts/aurora-database-insights-exporter --version 0.4.0
+helm install aurora-database-insights-exporter oci://ghcr.io/younsl/charts/aurora-database-insights-exporter --version 0.5.0
 ```
 
 ### Install from local chart
@@ -47,7 +47,7 @@ helm install aurora-database-insights-exporter oci://ghcr.io/younsl/charts/auror
 Download aurora-database-insights-exporter chart and install from local directory:
 
 ```console
-helm pull oci://ghcr.io/younsl/charts/aurora-database-insights-exporter --untar --version 0.4.0
+helm pull oci://ghcr.io/younsl/charts/aurora-database-insights-exporter --untar --version 0.5.0
 helm install aurora-database-insights-exporter ./aurora-database-insights-exporter
 ```
 
@@ -98,7 +98,7 @@ The following table lists the configurable parameters and their default values.
 | prometheusRules.namespace | string | `""` | Namespace override for PrometheusRule |
 | prometheusRules.labels | object | `{}` | Additional labels for PrometheusRule |
 | prometheusRules.rules | list | See `values.yaml` | Alerting rules |
-| config | object | `{"aws":{"region":"ap-northeast-2"},"collection":{"instanceTimeoutSeconds":30,"intervalSeconds":60,"maxConcurrentInstances":10,"topHostLimit":20,"topSqlLimit":10},"discovery":{"engines":["aurora-mysql","aurora-postgresql"],"exclude":{"identifiers":[]},"exportedTags":[],"include":{"identifiers":[],"tags":[]},"intervalSeconds":300,"requirePIEnabled":true}}` | adie config (mounted as ConfigMap) |
+| config | object | `{"aws":{"region":"ap-northeast-2"},"collection":{"instanceTimeoutSeconds":30,"intervalSeconds":60,"maxConcurrentInstances":10,"sqlTextMode":"tokenized","topHostLimit":20,"topSqlLimit":10},"discovery":{"engines":["aurora-mysql","aurora-postgresql"],"exclude":{"identifiers":[]},"exportedTags":[],"include":{"identifiers":[],"tags":[]},"intervalSeconds":300,"requirePIEnabled":true}}` | adie config (mounted as ConfigMap) |
 | config.aws.region | string | `"ap-northeast-2"` | AWS region for RDS instance discovery and PI API calls (single region only) |
 | config.discovery.intervalSeconds | int | `300` | Discovery interval in seconds |
 | config.discovery.engines | list | `["aurora-mysql","aurora-postgresql"]` | Target RDS engines to discover |
@@ -109,6 +109,7 @@ The following table lists the configurable parameters and their default values.
 | config.discovery.exclude.identifiers | list | `[]` | Regex patterns for instance identifiers to exclude |
 | config.collection.intervalSeconds | int | `60` | Collection interval in seconds |
 | config.collection.topSqlLimit | int | `10` | Top SQL limit per instance |
+| config.collection.sqlTextMode | string | `"tokenized"` | SQL text exported as labels: `full` (literal values included), `tokenized` (default), or `none` |
 | config.collection.topHostLimit | int | `20` | Top host limit per instance |
 | config.collection.maxConcurrentInstances | int | `10` | Maximum number of instances collected in parallel. Controls concurrency via semaphore. |
 | config.collection.instanceTimeoutSeconds | int | `30` | Per-instance collection timeout in seconds. If a single instance's PI API metrics collection (including retries) exceeds this duration, it is aborted and marked as failed (up=0). |

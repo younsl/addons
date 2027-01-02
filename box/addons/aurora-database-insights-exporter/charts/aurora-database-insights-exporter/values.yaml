@@ -117,6 +117,8 @@ config:
     intervalSeconds: 60
     # -- (int) Top SQL limit per instance
     topSqlLimit: 10
+    # -- (string) SQL text exported as labels: `full` (literal values included), `tokenized` (default), or `none`
+    sqlTextMode: tokenized
     # -- (int) Top host limit per instance
     topHostLimit: 20
     # -- (int) Maximum number of instances collected in parallel.

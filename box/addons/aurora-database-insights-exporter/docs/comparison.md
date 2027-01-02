@@ -15,7 +15,7 @@ How aurora-database-insights-exporter differs from two related Prometheus export
 |---|---|---|
 | Engines | Aurora MySQL, Aurora PostgreSQL | Aurora and RDS engines |
 | DB Load breakdown | Wait event, SQL, user, host, and database together | One dimension group per metric |
-| SQL text | Full statement | Up to 500 bytes |
+| SQL text | Tokenized pattern, full statement opt-in | Up to 500 bytes |
 | Per-SQL calls, latency, and rows | O (Aurora PostgreSQL) | - |
 | OS and DB counters | - | O (`os.*`, `db.*`) |
 | AWS tags as metric labels | O | - (instance filter only) |
@@ -34,7 +34,7 @@ The [awslabs exporter](https://github.com/awslabs/prometheus-cloudwatch-database
 | Scenario | Recommended tool |
 |----------|-----------------|
 | DB Load by wait event, SQL, user, host, and database in one place | aurora-database-insights-exporter |
-| Full SQL text or per-SQL latency on Aurora PostgreSQL | aurora-database-insights-exporter |
+| Full SQL text (opt-in) or per-SQL latency on Aurora PostgreSQL | aurora-database-insights-exporter |
 | Team or service labels taken from AWS tags | aurora-database-insights-exporter |
 | OS and DB counters from Performance Insights | [awslabs exporter](https://github.com/awslabs/prometheus-cloudwatch-database-insights-exporter) |
 | RDS engines other than Aurora | [awslabs exporter](https://github.com/awslabs/prometheus-cloudwatch-database-insights-exporter) |

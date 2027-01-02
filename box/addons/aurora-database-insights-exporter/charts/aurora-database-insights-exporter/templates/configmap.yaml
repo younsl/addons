@@ -43,6 +43,7 @@ data:
     collection:
       interval_seconds: {{ .Values.config.collection.intervalSeconds }}
       top_sql_limit: {{ .Values.config.collection.topSqlLimit }}
+      sql_text_mode: {{ .Values.config.collection.sqlTextMode | quote }}
       top_host_limit: {{ .Values.config.collection.topHostLimit }}
       max_concurrent_instances: {{ .Values.config.collection.maxConcurrentInstances }}
       instance_timeout_seconds: {{ .Values.config.collection.instanceTimeoutSeconds }}

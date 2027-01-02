@@ -107,10 +107,16 @@ pub struct WaitEventMetric {
 }
 
 #[derive(Debug, Clone)]
+pub struct SqlTokenizedText {
+    pub text: String,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct SqlTokenizedMetric {
     pub sql_tokenized_id: String,
-    pub sql_tokenized_text: String,
-    pub sql_tokenized_text_truncated: bool,
+    /// `None` when the SQL text mode withholds it.
+    pub text: Option<SqlTokenizedText>,
     pub value: f64,
     /// Calls per second (Aurora PostgreSQL only, from `pg_stat_statements`)
     pub calls_per_sec: Option<f64>,
@@ -120,12 +126,19 @@ pub struct SqlTokenizedMetric {
     pub rows_per_call: Option<f64>,
 }
 
+/// An actual statement, literal values included.
+#[derive(Debug, Clone)]
+pub struct SqlText {
+    pub text: String,
+    pub full_text: String,
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct SqlMetric {
     pub sql_id: String,
-    pub sql_text: String,
-    pub sql_full_text: String,
-    pub sql_text_truncated: bool,
+    /// `None` when the SQL text mode withholds it.
+    pub text: Option<SqlText>,
     pub value: f64,
 }
 
@@ -239,26 +252,5 @@ mod tests {
             tag_key_to_label("aws:cloudformation:stack-name"),
             "tag_aws_cloudformation_stack_name"
         );
-    }
-
-    #[test]
-    fn test_sql_metric_truncation_flag() {
-        let short = SqlMetric {
-            sql_id: "A".to_string(),
-            sql_text: "SELECT 1".to_string(),
-            sql_full_text: "SELECT 1".to_string(),
-            sql_text_truncated: false,
-            value: 1.0,
-        };
-        assert!(!short.sql_text_truncated);
-
-        let long = SqlMetric {
-            sql_id: "B".to_string(),
-            sql_text: "x".repeat(200),
-            sql_full_text: "x".repeat(300),
-            sql_text_truncated: true,
-            value: 2.0,
-        };
-        assert!(long.sql_text_truncated);
     }
 }

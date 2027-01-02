@@ -551,15 +551,13 @@ impl Metrics {
             snapshot
                 .top_sql_tokenized
                 .iter()
-                .map(|st| {
-                    (
-                        with_extra(&[
-                            &st.sql_tokenized_id,
-                            &st.sql_tokenized_text,
-                            bool_label(st.sql_tokenized_text_truncated),
-                        ]),
-                        1.0,
-                    )
+                .filter_map(|st| {
+                    st.text.as_ref().map(|t| {
+                        (
+                            with_extra(&[&st.sql_tokenized_id, &t.text, bool_label(t.truncated)]),
+                            1.0,
+                        )
+                    })
                 })
                 .collect(),
         );
@@ -615,16 +613,18 @@ impl Metrics {
             snapshot
                 .top_sql
                 .iter()
-                .map(|sql| {
-                    (
-                        with_extra(&[
-                            &sql.sql_id,
-                            &sql.sql_text,
-                            &sql.sql_full_text,
-                            bool_label(sql.sql_text_truncated),
-                        ]),
-                        1.0,
-                    )
+                .filter_map(|sql| {
+                    sql.text.as_ref().map(|t| {
+                        (
+                            with_extra(&[
+                                &sql.sql_id,
+                                &t.text,
+                                &t.full_text,
+                                bool_label(t.truncated),
+                            ]),
+                            1.0,
+                        )
+                    })
                 })
                 .collect(),
         );
@@ -749,8 +749,10 @@ mod tests {
             ],
             top_sql_tokenized: vec![SqlTokenizedMetric {
                 sql_tokenized_id: "SQLTOK123".to_string(),
-                sql_tokenized_text: "SELECT * FROM orders WHERE user_id = ?".to_string(),
-                sql_tokenized_text_truncated: false,
+                text: Some(SqlTokenizedText {
+                    text: "SELECT * FROM orders WHERE user_id = ?".to_string(),
+                    truncated: false,
+                }),
                 value: 1.5,
                 calls_per_sec: None,
                 avg_latency_per_call: None,
@@ -758,9 +760,11 @@ mod tests {
             }],
             top_sql: vec![SqlMetric {
                 sql_id: "SQL123".to_string(),
-                sql_text: "SELECT * FROM orders WHERE user_id = 42".to_string(),
-                sql_full_text: "SELECT * FROM orders WHERE user_id = 42".to_string(),
-                sql_text_truncated: false,
+                text: Some(SqlText {
+                    text: "SELECT * FROM orders WHERE user_id = 42".to_string(),
+                    full_text: "SELECT * FROM orders WHERE user_id = 42".to_string(),
+                    truncated: false,
+                }),
                 value: 1.5,
             }],
             users: vec![UserMetric {
@@ -974,13 +978,34 @@ mod tests {
         let mut snap = test_snapshot();
         snap.top_sql = vec![SqlMetric {
             sql_id: "TRUNC1".to_string(),
-            sql_text: "x".repeat(200),
-            sql_full_text: "x".repeat(300),
-            sql_text_truncated: true,
+            text: Some(SqlText {
+                text: "x".repeat(200),
+                full_text: "x".repeat(300),
+                truncated: true,
+            }),
             value: 3.0,
         }];
         m.apply_snapshot(&snap);
         assert!(m.encode().contains("sql_text_truncated=\"true\""));
+    }
+
+    #[test]
+    fn test_withheld_sql_text_drops_only_the_info_series() {
+        let m = Metrics::new(&[]).unwrap();
+        let mut snap = test_snapshot();
+        m.apply_snapshot(&snap);
+        assert!(m.encode().contains("aurora_dbinsights_sql_info{"));
+
+        snap.top_sql[0].text = None;
+        snap.top_sql_tokenized[0].text = None;
+        m.apply_snapshot(&snap);
+
+        let output = m.encode();
+        assert!(!output.contains("aurora_dbinsights_sql_info{"));
+        assert!(!output.contains("aurora_dbinsights_sql_tokenized_info{"));
+        assert!(!output.contains("SELECT"));
+        assert!(output.contains(r#"sql_id="SQL123""#));
+        assert!(output.contains(r#"sql_tokenized_id="SQLTOK123""#));
     }
 
     #[test]
@@ -989,8 +1014,10 @@ mod tests {
         let mut snap = test_snapshot();
         snap.top_sql_tokenized = vec![SqlTokenizedMetric {
             sql_tokenized_id: "PGTOK1".to_string(),
-            sql_tokenized_text: "SELECT 1".to_string(),
-            sql_tokenized_text_truncated: false,
+            text: Some(SqlTokenizedText {
+                text: "SELECT 1".to_string(),
+                truncated: false,
+            }),
             value: 1.0,
             calls_per_sec: Some(100.5),
             avg_latency_per_call: Some(2.3),
@@ -1120,8 +1147,10 @@ mod tests {
         let mut snap = test_snapshot();
         snap.top_sql_tokenized = vec![SqlTokenizedMetric {
             sql_tokenized_id: "PGTOK1".to_string(),
-            sql_tokenized_text: "SELECT 1".to_string(),
-            sql_tokenized_text_truncated: false,
+            text: Some(SqlTokenizedText {
+                text: "SELECT 1".to_string(),
+                truncated: false,
+            }),
             value: 1.0,
             calls_per_sec: Some(100.5),
             avg_latency_per_call: Some(2.3),
