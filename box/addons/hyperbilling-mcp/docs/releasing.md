@@ -18,7 +18,7 @@ The image release runs these jobs, and a failing test or scan stops the release 
 | Job | Gate |
 | --- | --- |
 | test | Documentation page build, formatting, clippy, tests, and 70% line coverage |
-| scan | Trivy on every lockfile under `box/addons/hyperbilling-mcp`. Any CRITICAL or HIGH vulnerability fails the release, with or without a fix available |
+| scan | Trivy on every lockfile under `box/addons/hyperbilling-mcp`. Any CRITICAL, HIGH, or MEDIUM vulnerability fails the release, with or without a fix available |
 | build-binaries | Documentation page build, then static musl binaries for both architectures with cargo-zigbuild |
 | build-docker | One multi-platform image tagged with the version and `latest` |
 

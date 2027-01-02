@@ -15,7 +15,7 @@ The tests call no AWS API. The session itself needs a real instance: check a she
 
 ## Releasing
 
-A push to main that changes `version` in Cargo.toml builds all four binaries and commits them to `dist/<version>/`. Add the version to the [changelog](../CHANGELOG.md) in the same commit. The release stops on a failing test or any CRITICAL or HIGH vulnerability.
+A push to main that changes `version` in Cargo.toml builds all four binaries and commits them to `dist/<version>/`. Add the version to the [changelog](../CHANGELOG.md) in the same commit. The release stops on a failing test or any CRITICAL, HIGH, or MEDIUM vulnerability.
 
 ## Conclusion
 

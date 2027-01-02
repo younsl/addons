@@ -17,7 +17,7 @@ The release runs these jobs, and a failing test or scan stops the release before
 | Job | Gate |
 | --- | --- |
 | test | Formatting, clippy, tests, and 70% line coverage |
-| scan | Trivy on every lockfile under `box/addons/imds-bridge`. Any CRITICAL or HIGH vulnerability fails the release, with or without a fix available |
+| scan | Trivy on every lockfile under `box/addons/imds-bridge`. Any CRITICAL, HIGH, or MEDIUM vulnerability fails the release, with or without a fix available |
 | build-binaries | Static musl binaries for both architectures with cargo-zigbuild |
 | build-docker | One multi-platform image tagged with the version and `latest` |
 

@@ -174,10 +174,10 @@ jobs:
         with:
           tool: trivy@0.76.2
 
-      - name: Scan lockfiles (CRITICAL 0, HIGH 0)
+      - name: Scan lockfiles (CRITICAL 0, HIGH 0, MEDIUM 0)
         env:
           SCAN_DIR: ${{ needs.detect.outputs.project_base_dir }}
-        run: trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1 "${SCAN_DIR}"
+        run: trivy fs --scanners vuln --severity CRITICAL,HIGH,MEDIUM --exit-code 1 "${SCAN_DIR}"
 
   build-binaries:
     needs: [detect, test, scan]
