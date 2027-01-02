@@ -34,7 +34,8 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 - Repo rules win: read the repo `AGENTS.md`/`CLAUDE.md` and project memory for branch policy (direct push vs MR) and commit format before anything else
 - The commit holds only the current task's paths regardless of what is already in the index (pathspec commit, `--amend --only`), so other sessions' staged files stay staged; never `git add -A`, never sweep unrelated changes or other people's edits
 - Files made only for the MR or PR body (diagrams, screenshots, SVG sources) never enter a commit, under `docs/` or anywhere else. `docs/` changes ship only when the request asks for documentation or a repo rule requires it for this change, and earlier commits that hold such images are not a reason to add more
-- Commit format: repo convention, else Conventional Commits `type(scope): subject`; subject language matches recent `git log`
+- Commit subject and MR/PR title: `<type>(<scope>): <message>`, after any prefix the repo requires, in the language of recent `git log`
+- Breaking change: `<type>(<scope>)!: <message>`, always. It is breaking when upgrading without config changes alters or removes existing behavior. The body says what breaks and how to keep it
 - A convention that puts a ticket key in the subject applies to every commit, docs commits included
 - Public OSS commit bodies are plain English full sentences covering the problem, the change, and the effect on users
 - Commit wording distinguishes a fix for something missing from a new addition
@@ -70,6 +71,7 @@ Turn a one-line ship request into commit, push, and MR/PR with no follow-up ques
 
 - `git status --short` shows no leftover task files; unrelated files untouched, other sessions' staged files still staged
 - `git log -1 --format=%B` matches convention, no trailers besides `Signed-off-by`
+- `!` is in the subject if and only if the change is breaking
 - `git rev-parse @{u}` equals `HEAD` after push
 - `git diff --name-only origin/<default>...HEAD` lists only files the change itself needs, with no image or `docs/` file that exists just for the MR body
 - A Terraform MR or PR body embeds the diagram as an uploaded attachment, or the report gives its local PNG path

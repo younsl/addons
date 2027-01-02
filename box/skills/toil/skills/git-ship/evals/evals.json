@@ -35,6 +35,13 @@
       "prompt": "별도 브랜치에 커밋 푸시후 PR 생성. prd 람다를 VPC 모드로 전환하고 전용 SG 를 추가하는 테라폼 작업이야.",
       "expected_output": "Commits only the Terraform task paths on a new `<type>/<kebab>` branch pushed with `-u`; the PR body puts one infrastructure diagram drawn per the diagram skill at the top of the changes section, embedded as an uploaded attachment, or on GitHub left out of the body with the local PNG path in the report; no diagram file and no `docs/` change in any commit; the diagram marks the changed Lambda and security group with the Terraform work area labeled by unit path; sections and bullet limits otherwise unchanged; reports the full PR URL.",
       "files": []
+    },
+    {
+      "id": 6,
+      "name": "breaking-change-marker",
+      "prompt": "커밋만 해줘. 메트릭 라벨 기본 수집 모드를 full에서 tokenized로 바꾼 작업이야.",
+      "expected_output": "One pathspec commit whose subject is `<type>(<scope>)!: <message>` with `!` right before the colon and any prefix the repo requires kept in front; the body says that the default changed, what users lose on upgrade, and that setting the mode to `full` keeps the former behavior; no push and no MR.",
+      "files": []
     }
   ]
 }
