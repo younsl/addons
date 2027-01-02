@@ -1,23 +1,19 @@
 # Addons
 
-[Kubernetes operators](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) and addons that each do one job in a cluster. All of them are written in [Rust](https://doc.rust-lang.org/) and ship as container images, except jenkins-inbound-agent, which adds tools to an upstream image.
+[Kubernetes operators](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) and addons that each do one job.
 
 ## These addons are written in Rust
 
-Scratch images of 5 to 15MB, about 10MB idle RSS, no nil pointer panics, and clean SIGTERM shutdown.
+[Rust](https://doc.rust-lang.org/) keeps images at 5 to 15MB and idle memory near 10MB.
 
 ## Addon Status
 
-What every addon does and how ready it is. The maintainer assigns both values, and no addon here is a CNCF project or listed in the CNCF Landscape.
-
-**Category** is the [CNCF Landscape](https://landscape.cncf.io/) category and subcategory whose projects do the closest job.
-
-**Maturity** is how ready an addon is for production, named after the [CNCF project maturity levels](https://www.cncf.io/projects/). Every addon README shows it as a badge.
-
-- **Sandbox**: Experimental or new. Breaking changes are expected
-- **Incubating**: Past its first releases and stabilizing. A minor version can still break, and the changelog says so
-- **Graduated**: Stable and production ready
-- **Archived**: End of life and not recommended for use. No further releases, and the source code, container images, and Helm charts can be deleted at any time
+- **Category**: Closest match in the [CNCF Landscape](https://landscape.cncf.io/)
+- **Maturity**: Assigned by the maintainer, not by the CNCF
+  - **Sandbox**: New, breaking changes are expected
+  - **Incubating**: Minor versions can still break
+  - **Graduated**: Production ready
+  - **Archived**: Not recommended. No more releases, and can be deleted at any time
 
 | Addon | Category | Maturity | Reason |
 | --- | --- | --- | --- |
@@ -33,4 +29,4 @@ What every addon does and how ready it is. The maintainer assigns both values, a
 
 ## License
 
-Apache License 2.0. See [LICENSE](../../LICENSE).
+[Apache License 2.0](../../LICENSE)
