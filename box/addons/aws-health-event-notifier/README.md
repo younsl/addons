@@ -1,6 +1,6 @@
 # aws-health-event-notifier
 
-[![Maturity](https://img.shields.io/badge/maturity-incubating-black?style=flat-square&logo=semver&logoColor=white)](../README.md#maturity)
+[![Maturity](https://img.shields.io/badge/maturity-incubating-black?style=flat-square&logo=semver&logoColor=white)](../README.md#addon-status)
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-aws--health--event--notifier-black?style=flat-square&logo=docker&logoColor=white)](https://github.com/younsl/addons/pkgs/container/aws-health-event-notifier)
 [![Helm Chart](https://img.shields.io/badge/ghcr.io-charts%2Faws--health--event--notifier-black?style=flat-square&logo=helm&logoColor=white)](https://github.com/younsl/addons/pkgs/container/charts%2Faws-health-event-notifier)
 [![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)

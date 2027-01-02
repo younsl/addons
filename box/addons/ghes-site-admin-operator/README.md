@@ -1,6 +1,6 @@
 # ghes-site-admin-operator
 
-[![Maturity](https://img.shields.io/badge/maturity-archived-black?style=flat-square&logo=semver&logoColor=white)](../README.md#maturity)
+[![Maturity](https://img.shields.io/badge/maturity-archived-black?style=flat-square&logo=semver&logoColor=white)](../README.md#addon-status)
 [![Rust](https://img.shields.io/badge/rust-1.101.0-black?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-ghes--site--admin--operator-black?style=flat-square&logo=docker&logoColor=white)](https://github.com/younsl/addons/pkgs/container/ghes-site-admin-operator)
 [![Helm Chart](https://img.shields.io/badge/ghcr.io-charts%2Fghes--site--admin--operator-black?style=flat-square&logo=helm&logoColor=white)](https://github.com/younsl/addons/pkgs/container/charts%2Fghes-site-admin-operator)
