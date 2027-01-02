@@ -6,7 +6,7 @@ argument-hint: "[path or version]"
 license: Apache-2.0
 compatibility: Uses whichever toolchains the change touches (cargo, cargo-llvm-cov, go, helm, helm-docs, kubeconform, terraform, terragrunt, actionlint, glab, hadolint, docker, trivy); missing tools are reported as not run
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   category: validator
   related: git-ship release-retrigger writing-style helm-chart terraform-generator
 allowed-tools: Bash(cargo *) Bash(go *) Bash(gofmt *) Bash(make *) Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(terraform *) Bash(terragrunt *) Bash(actionlint *) Bash(glab ci lint*) Bash(hadolint *) Bash(docker build *) Bash(trivy *) Bash(grep *) Bash(git *) Read Grep Glob
@@ -24,6 +24,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 - Repo targets (`Makefile`, `justfile`, CI config) replace the table checks they cover; table checks they do not cover still run
 - Every check is reported as passed, failed (with the decisive error line), or not run (with reason); never claim a check that did not run
 - Progress and the report are one compact checklist, one line per check in gate order: `[x]` passed, `[!]` failed, `[-]` not run, `[ ]` pending. A line holds the check name plus at most one short clause (fix applied, error line, reason). No tables or prose paragraphs around it, so the state reads at a glance
+- A trivy exit 0 counts as passed only when something was scanned. `Not scanned` in the report summary, or an empty `.Results` in `--format json`, is not run whatever the exit code
 - Auto-fixers (`cargo fmt`, `gofmt -w`, `go fix`) are applied, not just reported, except in vendored or third-party code
 - Report ends with a verdict line: done, or a numbered list of remaining items with owner (Claude or user)
 
@@ -39,7 +40,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 | Kubernetes YAML | `helm-chart` skill Validation (`kubeconform -strict` with CRD schemas; server-side dry-run only where cluster access exists) |
 | GitHub Actions workflow | `actionlint` with the repo `.github/actionlint.yaml` declaring the `ubuntu-26.04*` runner labels (github-actions-generator Validation). A missing config is reported, never bypassed with `-ignore` |
 | GitLab CI | `glab ci lint` |
-| Dockerfile | `hadolint`, `docker build` for the native arch only; the non-native arch is built by CI and reported as not run. `trivy image --severity HIGH,CRITICAL --exit-code 1` on the native build exits 0 |
+| Dockerfile | `hadolint`, `docker build` for the native arch only; the non-native arch is built by CI and reported as not run. `trivy image --severity HIGH,CRITICAL --exit-code 1` on the native build exits 0. A `scratch` image with a static Rust binary lists no packages unless it was built with `cargo auditable`, so that line is not run and the `trivy fs` scan of its lockfile is the evidence. It does not block a done verdict when that scan passed |
 | Anything that serves or terminates TLS (app, load balancer, gateway, CDN) | `curl -sSko /dev/null --tlsv1.3 --curves X25519MLKEM768 https://<host>` exits 0 against the running endpoint. Exit 35 means no hybrid key exchange and is failed, exit 4 means the local curl lacks it (macOS `/usr/bin/curl`) and is not run. Non-HTTP ports use `openssl s_client -tls1_3 -groups X25519MLKEM768` from OpenSSL 3.5+. Not run blocks a done verdict |
 | Anything that opens TLS connections (operator, agent, CLI, client) | Two proofs. The `ClientHello` of the built artifact lists `X25519MLKEM768` first in `supported_groups` and `key_share`, read from a local listener. A real handshake with every peer it calls reports the negotiated group per peer. A peer that stays classical is reported with its reason (often the load balancer policy in front of it), and is not a failure of the client. An enabled feature flag is not proof. Not run blocks a done verdict |
 | Docs / MR text | `writing-style` skill validation greps |

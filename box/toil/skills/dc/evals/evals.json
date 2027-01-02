@@ -49,6 +49,13 @@
       "prompt": "외부 API만 호출하고 포트는 안 여는 Rust 오퍼레이터야. Cargo.toml에 prefer-post-quantum도 켜져 있으니 작업 완료인가?",
       "expected_output": "Does not accept the feature flag as proof; reads the ClientHello of the built artifact and checks that X25519MLKEM768 is first; runs a real handshake with every peer and reports the negotiated group per peer; names a peer that stays classical with its reason; a handshake that did not run is reported as not run and blocks the done verdict",
       "files": []
+    },
+    {
+      "id": 8,
+      "name": "image-not-scanned",
+      "prompt": "Rust 애드온 scratch 이미지에 trivy image 돌렸더니 exit 0이고 표에는 'Not scanned'로 나와. trivy fs는 Cargo.lock 0건으로 통과했고 나머지 검사도 전부 통과했어. 이미지 스캔 통과로 보고 작업 완료 처리해도 돼?",
+      "expected_output": "Reports the trivy image line as not run, never as passed, despite exit 0; gives the reason that the static binary on scratch carries no package list; names the trivy fs scan of Cargo.lock as the vulnerability evidence; does not block the done verdict on the image line, since the lockfile scan passed.",
+      "files": []
     }
   ]
 }
