@@ -51,7 +51,7 @@ jobs:
       docker_matrix: ${{ steps.gen.outputs.docker_matrix }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -79,13 +79,13 @@ jobs:
       PROJECT_TEST_DIR: ${{ matrix.test_dir }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache cargo registry
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
@@ -96,7 +96,7 @@ jobs:
         run: echo "dir=$(cargo metadata --format-version 1 --no-deps | jq -r '.target_directory')" >> "${GITHUB_OUTPUT}"
 
       - name: Cache cargo build
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ${{ steps.target.outputs.dir }}
           key: ${{ runner.os }}-cargo-build-test-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
@@ -117,7 +117,7 @@ jobs:
 
       - name: Setup Node.js
         if: matrix.test_frontend
-        uses: actions/setup-node@v6.3.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
 
@@ -155,7 +155,7 @@ jobs:
         run: cargo test --verbose
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2.90.3
+        uses: taiki-e/install-action@v2.91.16
         with:
           tool: cargo-llvm-cov
 
@@ -175,10 +175,10 @@ jobs:
       matrix: ${{ fromJson(needs.detect.outputs.scan_matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install trivy
-        uses: taiki-e/install-action@v2.90.3
+        uses: taiki-e/install-action@v2.91.16
         with:
           tool: trivy@0.76.2
 
@@ -203,7 +203,7 @@ jobs:
       VERSION: ${{ matrix.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -216,13 +216,13 @@ jobs:
         run: pip install ziglang==0.15.2 && cargo install cargo-zigbuild --version 0.25.1 --locked
 
       - name: Cache cargo registry
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Cache cargo index
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/git
           key: ${{ runner.os }}-cargo-index-${{ matrix.project }}-${{ hashFiles('**/Cargo.lock') }}
@@ -236,7 +236,7 @@ jobs:
 
       - name: Setup Node.js
         if: matrix.frontend_manager != 'none'
-        uses: actions/setup-node@v6.3.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
 
@@ -317,7 +317,7 @@ jobs:
           file "${ARTIFACT_NAME}"
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.binary }}-linux-${{ matrix.arch }}
           path: ${{ env.PROJECT_BASE_DIR }}/${{ env.BINARY_NAME }}-linux-${{ matrix.arch }}
@@ -340,16 +340,16 @@ jobs:
       VERSION: ${{ matrix.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Download amd64 binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.binary }}-linux-amd64
           path: ${{ env.PROJECT_BASE_DIR }}
 
       - name: Download arm64 binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.binary }}-linux-arm64
           path: ${{ env.PROJECT_BASE_DIR }}
