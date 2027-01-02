@@ -1,4 +1,4 @@
-# Kubernetes
+# Addons
 
 [Kubernetes](https://github.com/kubernetes/kubernetes) operators, addons, and container images built in [Rust](https://github.com/rust-lang/rust).
 
