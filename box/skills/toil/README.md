@@ -1,6 +1,6 @@
 # toil
 
-Site Reliability Engineering (SRE) [skills](https://code.claude.com/docs/en/skills) that take repetitive work off your hands. Named after [toil](https://sre.google/sre-book/eliminating-toil/), the SRE word for manual work that grows with the service and leaves nothing lasting behind.
+[Skills](https://code.claude.com/docs/en/skills) for DevOps and Site Reliability Engineering (SRE) individual contributors (ICs), the engineers who do the hands-on work. They take repetitive work off your hands. Named after [toil](https://sre.google/sre-book/eliminating-toil/), the SRE word for manual work that grows with the service and leaves nothing lasting behind.
 
 A skill holds only what the model cannot know by itself: conventions, site values, and guarded scripts. It loads when a task matches, or by name, such as `/toil:git-ship`. See [Install](../README.md#install).
 
