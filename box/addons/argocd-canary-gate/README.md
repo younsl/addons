@@ -11,6 +11,20 @@ Blocks an [Argo CD Application](https://argo-cd.readthedocs.io/en/stable/operato
 
 ![argocd-canary-gate architecture](docs/assets/architecture.svg)
 
+## Features
+
+- **[Every sync path](docs/how-it-works.md#why-a-webhook)**: One admission webhook covers the UI Sync button, the CLI, and the REST API, and the denial reason shows in the Argo CD error toast
+- **[Rollout status](docs/how-it-works.md#rollout-status)**: Blocks while traffic is split between revisions, a canary is paused, or an aborted update is still rolling back
+- **[Other clusters](docs/how-it-works.md#application-health)**: Applications on other clusters are judged by the health Argo CD reports, with no credentials for those clusters
+- **[Enforce and warn modes](docs/configuration.md#mode)**: Warn mode lets the sync through with a warning, to measure the impact before enforcing
+- **[Watched strategies](docs/configuration.md#watched-strategies)**: Judges canary Rollouts by default, with blue-green as an opt-in
+- **[Exemptions](docs/configuration.md#exemptions)**: Auto-sync passes by default, and an annotation lets a single Application bypass the gate
+- **[Fail closed](docs/failure-modes.md)**: A gate outage or a failed Rollout lookup blocks the sync by default, and both are configurable
+- **[Kubernetes Events](docs/how-it-works.md#kubernetes-events)**: Every blocked or warned verdict is recorded on the Application
+- **[UI extension](docs/ui-extension.md)**: An optional tile in the Application status panel shows the verdict before anyone presses Sync
+- **[Observability](docs/failure-modes.md#alerts)**: Prometheus metrics for verdicts, lookup failures, and certificate expiry, plus ServiceMonitor and PrometheusRule in the chart
+- **Small footprint**: Static musl binary on a scratch image for linux/amd64 and linux/arm64, runs as non-root
+
 ## Install
 
 ```bash
