@@ -6,13 +6,35 @@ A skill holds only what the model cannot know by itself: conventions, site value
 
 ## Skills
 
-- **Ship:** git-ship, dc, jira-issue, writing-style, diagram
-- **Release:** helm-bump, release-promote, release-retrigger
-- **Infrastructure:** terraform-generator, helm-chart, dockerfile-generator, github-actions-generator
-- **Code:** go-generator, rust-generator, web-ui, mcp-server
-- **Observe:** promql-generator, falco-rules
-- **Maintain:** disk-cleanup, unfork, superset-password-reset
-- **Review:** performance-review
+- **Ship**
+  - [git-ship](skills/git-ship/SKILL.md)
+  - [dc](skills/dc/SKILL.md)
+  - [jira-issue](skills/jira-issue/SKILL.md)
+  - [writing-style](skills/writing-style/SKILL.md)
+  - [diagram](skills/diagram/SKILL.md)
+- **Release**
+  - [helm-bump](skills/helm-bump/SKILL.md)
+  - [release-promote](skills/release-promote/SKILL.md)
+  - [release-retrigger](skills/release-retrigger/SKILL.md)
+- **Infrastructure**
+  - [terraform-generator](skills/terraform-generator/SKILL.md)
+  - [helm-chart](skills/helm-chart/SKILL.md)
+  - [dockerfile-generator](skills/dockerfile-generator/SKILL.md)
+  - [github-actions-generator](skills/github-actions-generator/SKILL.md)
+- **Code**
+  - [go-generator](skills/go-generator/SKILL.md)
+  - [rust-generator](skills/rust-generator/SKILL.md)
+  - [web-ui](skills/web-ui/SKILL.md)
+  - [mcp-server](skills/mcp-server/SKILL.md)
+- **Observe**
+  - [promql-generator](skills/promql-generator/SKILL.md)
+  - [falco-rules](skills/falco-rules/SKILL.md)
+- **Maintain**
+  - [disk-cleanup](skills/disk-cleanup/SKILL.md)
+  - [unfork](skills/unfork/SKILL.md)
+  - [superset-password-reset](skills/superset-password-reset/SKILL.md)
+- **Review**
+  - [performance-review](skills/performance-review/SKILL.md)
 
 How they work, in pictures: [disk-cleanup](docs/disk-cleanup.md), [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
 
