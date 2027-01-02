@@ -254,6 +254,9 @@
           "type": "boolean"
         },
         "minAvailable": {
+          "type": ["integer", "string", "null"]
+        },
+        "maxUnavailable": {
           "type": ["integer", "string"]
         },
         "unhealthyPodEvictionPolicy": {

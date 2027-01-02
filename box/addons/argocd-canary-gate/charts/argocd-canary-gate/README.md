@@ -104,7 +104,8 @@ The following table lists the configurable parameters and their default values.
 | affinity | object | `{}` | Affinity rules for the gate pods |
 | extraPodSpec | object | `{}` | Extra Pod spec fields, e.g. runtimeClassName. Fields the chart already renders are rejected |
 | podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget |
-| podDisruptionBudget.minAvailable | int/string | `1` | Minimum available replicas during voluntary disruption |
+| podDisruptionBudget.minAvailable | int/string | `nil` | Minimum available replicas. Takes precedence over `maxUnavailable` when set |
+| podDisruptionBudget.maxUnavailable | int/string | `1` | Maximum unavailable replicas during voluntary disruption. `1` lets a drain evict a lone replica |
 | podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"IfHealthyBudget"` | `IfHealthyBudget` guards a healthy replica while the budget is met. `AlwaysAllow` drops that guard. Empty leaves it unset |
 | service.type | string | `"ClusterIP"` | Service type |
 | service.trafficDistribution | string | `""` | Endpoint routing preference. `PreferSameZone` or `PreferSameNode`, or the deprecated `PreferClose`. Empty leaves it unset |

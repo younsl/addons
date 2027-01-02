@@ -95,8 +95,10 @@ extraPodSpec: {}
 podDisruptionBudget:
   # -- (bool) Create a PodDisruptionBudget
   enabled: true
-  # -- (int/string) Minimum available replicas during voluntary disruption
-  minAvailable: 1
+  # -- (int/string) Minimum available replicas. Takes precedence over `maxUnavailable` when set
+  minAvailable: null
+  # -- (int/string) Maximum unavailable replicas during voluntary disruption. `1` lets a drain evict a lone replica
+  maxUnavailable: 1
   # -- (string) `IfHealthyBudget` guards a healthy replica while the budget is met. `AlwaysAllow` drops that guard. Empty leaves it unset
   unhealthyPodEvictionPolicy: IfHealthyBudget
 
