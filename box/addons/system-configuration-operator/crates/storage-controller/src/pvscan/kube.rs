@@ -1,24 +1,93 @@
 use std::collections::{BTreeMap, HashSet};
+use std::fmt::Debug;
 
 use async_trait::async_trait;
 use k8s_openapi::api::apps::v1::{
-    DaemonSet, Deployment, ReplicaSet, StatefulSet as K8sStatefulSet,
+    DaemonSet, Deployment, ReplicaSet, StatefulSet as K8sStatefulSet, StatefulSetOrdinals,
 };
 use k8s_openapi::api::batch::v1::{CronJob, Job};
 use k8s_openapi::api::core::v1::{
-    ConfigMap, PersistentVolume, PersistentVolumeClaim, Pod, PodSpec,
+    ConfigMap, PersistentVolume, PersistentVolumeClaim, PersistentVolumeClaimSpec,
+    PersistentVolumeClaimStatus, PersistentVolumeClaimVolumeSource, PersistentVolumeSpec,
+    PersistentVolumeStatus, Pod,
 };
 use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use kube::api::{
     ApiResource, DeleteParams, DynamicObject, ListParams, Patch, PatchParams, PostParams,
     Preconditions,
 };
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use system_configuration_common::partial::{self, Partial};
 
 use super::final_snapshot::{BACKUP_API_VERSION, BACKUP_KIND, BACKUP_PLURAL};
 use super::types::{Inventory, Pv, Pvc, StatefulSet};
 use super::{KubeApi, OrphanPvcRecord, OrphanPvcState};
 use crate::k8s::annotation_patch;
 use crate::k8s::nodes::PAGE_SIZE;
+
+type ListedPvc =
+    Partial<PersistentVolumeClaim, Option<PersistentVolumeClaimSpec>, PersistentVolumeClaimStatus>;
+type ListedPv = Partial<PersistentVolume, Option<PersistentVolumeSpec>, PersistentVolumeStatus>;
+type ListedPod = Partial<Pod, Option<Volumes>, Phase>;
+type ListedStatefulSet = Partial<K8sStatefulSet, Option<Slots>>;
+type ListedCronJob = Partial<CronJob, Option<CronJobs>>;
+type Workload<K> = Partial<K, Option<Templated>>;
+
+#[derive(Clone, Debug, Deserialize)]
+struct Volumes {
+    volumes: Option<Vec<PodVolume>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PodVolume {
+    persistent_volume_claim: Option<PersistentVolumeClaimVolumeSource>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Phase {
+    phase: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Templated {
+    template: Option<PodTemplate>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct PodTemplate {
+    spec: Option<Volumes>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CronJobs {
+    job_template: Option<JobTemplate>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct JobTemplate {
+    spec: Option<Templated>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Slots {
+    replicas: Option<i32>,
+    ordinals: Option<StatefulSetOrdinals>,
+    volume_claim_templates: Option<Vec<ClaimTemplate>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct ClaimTemplate {
+    metadata: Option<TemplateName>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct TemplateName {
+    name: Option<String>,
+}
 
 const EBS_CSI_DRIVER: &str = "ebs.csi.aws.com";
 
@@ -72,32 +141,37 @@ impl KubeClient {
     }
 
     /// Never holds the full list, which would exceed the memory limit of the container.
-    async fn for_each_page<K, F>(
+    async fn for_each<K, S, T>(
         &self,
-        api: &kube::Api<K>,
         what: &str,
         page_size: u32,
-        mut reduce: F,
+        mut reduce: impl FnMut(&Partial<K, S, T>),
     ) -> Result<(), String>
     where
-        K: kube::Resource + Clone + serde::de::DeserializeOwned + std::fmt::Debug,
-        <K as kube::Resource>::DynamicType: Default,
-        F: FnMut(&K),
+        K: kube::Resource<DynamicType = ()> + Clone + Debug,
+        S: DeserializeOwned + Default + Clone + Debug,
+        T: DeserializeOwned + Clone + Debug,
     {
-        let mut params = ListParams::default().limit(page_size);
-        loop {
-            let page = api
-                .list(&params)
-                .await
-                .map_err(|e| format!("list {what}: {e}"))?;
-            for item in &page.items {
-                reduce(item);
-            }
-            match page.metadata.continue_ {
-                Some(token) if !token.is_empty() => params = params.continue_token(&token),
-                _ => return Ok(()),
-            }
-        }
+        let api = kube::Api::all(self.client.clone());
+        let params = ListParams::default().limit(page_size);
+        partial::for_each(&api, params, |item| reduce(&item))
+            .await
+            .map_err(|e| format!("list {what}: {e}"))
+    }
+
+    async fn template_references<K>(
+        &self,
+        what: &str,
+        out: &mut HashSet<String>,
+    ) -> Result<(), String>
+    where
+        K: kube::Resource<DynamicType = ()> + Clone + Debug,
+    {
+        self.for_each(what, POD_PAGE_SIZE, |w: &Workload<K>| {
+            let template = w.spec.as_ref().and_then(|s| s.template.as_ref());
+            template_claims(w.metadata.namespace.as_deref(), template, out);
+        })
+        .await
     }
 }
 
@@ -105,33 +179,21 @@ impl KubeClient {
 impl KubeApi for KubeClient {
     async fn inventory(&self) -> Result<Inventory, String> {
         let mut inv = Inventory::default();
-        self.for_each_page(
-            &kube::Api::<PersistentVolumeClaim>::all(self.client.clone()),
-            "persistentvolumeclaims",
-            PAGE_SIZE,
-            |p| inv.pvcs.push(from_pvc(p)),
-        )
+        self.for_each("persistentvolumeclaims", PAGE_SIZE, |p| {
+            inv.pvcs.push(from_pvc(p));
+        })
         .await?;
-        self.for_each_page(
-            &kube::Api::<PersistentVolume>::all(self.client.clone()),
-            "persistentvolumes",
-            PAGE_SIZE,
-            |p| inv.pvs.push(from_pv(p)),
-        )
+        self.for_each("persistentvolumes", PAGE_SIZE, |p| {
+            inv.pvs.push(from_pv(p));
+        })
         .await?;
-        self.for_each_page(
-            &kube::Api::<Pod>::all(self.client.clone()),
-            "pods",
-            POD_PAGE_SIZE,
-            |p| claims_in_use(std::slice::from_ref(p), &mut inv.claims_in_use),
-        )
+        self.for_each("pods", POD_PAGE_SIZE, |p| {
+            claims_in_use(p, &mut inv.claims_in_use);
+        })
         .await?;
-        self.for_each_page(
-            &kube::Api::<K8sStatefulSet>::all(self.client.clone()),
-            "statefulsets",
-            PAGE_SIZE,
-            |s| inv.stateful_sets.push(from_stateful_set(s)),
-        )
+        self.for_each("statefulsets", PAGE_SIZE, |s| {
+            inv.stateful_sets.push(from_stateful_set(s));
+        })
         .await?;
         Ok(inv)
     }
@@ -172,103 +234,35 @@ impl KubeApi for KubeClient {
     /// One failed list fails the call, so a partial answer never reads as not referenced.
     async fn workload_claim_references(&self) -> Result<HashSet<String>, String> {
         let mut out = HashSet::new();
-        let c = &self.client;
-        self.for_each_page(
-            &kube::Api::<Deployment>::all(c.clone()),
-            "deployments",
-            POD_PAGE_SIZE,
-            |d| {
-                template_claims(
-                    d.metadata.namespace.as_deref(),
-                    d.spec.as_ref().and_then(|s| s.template.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
-        .await?;
-        self.for_each_page(
-            &kube::Api::<ReplicaSet>::all(c.clone()),
-            "replicasets",
-            POD_PAGE_SIZE,
-            |r| {
-                template_claims(
-                    r.metadata.namespace.as_deref(),
-                    r.spec
-                        .as_ref()
-                        .and_then(|s| s.template.as_ref())
-                        .and_then(|t| t.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
-        .await?;
-        self.for_each_page(
-            &kube::Api::<DaemonSet>::all(c.clone()),
-            "daemonsets",
-            POD_PAGE_SIZE,
-            |d| {
-                template_claims(
-                    d.metadata.namespace.as_deref(),
-                    d.spec.as_ref().and_then(|s| s.template.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
-        .await?;
-        self.for_each_page(
-            &kube::Api::<K8sStatefulSet>::all(c.clone()),
-            "statefulsets",
-            POD_PAGE_SIZE,
-            |s| {
-                template_claims(
-                    s.metadata.namespace.as_deref(),
-                    s.spec.as_ref().and_then(|s| s.template.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
-        .await?;
-        self.for_each_page(
-            &kube::Api::<Job>::all(c.clone()),
-            "jobs",
-            POD_PAGE_SIZE,
-            |j| {
-                template_claims(
-                    j.metadata.namespace.as_deref(),
-                    j.spec.as_ref().and_then(|s| s.template.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
-        .await?;
-        self.for_each_page(
-            &kube::Api::<CronJob>::all(c.clone()),
-            "cronjobs",
-            POD_PAGE_SIZE,
-            |j| {
-                template_claims(
-                    j.metadata.namespace.as_deref(),
-                    j.spec
-                        .as_ref()
-                        .and_then(|s| s.job_template.spec.as_ref())
-                        .and_then(|s| s.template.spec.as_ref()),
-                    &mut out,
-                );
-            },
-        )
+        self.template_references::<Deployment>("deployments", &mut out)
+            .await?;
+        self.template_references::<ReplicaSet>("replicasets", &mut out)
+            .await?;
+        self.template_references::<DaemonSet>("daemonsets", &mut out)
+            .await?;
+        self.template_references::<K8sStatefulSet>("statefulsets", &mut out)
+            .await?;
+        self.template_references::<Job>("jobs", &mut out).await?;
+        self.for_each("cronjobs", POD_PAGE_SIZE, |j: &ListedCronJob| {
+            let template = j
+                .spec
+                .as_ref()
+                .and_then(|s| s.job_template.as_ref())
+                .and_then(|t| t.spec.as_ref())
+                .and_then(|s| s.template.as_ref());
+            template_claims(j.metadata.namespace.as_deref(), template, &mut out);
+        })
         .await?;
         Ok(out)
     }
 
     async fn claim_mounted(&self, namespace: &str, name: &str) -> Result<bool, String> {
         let mut in_use = HashSet::new();
-        self.for_each_page(
-            &kube::Api::<Pod>::namespaced(self.client.clone(), namespace),
-            "pods",
-            POD_PAGE_SIZE,
-            |p| claims_in_use(std::slice::from_ref(p), &mut in_use),
-        )
-        .await?;
+        let pods: kube::Api<ListedPod> = kube::Api::namespaced(self.client.clone(), namespace);
+        let params = ListParams::default().limit(POD_PAGE_SIZE);
+        partial::for_each(&pods, params, |p| claims_in_use(&p, &mut in_use))
+            .await
+            .map_err(|e| format!("list pods: {e}"))?;
         Ok(in_use.contains(&format!("{namespace}/{name}")))
     }
 
@@ -384,20 +378,27 @@ pub(crate) fn decode_state(cm: &ConfigMap) -> OrphanPvcState {
         .collect()
 }
 
-pub(crate) fn template_claims(
-    namespace: Option<&str>,
-    spec: Option<&PodSpec>,
-    out: &mut HashSet<String>,
-) {
+fn claims<'a>(
+    namespace: Option<&'a str>,
+    spec: Option<&'a Volumes>,
+) -> impl Iterator<Item = String> + 'a {
     let ns = namespace.unwrap_or_default();
-    for v in spec.and_then(|s| s.volumes.as_deref()).unwrap_or_default() {
-        if let Some(c) = &v.persistent_volume_claim {
-            out.insert(format!("{ns}/{}", c.claim_name));
-        }
-    }
+    spec.and_then(|s| s.volumes.as_deref())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|v| v.persistent_volume_claim.as_ref())
+        .map(move |c| format!("{ns}/{}", c.claim_name))
 }
 
-pub(crate) fn from_pvc(p: &PersistentVolumeClaim) -> Pvc {
+fn template_claims(
+    namespace: Option<&str>,
+    template: Option<&PodTemplate>,
+    out: &mut HashSet<String>,
+) {
+    out.extend(claims(namespace, template.and_then(|t| t.spec.as_ref())));
+}
+
+fn from_pvc(p: &ListedPvc) -> Pvc {
     let spec = p.spec.as_ref();
     Pvc {
         namespace: p.metadata.namespace.clone().unwrap_or_default(),
@@ -422,7 +423,7 @@ pub(crate) fn from_pvc(p: &PersistentVolumeClaim) -> Pvc {
     }
 }
 
-pub(crate) fn from_pv(p: &PersistentVolume) -> Pv {
+fn from_pv(p: &ListedPv) -> Pv {
     let spec = p.spec.as_ref();
     let claim = spec.and_then(|s| s.claim_ref.as_ref());
     Pv {
@@ -450,30 +451,14 @@ pub(crate) fn from_pv(p: &PersistentVolume) -> Pv {
     }
 }
 
-pub(crate) fn claims_in_use(pods: &[Pod], out: &mut HashSet<String>) {
-    for p in pods {
-        let phase = p
-            .status
-            .as_ref()
-            .and_then(|s| s.phase.as_deref())
-            .unwrap_or_default();
-        if phase == "Succeeded" || phase == "Failed" {
-            continue;
-        }
-        let ns = p.metadata.namespace.as_deref().unwrap_or_default();
-        for v in p
-            .spec
-            .as_ref()
-            .map_or_default(|s| s.volumes.as_deref().unwrap_or_default())
-        {
-            if let Some(c) = &v.persistent_volume_claim {
-                out.insert(format!("{ns}/{}", c.claim_name));
-            }
-        }
+fn claims_in_use(p: &ListedPod, out: &mut HashSet<String>) {
+    let phase = p.status.as_ref().and_then(|s| s.phase.as_deref());
+    if !matches!(phase, Some("Succeeded" | "Failed")) {
+        out.extend(claims(p.metadata.namespace.as_deref(), p.spec.as_ref()));
     }
 }
 
-pub(crate) fn from_stateful_set(s: &K8sStatefulSet) -> StatefulSet {
+fn from_stateful_set(s: &ListedStatefulSet) -> StatefulSet {
     let spec = s.spec.as_ref();
     StatefulSet {
         namespace: s.metadata.namespace.clone().unwrap_or_default(),
@@ -485,11 +470,15 @@ pub(crate) fn from_stateful_set(s: &K8sStatefulSet) -> StatefulSet {
             .unwrap_or(0),
         claim_templates: spec
             .and_then(|s| s.volume_claim_templates.as_ref())
-            .map_or_default(|ts| ts.iter().filter_map(|t| t.metadata.name.clone()).collect()),
+            .map_or_default(|ts| {
+                ts.iter()
+                    .filter_map(|t| t.metadata.as_ref()?.name.clone())
+                    .collect()
+            }),
     }
 }
 
-pub(crate) fn ebs_volume_id(pv: &PersistentVolume) -> String {
+fn ebs_volume_id(pv: &ListedPv) -> String {
     let Some(spec) = pv.spec.as_ref() else {
         return String::new();
     };
@@ -507,7 +496,7 @@ pub(crate) fn ebs_volume_id(pv: &PersistentVolume) -> String {
     String::new()
 }
 
-pub(crate) fn claim_capacity_bytes(p: &PersistentVolumeClaim) -> i64 {
+fn claim_capacity_bytes(p: &ListedPvc) -> i64 {
     let bound = p
         .status
         .as_ref()
@@ -567,14 +556,15 @@ pub fn parse_quantity(s: &str) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use k8s_openapi::api::apps::v1::{StatefulSetOrdinals, StatefulSetSpec};
+    use k8s_openapi::api::apps::v1::StatefulSetSpec;
     use k8s_openapi::api::core::v1::{
-        AWSElasticBlockStoreVolumeSource, CSIPersistentVolumeSource, ObjectReference,
-        PersistentVolumeClaimSpec, PersistentVolumeClaimStatus, PersistentVolumeClaimVolumeSource,
-        PersistentVolumeSpec, PersistentVolumeStatus, PodSpec, PodStatus, Volume,
-        VolumeResourceRequirements,
+        AWSElasticBlockStoreVolumeSource, CSIPersistentVolumeSource, ObjectReference, PodSpec,
+        PodStatus, PodTemplateSpec, Volume, VolumeResourceRequirements,
     };
     use kube::api::ObjectMeta;
+    use system_configuration_common::partial::testing::partial;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
 
@@ -615,7 +605,7 @@ mod tests {
             ..PersistentVolumeClaim::default()
         };
         assert_eq!(
-            claim_capacity_bytes(&p),
+            claim_capacity_bytes(&partial(&p)),
             10 * 1024 * 1024 * 1024,
             "falls back to the request"
         );
@@ -623,8 +613,11 @@ mod tests {
             capacity: Some(q("20Gi")),
             ..PersistentVolumeClaimStatus::default()
         });
-        assert_eq!(claim_capacity_bytes(&p), 20 * 1024 * 1024 * 1024);
-        assert_eq!(claim_capacity_bytes(&PersistentVolumeClaim::default()), 0);
+        assert_eq!(claim_capacity_bytes(&partial(&p)), 20 * 1024 * 1024 * 1024);
+        assert_eq!(
+            claim_capacity_bytes(&partial(&PersistentVolumeClaim::default())),
+            0
+        );
     }
 
     #[test]
@@ -640,7 +633,7 @@ mod tests {
             }),
             ..PersistentVolume::default()
         };
-        assert_eq!(ebs_volume_id(&csi), "vol-abc");
+        assert_eq!(ebs_volume_id(&partial(&csi)), "vol-abc");
         let other_csi = PersistentVolume {
             spec: Some(PersistentVolumeSpec {
                 csi: Some(CSIPersistentVolumeSource {
@@ -652,7 +645,7 @@ mod tests {
             }),
             ..PersistentVolume::default()
         };
-        assert_eq!(ebs_volume_id(&other_csi), "");
+        assert_eq!(ebs_volume_id(&partial(&other_csi)), "");
         let intree = PersistentVolume {
             spec: Some(PersistentVolumeSpec {
                 aws_elastic_block_store: Some(AWSElasticBlockStoreVolumeSource {
@@ -663,7 +656,7 @@ mod tests {
             }),
             ..PersistentVolume::default()
         };
-        assert_eq!(ebs_volume_id(&intree), "vol-123");
+        assert_eq!(ebs_volume_id(&partial(&intree)), "vol-123");
         let bad = PersistentVolume {
             spec: Some(PersistentVolumeSpec {
                 aws_elastic_block_store: Some(AWSElasticBlockStoreVolumeSource {
@@ -674,8 +667,8 @@ mod tests {
             }),
             ..PersistentVolume::default()
         };
-        assert_eq!(ebs_volume_id(&bad), "");
-        assert_eq!(ebs_volume_id(&PersistentVolume::default()), "");
+        assert_eq!(ebs_volume_id(&partial(&bad)), "");
+        assert_eq!(ebs_volume_id(&partial(&PersistentVolume::default())), "");
     }
 
     #[test]
@@ -700,7 +693,7 @@ mod tests {
                 ..PersistentVolumeClaimStatus::default()
             }),
         };
-        let c = from_pvc(&p);
+        let c = from_pvc(&partial(&p));
         assert_eq!(c.namespace, "ns");
         assert_eq!(c.name, "c");
         assert_eq!(c.uid, "u");
@@ -714,9 +707,9 @@ mod tests {
         owned.metadata.owner_references = Some(vec![
             k8s_openapi::apimachinery::pkg::apis::meta::v1::OwnerReference::default(),
         ]);
-        assert!(from_pvc(&owned).owned);
+        assert!(from_pvc(&partial(&owned)).owned);
         assert_eq!(
-            from_pvc(&PersistentVolumeClaim::default()).storage_class,
+            from_pvc(&partial(&PersistentVolumeClaim::default())).storage_class,
             ""
         );
 
@@ -748,7 +741,7 @@ mod tests {
                 ..PersistentVolumeStatus::default()
             }),
         };
-        let pv = from_pv(&v);
+        let pv = from_pv(&partial(&v));
         assert_eq!(pv.name, "pv-1");
         assert_eq!(pv.uid, "pu");
         assert_eq!(pv.phase, "Bound");
@@ -785,7 +778,7 @@ mod tests {
             }),
             status: None,
         };
-        let s = from_stateful_set(&sts);
+        let s = from_stateful_set(&partial(&sts));
         assert_eq!(
             (
                 s.namespace.as_str(),
@@ -796,7 +789,7 @@ mod tests {
             ("ns", "db", 3, 2)
         );
         assert_eq!(s.claim_templates, vec!["data"]);
-        let d = from_stateful_set(&K8sStatefulSet::default());
+        let d = from_stateful_set(&partial(&K8sStatefulSet::default()));
         assert_eq!((d.replicas, d.ordinal_start), (1, 0));
         assert!(d.claim_templates.is_empty(), "{:?}", d.claim_templates);
     }
@@ -823,6 +816,56 @@ mod tests {
         assert!(decode_state(&ConfigMap::default()).is_empty());
     }
 
+    /// A kind that is read wrongly would let the cleanup delete a claim still in use.
+    #[tokio::test]
+    async fn every_workload_kind_protects_its_claims() {
+        system_configuration_common::tls::install();
+        let server = MockServer::start().await;
+        let pod = |claim: &str| {
+            serde_json::json!({"metadata": {"labels": {"app": "x"}}, "spec": {
+                "containers": [{"name": "c", "image": "i"}],
+                "volumes": [
+                    {"name": "tmp", "emptyDir": {}},
+                    {"name": "data", "persistentVolumeClaim": {"claimName": claim}}
+                ]
+            }})
+        };
+        let kinds = [
+            ("apps", "deployments"),
+            ("apps", "replicasets"),
+            ("apps", "daemonsets"),
+            ("apps", "statefulsets"),
+            ("batch", "jobs"),
+            ("batch", "cronjobs"),
+        ];
+        for (group, plural) in kinds {
+            let mut spec = serde_json::json!({"template": pod(plural)});
+            if plural == "cronjobs" {
+                spec = serde_json::json!({"schedule": "@daily", "jobTemplate": {"spec": spec}});
+            }
+            Mock::given(method("GET"))
+                .and(path(format!("/apis/{group}/v1/{plural}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "metadata": {},
+                    "items": [{"metadata": {"namespace": "ns", "name": "w"}, "spec": spec}]
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+        let config = kube::Config::new(server.uri().parse().unwrap());
+        let client = KubeClient::new(kube::Client::try_from(config).unwrap());
+        let found = client.workload_claim_references().await.unwrap();
+        assert_eq!(
+            found,
+            kinds.map(|(_, plural)| format!("ns/{plural}")).into()
+        );
+
+        server.reset().await;
+        let error = client.workload_claim_references().await.unwrap_err();
+        assert!(error.starts_with("list deployments: "), "{error}");
+    }
+
     #[test]
     fn template_claims_collects_pvc_volumes() {
         let spec = PodSpec {
@@ -839,9 +882,16 @@ mod tests {
             ..PodSpec::default()
         };
         let mut got = HashSet::new();
-        template_claims(Some("ns"), Some(&spec), &mut got);
+        let template = |spec| PodTemplateSpec {
+            spec: Some(spec),
+            ..PodTemplateSpec::default()
+        };
+        let read = |template: PodTemplateSpec| -> PodTemplate {
+            serde_json::from_value(serde_json::to_value(template).unwrap()).unwrap()
+        };
+        template_claims(Some("ns"), Some(&read(template(spec))), &mut got);
         template_claims(Some("ns"), None, &mut got);
-        template_claims(None, Some(&PodSpec::default()), &mut got);
+        template_claims(None, Some(&read(template(PodSpec::default()))), &mut got);
         assert_eq!(got, HashSet::from(["ns/data".to_string()]));
     }
 
@@ -878,8 +928,9 @@ mod tests {
             Pod::default(),
         ];
         let mut got = HashSet::new();
-        claims_in_use(&pods, &mut got);
-        claims_in_use(&pods[..1], &mut got);
+        for pod in &pods {
+            claims_in_use(&partial(pod), &mut got);
+        }
         assert_eq!(
             got,
             HashSet::from(["a/live".to_string(), "a/soon".to_string()])

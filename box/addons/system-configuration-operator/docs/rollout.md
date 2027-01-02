@@ -69,6 +69,8 @@ kubectl delete nodeconfigurationbinding os-hardening.<node>
 | False | ProgressDeadlineExceeded | No progress within the deadline |
 | False | InvalidSpec | The spec failed a check and no node was moved |
 
+The same reasons are a metric to alert on, see [Rollout metrics](metrics.md#rollout-metrics).
+
 `status.rules` and `status.failures` say which rule failed and where, see [Status](how-it-works.md#status). Node by node:
 
 ```bash

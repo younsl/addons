@@ -13,7 +13,7 @@ use kube::{Client, ResourceExt as _};
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
-use super::{Context, PASS_LIMIT, cordon, remove};
+use super::{Context, PASS_LIMIT, assignment, cordon, remove};
 use system_configuration_common::crd::NodeConfiguration;
 use system_configuration_common::crd::binding::NodeConfigurationBinding;
 
@@ -21,9 +21,7 @@ const RETRY: Duration = Duration::from_secs(30);
 
 pub async fn sweep(ctx: &Context) -> Result<(), kube::Error> {
     let client: &Client = &ctx.client;
-    let bindings = Api::<NodeConfigurationBinding>::all(client.clone())
-        .list(&ListParams::default())
-        .await?;
+    let bindings = assignment::list(&Api::all(client.clone()), ListParams::default()).await?;
     let nodes = Api::<Node>::all(client.clone())
         .list_metadata(&ListParams::default())
         .await?;

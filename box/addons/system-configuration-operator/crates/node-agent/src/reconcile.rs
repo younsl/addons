@@ -189,7 +189,7 @@ fn blocker<'a>(
         .map(|other| other.spec.configuration.as_str())
 }
 
-async fn run(binding: &NodeConfigurationBinding, ctx: &Context) -> Result<Run, Error> {
+async fn run(binding: &Arc<NodeConfigurationBinding>, ctx: &Arc<Context>) -> Result<Run, Error> {
     let configuration = binding.spec.configuration.as_str();
     if let Some(ahead) = blocker(binding, &ctx.bindings.state()) {
         debug!(configuration, ahead, "Waiting for a higher priority");
@@ -207,13 +207,12 @@ async fn run(binding: &NodeConfigurationBinding, ctx: &Context) -> Result<Run, E
         return Ok(Run::finished(problems.len(), Some(message)));
     }
 
-    let host = ctx.host.clone();
-    let rules = binding.spec.rules.clone();
-    let dry_run = binding.spec.dry_run;
-    let scripts = ctx.scripts.clone();
-    let report =
-        tokio::task::spawn_blocking(move || rules::apply_with(&host, &rules, dry_run, &scripts))
-            .await?;
+    let (assigned, shared) = (binding.clone(), ctx.clone());
+    let report = tokio::task::spawn_blocking(move || {
+        let spec = &assigned.spec;
+        rules::apply_with(&shared.host, &spec.rules, spec.dry_run, &shared.scripts)
+    })
+    .await?;
     log(&report, configuration);
 
     let (changed, pending, failed) = (
@@ -295,7 +294,10 @@ pub async fn reconcile(
     Ok(Action::requeue(next))
 }
 
-async fn apply(binding: &NodeConfigurationBinding, ctx: &Context) -> Result<Duration, Error> {
+async fn apply(
+    binding: &Arc<NodeConfigurationBinding>,
+    ctx: &Arc<Context>,
+) -> Result<Duration, Error> {
     let run = run(binding, ctx).await?;
     let (ready, failed) = (run.ready, run.failed);
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);

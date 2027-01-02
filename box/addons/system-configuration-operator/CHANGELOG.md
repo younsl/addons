@@ -4,7 +4,7 @@ Notable changes to the system-configuration-operator (SCO) app (the container im
 
 ## 0.2.0 (2027-01-01)
 
-Fewer API calls, and logs that name what stopped, stalled, or failed to grow. No value, CRD, or permission changes.
+Fewer API calls, less memory, rollout metrics, and logs that name what stopped, stalled, or failed to grow. No value, CRD, or permission changes.
 
 ### Added
 
@@ -12,6 +12,8 @@ Fewer API calls, and logs that name what stopped, stalled, or failed to grow. No
 - A watchdog in every component logs an ERROR when a loop hangs or no longer runs, and again when it recovers.
 - A failed root volume growth logs its volume, stage, sizes, usage, and what is left behind. A failed or unfinished PersistentVolumeClaim growth, and an autoscaler that lost its target or metric, log an ERROR.
 - Every HTTPS client of the three components is tested to offer the post-quantum key exchange X25519MLKEM768 first, and the `Starting` log line shows it as `tls_key_exchange`. See [Security](docs/security.md#post-quantum-tls).
+- Rollout metrics of the node controller: the node counts and the `Progressing` reason of every NodeConfiguration, and a histogram of the time until every node is configured. See [Rollout metrics](docs/metrics.md#rollout-metrics).
+- Agent sync metrics of the node controller: results of the DaemonSet and PodMonitor syncs, which tell a failed request from an invalid object, and the time of the last success. See [Agent sync metrics](docs/metrics.md#agent-sync-metrics).
 
 ### Changed
 
@@ -20,12 +22,16 @@ Fewer API calls, and logs that name what stopped, stalled, or failed to grow. No
 - The root volume resizer looks up the volumes of targeted instances only, not of every running instance in the account, and writes an InstanceVolumeAutoscaler status only when it changed.
 - The agent reads the bindings of its node from its watch instead of listing them on every run, and runs on two worker threads whatever the size of the node.
 - The throughput recommender runs its queries and its EC2 calls at the same time.
+- The node controller lists the bindings of a NodeConfiguration without their rules, 50 at a time. Decoding 200 bindings with 20 KiB of rules each takes 0.2 MiB at its peak instead of 8 MiB.
+- The unused volume scan and the node lists read only the fields they use. Decoding a page of 100 Pods takes 0.1 MiB instead of 4 MiB, in a quarter of the time.
+- The agent notices the end of a script within milliseconds instead of at the next 50 ms check, which shortens every run with script rules.
 
 ### Fixed
 
 - One root volume that no longer exists failed the pass for every instance. Only its own instance is skipped now, with the reason `NoRootVolume`.
 - An SSM command whose result may not be read failed only after the whole command timeout. It fails at once now.
 - The filesystem step failed without a message on a root device that has no partition number, such as LVM. The reason is now in the log and the status.
+- A script rule that wrote a lot to its error output could exhaust the memory of the agent. Only the last 4 KiB are kept now, of which the status shows the last 300 characters as before.
 
 ## 0.1.0 (2027-01-01)
 

@@ -174,7 +174,7 @@ impl Client {
         for w in &wire.warnings {
             warn!(warning = %w, query, "prometheus query warning");
         }
-        decode_result(&wire.data.result_type, &wire.data.result).map_err(|err| QueryError {
+        decode_result(&wire.data.result_type, wire.data.result).map_err(|err| QueryError {
             status,
             message: format!("{err} (query {query:?})"),
         })
@@ -207,10 +207,10 @@ struct WireSample {
     value: Vec<serde_json::Value>,
 }
 
-fn decode_result(result_type: &str, raw: &serde_json::Value) -> Result<Vec<Sample>, String> {
+fn decode_result(result_type: &str, raw: serde_json::Value) -> Result<Vec<Sample>, String> {
     match result_type {
         "vector" => {
-            let wire: Vec<WireSample> = serde_json::from_value(raw.clone())
+            let wire: Vec<WireSample> = serde_json::from_value(raw)
                 .map_err(|err| format!("decode vector result: {err}"))?;
             wire.into_iter()
                 .map(|w| {
@@ -222,7 +222,7 @@ fn decode_result(result_type: &str, raw: &serde_json::Value) -> Result<Vec<Sampl
                 .collect()
         }
         "scalar" => {
-            let pair: Vec<serde_json::Value> = serde_json::from_value(raw.clone())
+            let pair: Vec<serde_json::Value> = serde_json::from_value(raw)
                 .map_err(|err| format!("decode scalar result: {err}"))?;
             Ok(vec![Sample {
                 labels: BTreeMap::new(),
@@ -502,12 +502,12 @@ mod tests {
                 .contains("expected a string")
         );
         assert!(
-            decode_result("vector", &serde_json::json!({}))
+            decode_result("vector", serde_json::json!({}))
                 .unwrap_err()
                 .contains("decode vector result")
         );
         assert!(
-            decode_result("scalar", &serde_json::json!("x"))
+            decode_result("scalar", serde_json::json!("x"))
                 .unwrap_err()
                 .contains("decode scalar result")
         );

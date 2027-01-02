@@ -2,8 +2,10 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
-use k8s_openapi::api::core::v1::Node as K8sNode;
+use k8s_openapi::api::core::v1::{Node as K8sNode, NodeCondition, NodeSpec};
 use kube::api::{ListParams, Patch, PatchParams};
+use serde::Deserialize;
+use system_configuration_common::partial::{self, Partial};
 
 use super::nodes::{PAGE_SIZE, instance_id_from_provider_id};
 
@@ -37,7 +39,15 @@ pub trait CordonApi: Send + Sync {
     async fn set_condition(&self, name: &str, condition: &Condition) -> Result<(), String>;
 }
 
-pub struct KubeCordon(kube::Api<K8sNode>);
+#[derive(Clone, Debug, Deserialize)]
+struct Conditions {
+    conditions: Option<Vec<NodeCondition>>,
+}
+
+/// A node without the list of images on it.
+type Listed = Partial<K8sNode, Option<NodeSpec>, Conditions>;
+
+pub struct KubeCordon(kube::Api<Listed>);
 
 impl KubeCordon {
     #[must_use]
@@ -58,19 +68,11 @@ impl KubeCordon {
 impl CordonApi for KubeCordon {
     async fn list(&self) -> Result<HashMap<String, CordonNode>, String> {
         let mut out = HashMap::new();
-        let mut params = ListParams::default().limit(PAGE_SIZE);
-        loop {
-            let page = self
-                .0
-                .list(&params)
-                .await
-                .map_err(|e| format!("list nodes: {e}"))?;
-            out.extend(page.items.iter().filter_map(from_k8s_node));
-            match page.metadata.continue_ {
-                Some(token) if !token.is_empty() => params = params.continue_token(&token),
-                _ => return Ok(out),
-            }
-        }
+        let params = ListParams::default().limit(PAGE_SIZE);
+        partial::for_each(&self.0, params, |n| out.extend(from_k8s_node(&n)))
+            .await
+            .map_err(|e| format!("list nodes: {e}"))?;
+        Ok(out)
     }
 
     async fn cordon(&self, name: &str, at: DateTime<Utc>) -> Result<(), String> {
@@ -144,7 +146,7 @@ fn condition_patch(c: &Condition) -> serde_json::Value {
     })
 }
 
-fn from_k8s_node(n: &K8sNode) -> Option<(String, CordonNode)> {
+fn from_k8s_node(n: &Listed) -> Option<(String, CordonNode)> {
     let spec = n.spec.as_ref();
     let instance_id = instance_id_from_provider_id(
         spec.and_then(|s| s.provider_id.as_deref())
@@ -174,8 +176,9 @@ fn from_k8s_node(n: &K8sNode) -> Option<(String, CordonNode)> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use k8s_openapi::api::core::v1::{NodeCondition, NodeSpec, NodeStatus};
+    use k8s_openapi::api::core::v1::NodeStatus;
     use kube::api::ObjectMeta;
+    use system_configuration_common::partial::testing::partial;
 
     use super::*;
 
@@ -190,7 +193,7 @@ mod tests {
             legacy_annotation_key(),
             "2026-10-09T00:00:00Z".to_string(),
         )]));
-        assert!(from_k8s_node(&n).unwrap().1.protective);
+        assert!(from_k8s_node(&partial(&n)).unwrap().1.protective);
     }
 
     fn node(provider_id: &str, unschedulable: Option<bool>, marked: bool) -> K8sNode {
@@ -226,7 +229,12 @@ mod tests {
 
     #[test]
     fn node_reduction() {
-        let (id, n) = from_k8s_node(&node("aws:///ap-northeast-2a/i-1", Some(true), true)).unwrap();
+        let (id, n) = from_k8s_node(&partial(&node(
+            "aws:///ap-northeast-2a/i-1",
+            Some(true),
+            true,
+        )))
+        .unwrap();
         assert_eq!(id, "i-1");
         assert_eq!(
             n,
@@ -238,20 +246,29 @@ mod tests {
                 condition: None,
             }
         );
-        let (_, n) = from_k8s_node(&node("aws:///zone/i-2", None, false)).unwrap();
+        let (_, n) = from_k8s_node(&partial(&node("aws:///zone/i-2", None, false))).unwrap();
         assert!(!n.unschedulable);
         assert!(!n.protective);
         let marked = node("aws:///zone/i-3", Some(true), true);
-        let (_, n) =
-            from_k8s_node(&with_condition(marked.clone(), CONDITION_TYPE, "True")).unwrap();
+        let (_, n) = from_k8s_node(&partial(&with_condition(
+            marked.clone(),
+            CONDITION_TYPE,
+            "True",
+        )))
+        .unwrap();
         assert_eq!(n.condition, Some(true));
-        let (_, n) =
-            from_k8s_node(&with_condition(marked.clone(), CONDITION_TYPE, "False")).unwrap();
+        let (_, n) = from_k8s_node(&partial(&with_condition(
+            marked.clone(),
+            CONDITION_TYPE,
+            "False",
+        )))
+        .unwrap();
         assert_eq!(n.condition, Some(false));
-        let (_, n) = from_k8s_node(&with_condition(marked, "DiskPressure", "True")).unwrap();
+        let (_, n) =
+            from_k8s_node(&partial(&with_condition(marked, "DiskPressure", "True"))).unwrap();
         assert_eq!(n.condition, None);
-        assert!(from_k8s_node(&node("aws:///zone/fargate-x", None, false)).is_none());
-        assert!(from_k8s_node(&K8sNode::default()).is_none());
+        assert!(from_k8s_node(&partial(&node("aws:///zone/fargate-x", None, false))).is_none());
+        assert!(from_k8s_node(&partial(&K8sNode::default())).is_none());
     }
 
     #[test]

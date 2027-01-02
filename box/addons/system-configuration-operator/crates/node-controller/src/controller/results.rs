@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use system_configuration_common::crd::binding::NodeConfigurationBinding;
+use super::assignment::Assigned;
 use system_configuration_common::crd::{NodeConfiguration, NodeFailure, RuleSummary};
 
 pub const MAX_FAILURES: usize = 10;
@@ -28,7 +28,7 @@ pub fn collect(
     obj: &NodeConfiguration,
     revision: &str,
     nodes: &BTreeSet<String>,
-    bindings: &[NodeConfigurationBinding],
+    bindings: &[Assigned],
 ) -> Results {
     let mut summaries: Vec<RuleSummary> = obj
         .spec
@@ -86,10 +86,12 @@ pub fn collect(
 mod tests {
     use super::*;
     use system_configuration_common::crd::binding::{
-        NodeConfigurationBindingSpec, NodeConfigurationBindingStatus, RuleStatus,
+        NodeConfigurationBinding, NodeConfigurationBindingSpec, NodeConfigurationBindingStatus,
+        RuleStatus,
     };
     use system_configuration_common::crd::testing::resource;
     use system_configuration_common::crd::{FileRule, NamedRule};
+    use system_configuration_common::partial::testing::partial;
 
     fn rule(name: &str) -> NamedRule {
         NamedRule::file(
@@ -107,7 +109,7 @@ mod tests {
         revision: &str,
         outcomes: &[(&str, &str)],
         message: Option<&str>,
-    ) -> NodeConfigurationBinding {
+    ) -> Assigned {
         let failed = outcomes.iter().filter(|(_, o)| *o == "failed").count();
         let mut binding = NodeConfigurationBinding::new(
             &format!("mng.{node}"),
@@ -137,7 +139,7 @@ mod tests {
                 .collect(),
             ..NodeConfigurationBindingStatus::default()
         });
-        binding
+        partial(&binding)
     }
 
     #[test]

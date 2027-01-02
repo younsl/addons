@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use k8s_openapi::api::core::v1::Node as K8sNode;
+use k8s_openapi::api::core::v1::{Node as K8sNode, NodeSpec};
 use kube::api::{ListParams, Patch, PatchParams};
+use system_configuration_common::partial::{self, Partial};
 
 use super::{annotation_patch, from_k8s_time};
 
@@ -36,7 +37,10 @@ pub trait NodeApi: Send + Sync {
     ) -> Result<(), String>;
 }
 
-pub struct KubeNodes(kube::Api<K8sNode>);
+/// A node without its status, which lists every image on it.
+type Listed = Partial<K8sNode, Option<NodeSpec>>;
+
+pub struct KubeNodes(kube::Api<Listed>);
 
 impl KubeNodes {
     #[must_use]
@@ -53,18 +57,10 @@ impl NodeApi for KubeNodes {
         if !label_selector.is_empty() {
             params = params.labels(label_selector);
         }
-        loop {
-            let page = self
-                .0
-                .list(&params)
-                .await
-                .map_err(|e| format!("list nodes: {e}"))?;
-            out.extend(page.items.iter().map(from_k8s_node));
-            match page.metadata.continue_ {
-                Some(token) if !token.is_empty() => params = params.continue_token(&token),
-                _ => return Ok(out),
-            }
-        }
+        partial::for_each(&self.0, params, |n| out.push(from_k8s_node(&n)))
+            .await
+            .map_err(|e| format!("list nodes: {e}"))?;
+        Ok(out)
     }
 
     /// A merge patch, so concurrent writers never lose their annotations to a stale resourceVersion.
@@ -85,7 +81,7 @@ impl NodeApi for KubeNodes {
     }
 }
 
-fn from_k8s_node(n: &K8sNode) -> Node {
+fn from_k8s_node(n: &Listed) -> Node {
     let labels = n.metadata.labels.clone().unwrap_or_default();
     Node {
         name: n.metadata.name.clone().unwrap_or_default(),
@@ -126,8 +122,8 @@ pub fn instance_id_from_provider_id(provider_id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use k8s_openapi::api::core::v1::NodeSpec;
     use kube::api::ObjectMeta;
+    use system_configuration_common::partial::testing::partial;
 
     use super::*;
 
@@ -169,7 +165,7 @@ mod tests {
             }),
             status: None,
         };
-        let node = from_k8s_node(&n);
+        let node = from_k8s_node(&partial(&n));
         assert_eq!(node.name, "ip-10-0-1-5");
         assert_eq!(node.uid, "u");
         assert_eq!(node.instance_id, "i-1");
@@ -177,7 +173,7 @@ mod tests {
         assert_eq!(node.zone, "ap-northeast-2a");
         assert_eq!(node.created_at.unwrap().timestamp(), 1_700_000_000);
         assert_eq!(node.annotations["a"], "b");
-        let bare = from_k8s_node(&K8sNode::default());
+        let bare = from_k8s_node(&partial(&K8sNode::default()));
         assert!(bare.instance_id.is_empty(), "{:?}", bare.instance_id);
         assert!(bare.created_at.is_none());
     }

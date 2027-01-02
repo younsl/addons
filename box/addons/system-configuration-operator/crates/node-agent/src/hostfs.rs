@@ -30,25 +30,29 @@ fn steps(path: &Path) -> impl Iterator<Item = Step> + '_ {
 }
 
 pub fn wildcard_match(pattern: &str, name: &str) -> bool {
-    let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
-    let (mut pi, mut ni) = (0, 0);
-    let mut backtrack: Option<(usize, usize)> = None;
-    while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
-            backtrack = Some((pi, ni));
-            pi += 1;
-        } else if let Some((star, matched)) = backtrack {
-            pi = star + 1;
-            ni = matched + 1;
-            backtrack = Some((star, matched + 1));
-        } else {
-            return false;
+    let (mut wanted, mut rest) = (pattern.chars(), name.chars());
+    let mut backtrack = None;
+    loop {
+        let before = rest.clone();
+        let Some(actual) = rest.next() else {
+            return wanted.all(|c| c == '*');
+        };
+        match wanted.next() {
+            Some('*') => {
+                rest = before.clone();
+                backtrack = Some((wanted.clone(), before));
+            }
+            Some(c) if c == '?' || c == actual => {}
+            _ => {
+                let Some((after_star, matched)) = &mut backtrack else {
+                    return false;
+                };
+                matched.next();
+                wanted = after_star.clone();
+                rest = matched.clone();
+            }
         }
     }
-    p[pi..].iter().all(|c| *c == '*')
 }
 
 /// A link planted by an unprivileged account could redirect a rule to any file on the node.
@@ -271,6 +275,39 @@ mod tests {
         assert!(!wildcard_match("abc", "abcd"));
         assert!(has_wildcard("/root/.bash*"));
         assert!(!has_wildcard("/usr/bin/su"));
+    }
+
+    #[test]
+    fn wildcards_agree_with_an_exhaustive_search() {
+        fn search(pattern: &[char], name: &[char]) -> bool {
+            match pattern.split_first() {
+                None => name.is_empty(),
+                Some(('*', rest)) => (0..=name.len()).any(|skip| search(rest, &name[skip..])),
+                Some((c, rest)) => name
+                    .split_first()
+                    .is_some_and(|(n, left)| (*c == '?' || c == n) && search(rest, left)),
+            }
+        }
+        fn words(alphabet: &[char]) -> Vec<String> {
+            let mut all = vec![String::new()];
+            let mut last = all.clone();
+            for _ in 0..4 {
+                last = last
+                    .iter()
+                    .flat_map(|word| alphabet.iter().map(move |c| format!("{word}{c}")))
+                    .collect();
+                all.extend(last.iter().cloned());
+            }
+            all
+        }
+        let names = words(&['a', 'é', '*']);
+        for pattern in words(&['a', 'é', '*', '?']) {
+            let chars: Vec<char> = pattern.chars().collect();
+            for name in &names {
+                let expected = search(&chars, &name.chars().collect::<Vec<_>>());
+                assert_eq!(wildcard_match(&pattern, name), expected, "{pattern} {name}");
+            }
+        }
     }
 
     #[test]

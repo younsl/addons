@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::results::Results;
@@ -8,8 +10,22 @@ use system_configuration_common::crd::{
 
 pub const READY: &str = "Ready";
 pub const PROGRESSING: &str = "Progressing";
+const CONFIGURED: &str = "Configured";
+const ROLLOUT_COMPLETE: &str = "RolloutComplete";
 const ROLLING_OUT: &str = "RollingOut";
+const ROLLOUT_PAUSED: &str = "RolloutPaused";
+const WAITING_FOR_BINDING_DELETION: &str = "WaitingForBindingDeletion";
 const DEADLINE_EXCEEDED: &str = "ProgressDeadlineExceeded";
+const INVALID_SPEC: &str = "InvalidSpec";
+
+pub const PROGRESSING_REASONS: [&str; 6] = [
+    ROLLOUT_COMPLETE,
+    ROLLING_OUT,
+    ROLLOUT_PAUSED,
+    WAITING_FOR_BINDING_DELETION,
+    DEADLINE_EXCEEDED,
+    INVALID_SPEC,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Observation {
@@ -25,7 +41,7 @@ fn timestamp(time: DateTime<Utc>) -> String {
     time.to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
-fn find<'a>(status: Option<&'a NodeConfigurationStatus>, type_: &str) -> Option<&'a Condition> {
+pub fn find<'a>(status: Option<&'a NodeConfigurationStatus>, type_: &str) -> Option<&'a Condition> {
     status.and_then(|s| s.conditions.iter().find(|c| c.type_ == type_))
 }
 
@@ -56,6 +72,18 @@ pub fn rolling_out(status: &NodeConfigurationStatus) -> bool {
     find(Some(status), PROGRESSING).is_some_and(|c| c.reason == ROLLING_OUT)
 }
 
+/// How long the configuration was not ready, once every node is configured.
+pub fn converged(
+    previous: Option<&NodeConfigurationStatus>,
+    status: &NodeConfigurationStatus,
+) -> Option<Duration> {
+    let pending = find(previous, READY).filter(|c| c.status == "False")?;
+    let ready = find(Some(status), READY).filter(|c| c.reason == CONFIGURED)?;
+    let since = DateTime::parse_from_rfc3339(&pending.last_transition_time).ok()?;
+    let until = DateTime::parse_from_rfc3339(&ready.last_transition_time).ok()?;
+    (until - since).to_std().ok()
+}
+
 fn progressing(
     obj: &NodeConfiguration,
     revision: &str,
@@ -71,17 +99,17 @@ fn progressing(
     } = counts;
     if complete {
         let message = format!("Revision {revision} is on all {desired} nodes");
-        return (("True", "RolloutComplete", message), None);
+        return (("True", ROLLOUT_COMPLETE, message), None);
     }
     if obj.spec.paused {
         let message = format!("Revision {revision} is held back while spec.paused is true");
-        return (("Unknown", "RolloutPaused", message), None);
+        return (("Unknown", ROLLOUT_PAUSED, message), None);
     }
     if obj.spec.strategy.type_ == StrategyType::OnDelete {
         let message = format!(
             "{updated} of {desired} nodes run revision {revision}, the others update when their binding is deleted"
         );
-        return (("True", "WaitingForBindingDeletion", message), None);
+        return (("True", WAITING_FOR_BINDING_DELETION, message), None);
     }
 
     let previous = obj.status.as_ref();
@@ -143,8 +171,8 @@ pub fn compute(
             return NodeConfigurationStatus {
                 observed_generation: obj.metadata.generation,
                 conditions: build(
-                    ("False", "InvalidSpec", message.clone()),
-                    ("False", "InvalidSpec", message),
+                    ("False", INVALID_SPEC, message.clone()),
+                    ("False", INVALID_SPEC, message),
                     None,
                 ),
                 ..previous.cloned().unwrap_or_default()
@@ -174,7 +202,7 @@ pub fn compute(
     } else if complete {
         (
             "True",
-            "Configured",
+            CONFIGURED,
             format!("All {desired} nodes are configured on revision {revision}"),
         )
     } else {
@@ -232,6 +260,7 @@ mod tests {
             let c = find(Some(status), type_).unwrap();
             (c.status.as_str(), c.reason.as_str())
         };
+        assert!(PROGRESSING_REASONS.contains(&get(PROGRESSING).1));
         [get(READY), get(PROGRESSING)]
     }
 
@@ -316,6 +345,32 @@ mod tests {
         );
         let ready = find(Some(&done), READY).unwrap();
         assert_eq!(ready.last_transition_time, timestamp(at(950)));
+    }
+
+    #[test]
+    fn convergence_spans_the_time_the_configuration_was_not_ready() {
+        let mut obj = resource(Rules::default());
+        let done = compute(&obj, &agents(3, 3, 3), at(0));
+        assert_eq!(converged(None, &done), None);
+        obj.status = Some(done);
+
+        let started = compute(&obj, &agents(3, 0, 3), at(100));
+        assert_eq!(converged(obj.status.as_ref(), &started), None);
+        obj.status = Some(started);
+        let halfway = compute(&obj, &agents(3, 2, 2), at(150));
+        assert_eq!(converged(obj.status.as_ref(), &halfway), None);
+        obj.status = Some(halfway);
+
+        let empty = compute(&obj, &agents(0, 0, 0), at(190));
+        assert_eq!(converged(obj.status.as_ref(), &empty), None);
+        let finished = compute(&obj, &agents(3, 3, 3), at(190));
+        assert_eq!(
+            converged(obj.status.as_ref(), &finished),
+            Some(Duration::from_secs(90))
+        );
+        obj.status = Some(finished);
+        let idle = compute(&obj, &agents(3, 3, 3), at(500));
+        assert_eq!(converged(obj.status.as_ref(), &idle), None);
     }
 
     #[test]

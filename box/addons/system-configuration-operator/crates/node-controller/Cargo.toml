@@ -38,6 +38,7 @@ tracing.workspace = true
 prometheus-client.workspace = true
 
 [dev-dependencies]
+system-configuration-common = { workspace = true, features = ["testing"] }
 wiremock.workspace = true
 
 [lints]

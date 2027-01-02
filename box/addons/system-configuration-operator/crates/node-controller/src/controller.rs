@@ -1,4 +1,5 @@
 pub mod agentset;
+pub mod assignment;
 pub mod cleanup;
 pub mod cordon;
 pub mod nodes;
@@ -20,6 +21,7 @@ use serde_json::json;
 use tracing::{info, warn};
 
 use crate::metrics::Metrics;
+use assignment::Assigned;
 use status::Observation;
 use system_configuration_common::crd::binding::{
     self, CONFIGURATION_LABEL, NODE_LABEL, NodeConfigurationBinding, NodeConfigurationBindingSpec,
@@ -94,7 +96,7 @@ fn node_owner(node: &str, uid: &str) -> OwnerReference {
     }
 }
 
-fn owner_uid(binding: &NodeConfigurationBinding) -> Option<&str> {
+fn owner_uid(binding: &Assigned) -> Option<&str> {
     binding
         .owner_references()
         .iter()
@@ -186,13 +188,12 @@ async fn nodes_of(
 async fn bindings_of(
     name: &str,
     nodes: &BTreeMap<String, String>,
+    ctx: &Context,
     api: &Api<NodeConfigurationBinding>,
-) -> Result<Vec<NodeConfigurationBinding>, Error> {
+) -> Result<Vec<Assigned>, Error> {
     let mut bindings = Vec::new();
-    for binding in api
-        .list(&ListParams::default().labels(&format!("{CONFIGURATION_LABEL}={name}")))
-        .await?
-    {
+    let labels = ListParams::default().labels(&format!("{CONFIGURATION_LABEL}={name}"));
+    for binding in assignment::list(&Api::all(ctx.client.clone()), labels).await? {
         let node = &binding.spec.node_name;
         let replaced = owner_uid(&binding)
             .zip(nodes.get(node))
@@ -220,7 +221,7 @@ async fn untarget(
     ctx: &Context,
     api: &Api<NodeConfigurationBinding>,
     name: &str,
-    stale: &NodeConfigurationBinding,
+    stale: &Assigned,
 ) -> Result<(), Error> {
     let binding = stale.name_any();
     let node = &stale.spec.node_name;
@@ -235,34 +236,28 @@ async fn untarget(
     Ok(())
 }
 
-async fn roll_out(obj: &NodeConfiguration, ctx: &Context) -> Result<Observation, Error> {
+async fn create(
+    obj: &NodeConfiguration,
+    revision: &str,
+    nodes: &BTreeMap<String, String>,
+    plan: &rollout::Plan,
+    bindings: &[Assigned],
+    api: &Api<NodeConfigurationBinding>,
+) -> Result<(), Error> {
     let name = obj.name_any();
-    let revision = AgentPayload::of(&obj.spec).revision();
-    let cordons = obj.spec.cordons();
-
-    let (nodes, cordoned) = nodes_of(obj, ctx).await?;
-    if !cordons {
-        for node in &cordoned {
-            cordon::free(ctx, node, &name, cordon::Why::Disabled).await?;
-        }
-    }
-    let api: Api<NodeConfigurationBinding> = Api::all(ctx.client.clone());
-    let bindings = bindings_of(&name, &nodes, &api).await?;
-
-    let targeted: BTreeSet<String> = nodes.keys().cloned().collect();
-    let now = chrono::Utc::now();
-    let plan = rollout::plan(&obj.spec, &revision, &targeted, &bindings, now);
-    for index in &plan.delete {
-        untarget(ctx, &api, &name, &bindings[*index]).await?;
-    }
+    // Every new node of one pass gets the same held revision.
+    let held = match plan.create.iter().find_map(|create| create.held) {
+        Some(index) => Some(api.get(&bindings[index].name_any()).await?.spec),
+        None => None,
+    };
     for create in &plan.create {
-        let spec = create.held.map_or_else(
-            || current_spec(obj, &create.node, &revision),
-            |held| NodeConfigurationBindingSpec {
+        let spec = match &held {
+            Some(held) if create.held.is_some() => NodeConfigurationBindingSpec {
                 node_name: create.node.clone(),
-                ..bindings[held].spec.clone()
+                ..held.clone()
             },
-        );
+            _ => current_spec(obj, &create.node, revision),
+        };
         let assigned = spec.revision.clone();
         let uid = nodes.get(&create.node).map_or("", String::as_str);
         let binding = new_binding(&name, &create.node, uid, spec);
@@ -278,6 +273,30 @@ async fn roll_out(obj: &NodeConfiguration, ctx: &Context) -> Result<Observation,
             "Assigned a revision to a new node"
         );
     }
+    Ok(())
+}
+
+async fn roll_out(obj: &NodeConfiguration, ctx: &Context) -> Result<Observation, Error> {
+    let name = obj.name_any();
+    let revision = AgentPayload::of(&obj.spec).revision();
+    let cordons = obj.spec.cordons();
+
+    let (nodes, cordoned) = nodes_of(obj, ctx).await?;
+    if !cordons {
+        for node in &cordoned {
+            cordon::free(ctx, node, &name, cordon::Why::Disabled).await?;
+        }
+    }
+    let api: Api<NodeConfigurationBinding> = Api::all(ctx.client.clone());
+    let bindings = bindings_of(&name, &nodes, ctx, &api).await?;
+
+    let targeted: BTreeSet<String> = nodes.keys().cloned().collect();
+    let now = chrono::Utc::now();
+    let plan = rollout::plan(&obj.spec, &revision, &targeted, &bindings, now);
+    for index in &plan.delete {
+        untarget(ctx, &api, &name, &bindings[*index]).await?;
+    }
+    create(obj, &revision, &nodes, &plan, &bindings, &api).await?;
     for (index, binding) in bindings.iter().enumerate() {
         let node = &binding.spec.node_name;
         let Some(uid) = nodes.get(node) else {
@@ -286,14 +305,19 @@ async fn roll_out(obj: &NodeConfiguration, ctx: &Context) -> Result<Observation,
         let moves = plan.update.contains(&index);
         let adopted = owner_uid(binding) != Some(uid.as_str());
         if moves || adopted {
-            let mut updated = binding.clone();
-            updated.metadata.owner_references = Some(vec![node_owner(node, uid)]);
-            if moves {
+            let mut updated = if moves {
                 if cordons {
                     cordon::acquire(ctx, node, &name, &revision).await?;
                 }
-                updated.spec = current_spec(obj, node, &revision);
-            }
+                NodeConfigurationBinding {
+                    metadata: binding.metadata.clone(),
+                    spec: current_spec(obj, node, &revision),
+                    status: None,
+                }
+            } else {
+                api.get(&binding.name_any()).await?
+            };
+            updated.metadata.owner_references = Some(vec![node_owner(node, uid)]);
             let binding = updated.name_any();
             api.replace(&binding, &PostParams::default(), &updated)
                 .await
@@ -366,6 +390,9 @@ async fn apply(obj: &NodeConfiguration, ctx: &Context) -> Result<Action, Error> 
             configured_nodes = status.configured_nodes,
             "Updated NodeConfiguration status"
         );
+        if let Some(took) = status::converged(obj.status.as_ref(), &status) {
+            ctx.metrics.rollouts.converged(took);
+        }
     }
     Ok(Action::requeue(if status::rolling_out(&status) {
         Duration::from_secs(u64::from(obj.spec.min_ready_seconds.clamp(5, 30)))
@@ -383,12 +410,13 @@ pub fn error_policy(obj: Arc<NodeConfiguration>, error: &Error, _ctx: Arc<Contex
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metrics::testing::scrape;
     use kube::Resource as _;
     use prometheus_client::registry::Registry;
     use system_configuration_common::crd::binding::NodeConfigurationBindingStatus;
     use system_configuration_common::crd::testing::resource;
     use system_configuration_common::crd::{
-        FileRule, LineEditRule, NamedRule, RollingUpdate, Rules,
+        Condition, FileRule, LineEditRule, NamedRule, NodeConfigurationStatus, RollingUpdate, Rules,
     };
     use wiremock::matchers::{method, path, path_regex, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -708,6 +736,13 @@ mod tests {
         cluster(&server, &obj, &["a", "b"], std::slice::from_ref(&held)).await;
         mock(
             &server,
+            "GET",
+            format!("{GROUP_PATH}/nodeconfigurationbindings/mng.a"),
+            json!(held),
+        )
+        .await;
+        mock(
+            &server,
             "POST",
             format!("{GROUP_PATH}/nodeconfigurationbindings"),
             json!(held),
@@ -954,6 +989,13 @@ mod tests {
         cluster(&server, &obj, &["a"], std::slice::from_ref(&legacy)).await;
         mock(
             &server,
+            "GET",
+            format!("{GROUP_PATH}/nodeconfigurationbindings/mng.a"),
+            json!(legacy),
+        )
+        .await;
+        mock(
+            &server,
             "PUT",
             format!("{GROUP_PATH}/nodeconfigurationbindings/mng.a"),
             json!(legacy),
@@ -993,5 +1035,36 @@ mod tests {
         let ctx = context(&server);
         let error = reconcile(obj.clone(), ctx.clone()).await.unwrap_err();
         assert_eq!(error_policy(obj, &error, ctx), Action::requeue(RETRY));
+    }
+
+    #[tokio::test]
+    async fn a_finished_rollout_records_its_convergence_once() {
+        let server = MockServer::start().await;
+        let mut obj = resource(motd());
+        let revision = AgentPayload::of(&obj.spec).revision();
+        let bindings = [applied(&obj, "a", &revision)];
+        cluster(&server, &obj, &["a"], &bindings).await;
+        let mut registry = Registry::default();
+        let mut ctx = Arc::into_inner(context(&server)).unwrap();
+        ctx.metrics = Arc::new(Metrics::new(&mut registry));
+        let ctx = Arc::new(ctx);
+        let count = |n| format!("node_configuration_controller_convergence_seconds_count {n}\n");
+
+        obj.status = Some(NodeConfigurationStatus {
+            conditions: vec![Condition {
+                type_: status::READY.to_string(),
+                status: "False".to_string(),
+                last_transition_time: "2027-01-01T00:00:00Z".to_string(),
+                ..Condition::default()
+            }],
+            ..NodeConfigurationStatus::default()
+        });
+        reconcile(Arc::new(obj.clone()), ctx.clone()).await.unwrap();
+        assert!(scrape(&registry).contains(&count(1)));
+
+        let (_, _, body) = requests(&server).await.pop().unwrap();
+        obj.status = Some(serde_json::from_value(body["status"].clone()).unwrap());
+        reconcile(Arc::new(obj), ctx).await.unwrap();
+        assert!(scrape(&registry).contains(&count(1)));
     }
 }

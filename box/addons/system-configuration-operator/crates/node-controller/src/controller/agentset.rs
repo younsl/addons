@@ -11,17 +11,19 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference}
 use kube::api::{Api, ApiResource, DeleteParams, DynamicObject, Patch, PatchParams, TypeMeta};
 use kube::runtime::{WatchStreamExt as _, reflector, watcher};
 use kube::{Client, ResourceExt as _};
+use serde::Deserialize;
 use system_configuration_common::stall::Pulse;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::{KARPENTER_LABEL, NODE_GROUP_LABEL, PASS_LIMIT};
+use crate::metrics::agent_sync::{AgentSyncs, DAEMON_SET, POD_MONITOR, SyncResult};
 use system_configuration_common::crd::{NodeConfiguration, Target};
+use system_configuration_common::partial::Partial;
 
 pub const TEMPLATE_KEY: &str = "daemonset.yaml";
 pub const MONITOR_KEY: &str = "podmonitor.yaml";
 const MONITOR_API_VERSION: &str = "monitoring.coreos.com/v1";
-const MONITOR_KIND: &str = "PodMonitor";
 const FIELD_MANAGER: &str = "system-configuration-operator";
 pub const RESYNC: Duration = Duration::from_secs(60);
 
@@ -40,6 +42,35 @@ pub enum Error {
     #[error("the PodMonitor API of the Prometheus Operator is not installed")]
     MonitorApiMissing,
 }
+
+impl Error {
+    const fn result(&self) -> SyncResult {
+        match self {
+            Self::Kube(kube::Error::Api(status)) if matches!(status.code, 400 | 422) => {
+                SyncResult::Rejected
+            }
+            Self::Kube(_) | Self::MonitorApiMissing => SyncResult::Error,
+            Self::MissingTemplate(_) | Self::Parse(_) | Self::Incomplete(_) | Self::Monitor(_) => {
+                SyncResult::Rejected
+            }
+        }
+    }
+}
+
+fn result_of<T>(synced: &Result<T, Error>) -> SyncResult {
+    synced
+        .as_ref()
+        .map_or_else(Error::result, |_| SyncResult::Success)
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct Targets {
+    #[serde(default)]
+    target: Target,
+}
+
+/// A `NodeConfiguration` without its rules.
+type Targeting = Partial<NodeConfiguration, Targets>;
 
 #[derive(Clone, Debug)]
 pub struct Source {
@@ -220,7 +251,7 @@ fn monitor(
     let mut monitor: DynamicObject = serde_yaml::from_str(yaml).map_err(Error::Monitor)?;
     monitor.types = Some(TypeMeta {
         api_version: MONITOR_API_VERSION.to_string(),
-        kind: MONITOR_KIND.to_string(),
+        kind: POD_MONITOR.to_string(),
     });
     monitor.metadata.name = Some(name.to_string());
     monitor.metadata.namespace = Some(source.namespace.clone());
@@ -239,7 +270,7 @@ async fn sync_monitor(
         group: "monitoring.coreos.com".to_string(),
         version: "v1".to_string(),
         api_version: MONITOR_API_VERSION.to_string(),
-        kind: MONITOR_KIND.to_string(),
+        kind: POD_MONITOR.to_string(),
         plural: "podmonitors".to_string(),
     };
     let api = Api::<DynamicObject>::namespaced_with(client.clone(), &source.namespace, &resource);
@@ -318,24 +349,39 @@ pub async fn sync(
     source: &Source,
     terms: Vec<NodeSelectorTerm>,
     trigger: Trigger,
+    syncs: &AgentSyncs,
 ) -> Result<Outcome, Error> {
-    let config_map = Api::<ConfigMap>::namespaced(client.clone(), &source.namespace)
-        .get(&source.config_map)
-        .await?;
-    let daemon_set = template(source, &config_map)?;
-    let name = daemon_set.name_any();
-    let agents = sync_daemon_set(client, source, daemon_set, terms).await?;
-    report("DaemonSet", source, &name, agents, trigger);
-    match sync_monitor(client, source, &config_map, &name, agents).await {
-        Ok(outcome) => report(MONITOR_KIND, source, &name, outcome, trigger),
+    let synced = sync_agents(client, source, terms, trigger).await;
+    syncs.record(DAEMON_SET, result_of(&synced));
+    let (config_map, name, agents) = synced?;
+    let monitored = sync_monitor(client, source, &config_map, &name, agents).await;
+    syncs.record(POD_MONITOR, result_of(&monitored));
+    match monitored {
+        Ok(outcome) => report(POD_MONITOR, source, &name, outcome, trigger),
         Err(e) => warn!(
-            kind = MONITOR_KIND,
+            kind = POD_MONITOR,
             namespace = source.namespace,
             name,
             "Agent PodMonitor sync failed, {e}"
         ),
     }
     Ok(agents)
+}
+
+async fn sync_agents(
+    client: &Client,
+    source: &Source,
+    terms: Vec<NodeSelectorTerm>,
+    trigger: Trigger,
+) -> Result<(ConfigMap, String, Outcome), Error> {
+    let config_map = Api::<ConfigMap>::namespaced(client.clone(), &source.namespace)
+        .get(&source.config_map)
+        .await?;
+    let daemon_set = template(source, &config_map)?;
+    let name = daemon_set.name_any();
+    let agents = sync_daemon_set(client, source, daemon_set, terms).await?;
+    report(DAEMON_SET, source, &name, agents, trigger);
+    Ok((config_map, name, agents))
 }
 
 async fn sync_daemon_set(
@@ -369,13 +415,19 @@ async fn sync_daemon_set(
     ))
 }
 
-fn targets(configurations: &[Arc<NodeConfiguration>]) -> Vec<NodeSelectorTerm> {
+fn targets(configurations: &[Arc<Targeting>]) -> Vec<NodeSelectorTerm> {
     terms(configurations.iter().map(|c| &c.spec.target))
 }
 
-pub async fn run(client: Client, source: Source, syncs: Pulse, shutdown: CancellationToken) {
-    let (reader, writer) = reflector::store::<NodeConfiguration>();
-    let api = Api::<NodeConfiguration>::all(client.clone());
+pub async fn run(
+    client: Client,
+    source: Source,
+    passes: Pulse,
+    syncs: AgentSyncs,
+    shutdown: CancellationToken,
+) {
+    let (reader, writer) = reflector::store::<Targeting>();
+    let api = Api::<Targeting>::all(client.clone());
     let mut events = reflector(writer, watcher(api, watcher::Config::default()))
         .default_backoff()
         .boxed();
@@ -404,7 +456,7 @@ pub async fn run(client: Client, source: Source, syncs: Pulse, shutdown: Cancell
         if !listed {
             continue;
         }
-        let _pass = syncs.start(PASS_LIMIT);
+        let _pass = passes.start(PASS_LIMIT);
         let desired = targets(&reader.state());
         if !force && applied.as_ref() == Some(&desired) {
             continue;
@@ -414,14 +466,14 @@ pub async fn run(client: Client, source: Source, syncs: Pulse, shutdown: Cancell
         } else {
             Trigger::Targets
         };
-        match sync(&client, &source, desired.clone(), trigger).await {
+        match sync(&client, &source, desired.clone(), trigger, &syncs).await {
             Ok(outcome) => {
                 debug!(targets = desired.len(), ?outcome, "Agent DaemonSet synced");
                 applied = Some(desired);
             }
             Err(e) => {
                 warn!(
-                    kind = "DaemonSet",
+                    kind = DAEMON_SET,
                     namespace = source.namespace,
                     config_map = source.config_map,
                     targets = desired.len(),
@@ -580,6 +632,7 @@ spec:
             &source(),
             terms([&target(&["a"], &[])]),
             Trigger::Targets,
+            &AgentSyncs::default(),
         )
         .await
         .unwrap();
@@ -605,9 +658,15 @@ spec:
             .mount(&server)
             .await;
 
-        let outcome = sync(&client(&server), &source(), Vec::new(), Trigger::Targets)
-            .await
-            .unwrap();
+        let outcome = sync(
+            &client(&server),
+            &source(),
+            Vec::new(),
+            Trigger::Targets,
+            &AgentSyncs::default(),
+        )
+        .await
+        .unwrap();
         assert_eq!(outcome, Outcome::Absent);
     }
 
@@ -661,6 +720,7 @@ spec:
             &source(),
             terms([&Target::default()]),
             Trigger::Resync,
+            &AgentSyncs::default(),
         )
         .await
         .unwrap();
@@ -748,10 +808,18 @@ spec:
             &source(),
             terms([&Target::default()]),
             Trigger::Targets,
+            &AgentSyncs::default(),
         )
         .await;
         assert_eq!(applied.unwrap(), Outcome::Created);
-        let removed = sync(&client, &source(), Vec::new(), Trigger::Targets).await;
+        let removed = sync(
+            &client,
+            &source(),
+            Vec::new(),
+            Trigger::Targets,
+            &AgentSyncs::default(),
+        )
+        .await;
         assert_eq!(removed.unwrap(), Outcome::Removed);
     }
 
@@ -772,6 +840,7 @@ spec:
             &source(),
             terms([&Target::default()]),
             Trigger::Targets,
+            &AgentSyncs::default(),
         )
         .await;
         assert_eq!(outcome.unwrap(), Outcome::Created);
@@ -802,14 +871,19 @@ spec:
         .await
         .unwrap_err();
         assert!(matches!(missing, Error::MonitorApiMissing));
+        let syncs = AgentSyncs::default();
         let outcome = sync(
             &client,
             &source(),
             terms([&Target::default()]),
             Trigger::Targets,
+            &syncs,
         )
         .await;
         assert_eq!(outcome.unwrap(), Outcome::Created);
+        assert_eq!(syncs.count(DAEMON_SET, SyncResult::Success), 1);
+        assert_eq!(syncs.count(POD_MONITOR, SyncResult::Error), 1);
+        assert_eq!(syncs.count(POD_MONITOR, SyncResult::Success), 0);
 
         let mut broken = config_map.clone();
         broken
@@ -825,10 +899,21 @@ spec:
     async fn a_broken_template_is_reported() {
         let server = MockServer::start().await;
         config_map(&server, json!({"other": "x"})).await;
-        let err = sync(&client(&server), &source(), Vec::new(), Trigger::Targets)
-            .await
-            .unwrap_err();
+        let syncs = AgentSyncs::default();
+        let err = sync(
+            &client(&server),
+            &source(),
+            Vec::new(),
+            Trigger::Targets,
+            &syncs,
+        )
+        .await
+        .unwrap_err();
         assert!(matches!(err, Error::MissingTemplate(_)));
+        assert_eq!(syncs.count(DAEMON_SET, SyncResult::Rejected), 1);
+        for result in [SyncResult::Success, SyncResult::Error, SyncResult::Rejected] {
+            assert_eq!(syncs.count(POD_MONITOR, result), 0);
+        }
 
         let nameless = MockServer::start().await;
         config_map(
@@ -836,9 +921,15 @@ spec:
             json!({TEMPLATE_KEY: "apiVersion: apps/v1\nkind: DaemonSet\nmetadata: {}\n"}),
         )
         .await;
-        let err = sync(&client(&nameless), &source(), Vec::new(), Trigger::Targets)
-            .await
-            .unwrap_err();
+        let err = sync(
+            &client(&nameless),
+            &source(),
+            Vec::new(),
+            Trigger::Targets,
+            &AgentSyncs::default(),
+        )
+        .await
+        .unwrap_err();
         assert!(matches!(err, Error::Incomplete("metadata.name")));
 
         let specless = MockServer::start().await;
@@ -852,9 +943,38 @@ spec:
             &source(),
             terms([&Target::default()]),
             Trigger::Targets,
+            &AgentSyncs::default(),
         )
         .await
         .unwrap_err();
         assert!(matches!(err, Error::Incomplete("spec.template.spec")));
+    }
+
+    #[tokio::test]
+    async fn an_invalid_object_is_told_apart_from_a_failed_request() {
+        for (code, expected) in [
+            (400, SyncResult::Rejected),
+            (422, SyncResult::Rejected),
+            (403, SyncResult::Error),
+            (500, SyncResult::Error),
+        ] {
+            let server = MockServer::start().await;
+            config_map(&server, json!({TEMPLATE_KEY: TEMPLATE})).await;
+            Mock::given(method("PATCH"))
+                .respond_with(status(code))
+                .mount(&server)
+                .await;
+            let syncs = AgentSyncs::default();
+            sync(
+                &client(&server),
+                &source(),
+                terms([&Target::default()]),
+                Trigger::Targets,
+                &syncs,
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(syncs.count(DAEMON_SET, expected), 1, "HTTP {code}");
+        }
     }
 }

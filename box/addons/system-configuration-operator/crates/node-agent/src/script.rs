@@ -1,4 +1,4 @@
-use std::io::{self, Read as _};
+use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -8,8 +8,10 @@ use std::time::{Duration, Instant};
 pub const HELPER_COMMAND: &str = "host-exec";
 const SHELL: &str = "/bin/sh";
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const FIRST_POLL: Duration = Duration::from_millis(1);
 const POLL: Duration = Duration::from_millis(50);
 const STDERR_TAIL: usize = 300;
+const STDERR_BYTES: usize = 4096;
 
 #[derive(Clone, Debug)]
 pub enum Scripts {
@@ -77,14 +79,12 @@ impl Scripts {
         let mut child = self.command(script)?.spawn()?;
         let stderr = child.stderr.take();
         let reader = thread::spawn(move || {
-            let mut bytes = Vec::new();
-            if let Some(mut stderr) = stderr {
-                let _ = stderr.read_to_end(&mut bytes);
-            }
+            let bytes = stderr.map_or_default(tail);
             String::from_utf8_lossy(&bytes).trim().to_string()
         });
 
         let deadline = Instant::now() + timeout;
+        let mut poll = FIRST_POLL;
         let status = loop {
             if let Some(status) = child.try_wait()? {
                 break status;
@@ -97,7 +97,8 @@ impl Scripts {
                     format!("timed out after {} seconds", timeout.as_secs()),
                 ));
             }
-            thread::sleep(POLL);
+            thread::sleep(poll);
+            poll = (poll * 2).min(POLL);
         };
         let errors = reader.join().unwrap_or_default();
         let tail: String = errors
@@ -120,6 +121,24 @@ impl Scripts {
                 format!("{code}, {tail}")
             },
         })
+    }
+}
+
+/// Drains the output to its end, but a script that never stops writing cannot fill the memory.
+fn tail(mut output: impl io::Read) -> Vec<u8> {
+    let mut kept = Vec::new();
+    let mut chunk = [0; STDERR_BYTES];
+    loop {
+        match output.read(&mut chunk) {
+            Ok(0) => return kept,
+            Ok(n) => {
+                kept.extend_from_slice(&chunk[..n]);
+                let excess = kept.len().saturating_sub(STDERR_BYTES);
+                kept.drain(..excess);
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => return kept,
+        }
     }
 }
 
@@ -158,6 +177,27 @@ mod tests {
                 success: false,
                 detail: "exit code 3, broken".into()
             }
+        );
+    }
+
+    #[test]
+    fn only_the_end_of_a_long_error_output_is_kept() {
+        let long = [b"start".repeat(5000), b"the end".to_vec()].concat();
+        let kept = tail(long.as_slice());
+        assert_eq!(kept.len(), STDERR_BYTES);
+        assert!(kept.ends_with(b"the end"));
+        assert_eq!(tail(b"short".as_slice()), b"short");
+
+        let run = Scripts::Local
+            .run(
+                "i=0; while [ $i -lt 20000 ]; do echo line-$i; i=$((i+1)); done >&2",
+                SHORT,
+            )
+            .unwrap();
+        assert!(run.detail.ends_with("line-19999"), "{}", run.detail);
+        assert_eq!(
+            run.detail.chars().count(),
+            "exit code 0, ".len() + STDERR_TAIL
         );
     }
 

@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use chrono::{DateTime, Utc};
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 
-use system_configuration_common::crd::binding::NodeConfigurationBinding;
+use super::assignment::Assigned;
 use system_configuration_common::crd::{NodeConfigurationSpec, StrategyType};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,17 +50,13 @@ pub fn max_unavailable(spec: &NodeConfigurationSpec, desired: usize) -> usize {
     budget.max(1)
 }
 
-fn ready(binding: &NodeConfigurationBinding) -> bool {
+fn ready(binding: &Assigned) -> bool {
     binding.status.as_ref().is_some_and(|s| {
         s.ready && s.observed_revision.as_deref() == Some(binding.spec.revision.as_str())
     })
 }
 
-pub fn available(
-    binding: &NodeConfigurationBinding,
-    min_ready_seconds: u32,
-    now: DateTime<Utc>,
-) -> bool {
+pub fn available(binding: &Assigned, min_ready_seconds: u32, now: DateTime<Utc>) -> bool {
     if !ready(binding) {
         return false;
     }
@@ -81,7 +77,7 @@ pub fn plan(
     spec: &NodeConfigurationSpec,
     revision: &str,
     nodes: &BTreeSet<String>,
-    bindings: &[NodeConfigurationBinding],
+    bindings: &[Assigned],
     now: DateTime<Utc>,
 ) -> Plan {
     let mut plan = Plan::default();
@@ -161,20 +157,17 @@ mod tests {
     use super::*;
     use chrono::TimeZone as _;
     use system_configuration_common::crd::binding::{
-        NodeConfigurationBindingSpec, NodeConfigurationBindingStatus,
+        NodeConfigurationBinding, NodeConfigurationBindingSpec, NodeConfigurationBindingStatus,
     };
     use system_configuration_common::crd::testing::spec;
     use system_configuration_common::crd::{RollingUpdate, Rules};
+    use system_configuration_common::partial::testing::partial;
 
     fn now() -> DateTime<Utc> {
         Utc.timestamp_opt(1_800_000_000, 0).unwrap()
     }
 
-    fn binding(
-        node: &str,
-        revision: &str,
-        applied: Option<(&str, bool)>,
-    ) -> NodeConfigurationBinding {
+    fn binding(node: &str, revision: &str, applied: Option<(&str, bool)>) -> Assigned {
         let mut binding = NodeConfigurationBinding::new(
             &format!("mng.{node}"),
             NodeConfigurationBindingSpec {
@@ -197,7 +190,7 @@ mod tests {
             last_transition_time: Some("2027-01-15T07:59:00Z".to_string()),
             ..NodeConfigurationBindingStatus::default()
         });
-        binding
+        partial(&binding)
     }
 
     fn nodes(names: &[&str]) -> BTreeSet<String> {

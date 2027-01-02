@@ -5,8 +5,8 @@ use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use std::collections::BTreeSet;
 
 use super::{
-    DNS_LABEL, FileModeRule, FileRule, LineEditRule, LoginShellRule, NamedRule,
-    NodeConfigurationSpec, RuleAction, ScriptRule,
+    FileModeRule, FileRule, LineEditRule, LoginShellRule, NamedRule, NodeConfigurationSpec,
+    RuleAction, ScriptRule,
 };
 
 pub const MAX_PAYLOAD_BYTES: usize = 900 * 1024;
@@ -22,6 +22,12 @@ fn valid_max_unavailable(value: &IntOrString) -> bool {
 }
 
 pub const MAX_NAME_LEN: usize = 63;
+
+/// The same language as `DNS_LABEL`, without compiling it on every run of an agent.
+fn dns_label(name: &str) -> bool {
+    let inner = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+    !name.is_empty() && !name.starts_with('-') && !name.ends_with('-') && name.bytes().all(inner)
+}
 
 pub fn parse_mode(mode: &str) -> Option<u32> {
     if !(3..=4).contains(&mode.len()) {
@@ -42,13 +48,12 @@ pub fn problems(name: &str, spec: &NodeConfigurationSpec) -> Vec<String> {
             "metadata.name must be at most {MAX_NAME_LEN} characters"
         ));
     }
-    if let Some(group) = &spec.group {
-        let valid = Regex::new(DNS_LABEL).is_ok_and(|re| re.is_match(group));
-        if !valid || group.len() > MAX_NAME_LEN {
-            out.push(format!(
-                "spec.group must be a lowercase DNS label of at most {MAX_NAME_LEN} characters"
-            ));
-        }
+    if let Some(group) = &spec.group
+        && (!dns_label(group) || group.len() > MAX_NAME_LEN)
+    {
+        out.push(format!(
+            "spec.group must be a lowercase DNS label of at most {MAX_NAME_LEN} characters"
+        ));
     }
     if spec.interval_seconds < 30 {
         out.push("spec.intervalSeconds must be at least 30".to_string());
@@ -71,7 +76,7 @@ pub fn problems(name: &str, spec: &NodeConfigurationSpec) -> Vec<String> {
             );
         }
     }
-    let payload = crate::payload::AgentPayload::of(spec).to_json().len();
+    let payload = crate::payload::AgentPayload::of(spec).size();
     if payload > MAX_PAYLOAD_BYTES {
         out.push(format!(
             "spec.rules serialize to {payload} bytes, more than the {MAX_PAYLOAD_BYTES} a binding holds"
@@ -156,11 +161,9 @@ fn script_problems(at: &str, rule: &ScriptRule, out: &mut Vec<String>) {
 pub fn rule_problems(rules: &[NamedRule]) -> Vec<String> {
     let mut out = Vec::new();
     let mut names = BTreeSet::new();
-    let label = Regex::new(DNS_LABEL).ok();
     for (i, rule) in rules.iter().enumerate() {
         let at = format!("rule {:?}", rule.name);
-        let valid = label.as_ref().is_some_and(|re| re.is_match(&rule.name));
-        if !valid || rule.name.len() > MAX_NAME_LEN {
+        if !dns_label(&rule.name) || rule.name.len() > MAX_NAME_LEN {
             out.push(format!(
                 "rules[{i}].name {:?} must be a lowercase DNS label of at most {MAX_NAME_LEN} characters",
                 rule.name
@@ -190,6 +193,17 @@ mod tests {
 
     fn spec(rules: Rules) -> NodeConfigurationSpec {
         crate::crd::testing::spec(rules)
+    }
+
+    #[test]
+    fn a_label_is_what_the_schema_pattern_accepts() {
+        let pattern = Regex::new(super::super::DNS_LABEL).unwrap();
+        for name in [
+            "", "a", "0", "-", "--", "a-", "-a", "a-b", "a--b", "a.b", "A", "a_b", "a b", "a\n",
+            "é", "a-é",
+        ] {
+            assert_eq!(dns_label(name), pattern.is_match(name), "{name:?}");
+        }
     }
 
     #[test]

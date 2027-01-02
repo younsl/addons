@@ -12,13 +12,13 @@ use kube::runtime::{Controller, controller};
 use kube::{Api, Client};
 use system_configuration_common::boot;
 use system_configuration_common::crd::NodeConfiguration;
-use system_configuration_common::crd::binding::NodeConfigurationBinding;
 use system_configuration_common::leader::lead;
 use system_configuration_common::stall::{GRACE, Watchdog};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use crate::cli::{ControllerArgs, ControllerCli};
+use crate::controller::assignment::Assigned;
 use crate::metrics::Metrics;
 use crate::{BUILD, controller as operator};
 
@@ -57,6 +57,7 @@ async fn run(
         Config::default(),
     );
     let configurations = controller.store();
+    metrics.rollouts.watch(configurations.clone());
     let watchdog = Watchdog::default();
     let watched = configurations.clone();
     let reconciles = watchdog.watch("node_configuration", move || {
@@ -72,6 +73,7 @@ async fn run(
             config_map: args.agent_template.clone(),
         },
         agent_syncs,
+        metrics.agent_syncs.clone(),
         shutdown.clone(),
     ));
     let ctx = Arc::new(operator::Context {
@@ -88,7 +90,7 @@ async fn run(
         .with_config(controller::Config::default().debounce(Duration::from_secs(2)))
         // A binding is owned by its node, so it names its resource in the spec.
         .watches(
-            Api::<NodeConfigurationBinding>::all(client.clone()),
+            Api::<Assigned>::all(client.clone()),
             Config::default(),
             |binding| {
                 Some(ObjectRef::<NodeConfiguration>::new(
