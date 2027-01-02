@@ -27,9 +27,9 @@ What every addon does and how ready it is. The maintainer assigns both values, a
 | [kagent-gateway](kagent-gateway) | AI Native Infra / Gateway | Incubating | Regular releases, CRD still at v1alpha1 |
 | [argocd-canary-gate](argocd-canary-gate) | App Definition and Development / Continuous Integration & Delivery | Sandbox | Early releases, Rollout detection still being refined |
 | [hyperbilling-mcp](hyperbilling-mcp) | AI Agent / Agent Tool | Sandbox | Early releases |
-| [imds-bridge](imds-bridge) | Provisioning / Key Management | Sandbox | Temporary workaround until [Harbor](https://github.com/goharbor/harbor) supports [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) |
 | [system-configuration-operator](system-configuration-operator) | Provisioning / Automation & Configuration | Sandbox | New, CRDs at v1alpha1 |
 | [ghes-site-admin-operator](ghes-site-admin-operator) | Provisioning / Automation & Configuration | Archived | [End of support](ghes-site-admin-operator/docs/end-of-support.md) on 2027-01-04 (Mon) |
+| [imds-bridge](imds-bridge) | Provisioning / Key Management | Archived | Stopgap until [Harbor](https://github.com/goharbor/harbor) natively supports [IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html) and [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) |
 
 ## License
 
