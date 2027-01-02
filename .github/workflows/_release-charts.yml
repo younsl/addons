@@ -38,15 +38,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up repo-tools
+        uses: ./.github/actions/setup-repo-tools
+
       - name: Detect charts to release
         id: filter
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_CHART: ${{ inputs.chart }}
+          SELECTED: ${{ inputs.chart }}
           FORCE: ${{ inputs.force }}
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
-        run: .github/scripts/ci-detect-chart-releases.sh
+        run: .github/tools/target/release/repo-tools detect-charts
 
   release:
     needs: detect-changes

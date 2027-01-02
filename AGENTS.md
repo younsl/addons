@@ -77,7 +77,7 @@ There is no repository-wide workspace. A component is one standalone crate, or o
 
 - `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test` pass after every change. The pre-commit hook runs them for changed crates. Run `cargo fmt` after the last edit, tests included.
 - Unit tests in a `#[cfg(test)]` module in the same file. Integration tests in `tests/`.
-- Every addon and CLI lockfile passes `.github/scripts/audit-lockfiles.sh` (cargo audit, npm audit, pnpm audit). An advisory with a patched release is fixed by updating the dependency, never ignored. One without a patch is ignored in the component's own file (`.cargo/audit.toml`, `.npm-audit-ignore`, `auditConfig` in `pnpm-workspace.yaml`) with a one-line reason, and the entry is removed once a patch ships.
+- Every addon, CLI, and `.github/tools` lockfile passes `repo-tools audit` (cargo audit, npm audit, pnpm audit). An advisory with a patched release is fixed by updating the dependency, never ignored. One without a patch is ignored in the component's own file (`.cargo/audit.toml`, `.npm-audit-ignore`, `auditConfig` in `pnpm-workspace.yaml`) with a one-line reason, and the entry is removed once a patch ships.
 - The Rust release workflows (scratch containers and CLI) gate on `trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1` over the component directory, force re-releases included. Zero CRITICAL and zero HIGH findings across its Cargo, npm, and pnpm lockfiles, or nothing is built. No exception: no `.trivyignore`, no `--ignore-unfixed`. A finding without a patched release means replacing or dropping the dependency, else the release stays blocked.
 - Every Rust application under `box/` holds at least 70% line coverage, measured with `cargo llvm-cov`. The release workflows gate on it, so check before any release, force re-releases included.
 
@@ -116,7 +116,7 @@ Every release triggers on push to `main` when a version value inside a file chan
 | Helm chart | `version` in `Chart.yaml` | Pushes to `ghcr.io/younsl/charts/{chart}` |
 | Rust CLI (`ij`) | `version` in `Cargo.toml` | Builds binaries and commits them to `box/cli/ij/dist/x.y.z/` on `main` |
 
-- Release decisions (what changed, what is already published) live in `.github/scripts/ci-*.sh`. Workflows only wire environment and matrices into them. Rust scratch-container projects are listed in `.github/scripts/ci-rust-projects.json`.
+- Release decisions (what changed, what is already published) live in the `repo-tools` crate under `.github/tools/`, which also backs the pre-commit hooks. Workflows only wire environment and matrices into it. Rust scratch-container projects are listed in `.github/tools/rust-projects.json`.
 - The `paths:` list at the top of each workflow in `.github/workflows/` decides which workflow owns a component. Trust it over any list written elsewhere.
 - Editing a Dockerfile without touching its version label runs the workflow and then no-ops. This is the intended way to make non-releasing changes.
 - A re-release keeps the same version: fix, push, and dispatch the workflow with `force=true`, which overwrites the tag. Bump a version only when asked.

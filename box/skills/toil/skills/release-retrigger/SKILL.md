@@ -47,7 +47,7 @@ disable-model-invocation: false
 
 - A plain push does not rebuild: the `detect` job skips a version already published, so the force path needs `force=true`
 - Input name and choice value are read from the workflow's `workflow_dispatch` block, the authoritative list, not from any list written here
-- The choice value is the release name, not the directory (addons: `kuo` for `kubernetes-upgrade-operator`, mapped in `.github/scripts/ci-rust-projects.json`)
+- The choice value is the release name, not the directory (addons: `kuo` for `kubernetes-upgrade-operator`, mapped in `.github/tools/rust-projects.json`)
 - Dispatch one command per project: a shell loop over `gh workflow run` may be denied where single dispatches pass
 - Tag path only where the repo `AGENTS.md` allows deleting registry artifacts, otherwise force path or report
 - Cleanup commands are independent and run in parallel with errors suppressed for missing items

@@ -34,6 +34,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up repo-tools
+        uses: ./.github/actions/setup-repo-tools
+
       - name: Generate release matrices
         id: gen
         env:
@@ -42,7 +45,7 @@ jobs:
           FORCE: ${{ inputs.force }}
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
-        run: .github/scripts/ci-detect-container-releases.sh
+        run: .github/tools/target/release/repo-tools detect-containers
 
   build:
     needs: detect

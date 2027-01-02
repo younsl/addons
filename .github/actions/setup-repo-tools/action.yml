@@ -1,0 +1,21 @@
+name: Set up repo-tools
+description: Build .github/tools, or restore it from the cache
+
+runs:
+  using: composite
+  steps:
+    - name: Cache binary
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: .github/tools/target/release/repo-tools
+        key: ${{ runner.os }}-${{ runner.arch }}-repo-tools-${{ hashFiles('.github/tools/src/**', '.github/tools/Cargo.*') }}
+
+    - name: Setup Rust
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Build
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo build --release --locked --manifest-path .github/tools/Cargo.toml
