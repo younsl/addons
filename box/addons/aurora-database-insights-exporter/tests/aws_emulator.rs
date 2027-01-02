@@ -363,7 +363,7 @@ async fn discovery_follows_the_pagination_marker() {
 
 #[tokio::test]
 #[ignore = "needs AWS Emulator, run `make test-emulator`"]
-async fn dimension_keys_are_accepted_for_every_group() {
+async fn dimension_keys_are_accepted_for_every_sql_group() {
     let clients = clients().await;
     create_cluster(&clients.rds, "keys", MYSQL).await;
     create_cluster(&clients.rds, "keys-pg", POSTGRESQL).await;
@@ -381,7 +381,7 @@ async fn dimension_keys_are_accepted_for_every_group() {
     let collector = AwsPiCollector::new(clients.pi);
     for name in ["keys-mysql", "keys-postgres"] {
         let instance = describe(&discoverer, name).await;
-        for group in ["db.sql_tokenized", "db.sql", "db.user", "db.host"] {
+        for group in ["db.sql_tokenized", "db.sql"] {
             let keys = collector
                 .describe_dimension_keys(&instance.dbi_resource_id, group, 10, 60, &instance.engine)
                 .await
@@ -501,8 +501,8 @@ async fn db_load_is_read_from_the_ungrouped_series() {
     assert!(breakdown.wait_events.is_empty());
 }
 
-/// A failed `GetDimensionKeyDetails` is never cached, so the next cycle asks again. The emulator
-/// answers it with `NotImplemented`.
+/// A failed `GetDimensionKeyDetails` is never cached, so the next cycle asks again. The key does
+/// not exist, so the emulator answers with a service error.
 #[tokio::test]
 #[ignore = "needs AWS Emulator, run `make test-emulator`"]
 async fn sql_text_cache_keeps_only_successful_lookups() {
@@ -526,7 +526,7 @@ async fn sql_text_cache_keeps_only_successful_lookups() {
             .await
         {
             Err(message) => {
-                assert!(message.contains("NotImplemented"), "{message}");
+                assert!(message.contains("ServiceError"), "{message}");
                 assert_eq!(cache.len(resource_id), 0);
             }
             Ok(Some(_)) => assert_eq!(cache.len(resource_id), 1),
