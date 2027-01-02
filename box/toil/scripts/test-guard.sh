@@ -3,7 +3,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-guard=toil/hooks/guard.sh
+guard=hooks/guard.sh
 fail=0
 
 expect() {

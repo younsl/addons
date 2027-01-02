@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Claude Code plugin marketplace. The `toil` plugin holds the conventions, verification gates, and guarded workflows for Site Reliability Engineering (SRE) work, one skill per file type or workflow.
+Claude Code plugin that is also its own marketplace. It holds the conventions, verification gates, and guarded workflows for Site Reliability Engineering (SRE) work, one skill per file type or workflow.
 
 ## Layout
 
-- `.claude-plugin/marketplace.json`: marketplace `younsl`
-- `toil/skills/<name>/`: skills
-- `toil/hooks/`: `guard.sh` PreToolUse guard and `one-resource.sh` PostToolUse check with its SessionStart baseline, wired in `hooks.json`
-- `toil/skills/<name>/scripts/`: executables a skill owns, such as `terraform-generator/scripts/tf-safe-apply`
+- `.claude-plugin/`: `plugin.json` of the plugin `toil` and `marketplace.json` of the marketplace `younsl`
+- `skills/<name>/`: skills
+- `hooks/`: `guard.sh` PreToolUse guard and `one-resource.sh` PostToolUse check with its SessionStart baseline, wired in `hooks.json`
+- `skills/<name>/scripts/`: executables a skill owns, such as `terraform-generator/scripts/tf-safe-apply`
 - `scripts/`: `check.sh` (validation), `test-guard.sh` (guard cases), `test-one-resource.sh` (template check cases), `install.sh` (local link), `skill-toc.py` (Contents for long skills), `eval-cases.py` (renders skill evals as `claude plugin eval` cases)
 
 ## Rules
@@ -19,7 +19,7 @@ Claude Code plugin marketplace. The `toil` plugin holds the conventions, verific
 - A SKILL.md over 100 lines carries a `## Contents` index of its `##` and `###` headings right before the first section. `scripts/skill-toc.py` writes it, and `scripts/check.sh` fails when it is missing or out of sync, so rerun the script after adding, renaming, or removing a heading
 - Public repo: no company names, internal hosts, ticket keys, account IDs, private IPs, emails, or people. Examples use `example.com`, `10.0.0.0/16`, `123456789012`
 - Prose follows the writing-style skill: no em dash, no semicolons, links on keywords
-- A safety rule that must hold even when no skill is loaded goes in `toil/hooks/guard.sh` with allow, ask, and deny cases in `scripts/test-guard.sh`. Guard decisions prefer ask over deny unless a safe alternative exists
+- A safety rule that must hold even when no skill is loaded goes in `hooks/guard.sh` with allow, ask, and deny cases in `scripts/test-guard.sh`. Guard decisions prefer ask over deny unless a safe alternative exists
 - Terraform applies go through `tf-safe-apply` only. Never weaken its delete and replace check or the guard rule that enforces it
-- Bump `version` in `toil/.claude-plugin/plugin.json` when skill behavior changes
-- `scripts/check.sh` passes before every commit. Commits follow the root AGENTS.md format with the `[skills]` prefix
+- Bump `version` in `.claude-plugin/plugin.json` when skill behavior changes
+- `scripts/check.sh` passes before every commit. Commits follow the root AGENTS.md format with the `[toil]` prefix

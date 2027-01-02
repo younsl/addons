@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Usage: scripts/eval-cases.py [SKILL]...
 
-Render toil/skills/*/evals/evals.json into claude plugin eval cases under
-toil/eval-cases/, then run from the repo root:
-  claude plugin eval ./toil --eval-dir eval-cases --output-dir toil/eval-cases/results/<run>
+Render skills/*/evals/evals.json into claude plugin eval cases under
+eval-cases/, then run from box/toil:
+  claude plugin eval . --eval-dir eval-cases --output-dir eval-cases/results/<run>
 """
 import json
 import shutil
@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ROOT / "toil" / "skills"
-OUT = ROOT / "toil" / "eval-cases"
+SKILLS = ROOT / "skills"
+OUT = ROOT / "eval-cases"
 MAX_TURNS = 25
 TOOLS = "[Read, Glob, Grep, Skill]"
 DRY_RUN = (

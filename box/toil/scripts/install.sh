@@ -10,6 +10,6 @@ if [[ -e "$target" && ! -L "$target" ]]; then
   echo "error: $target exists and is not a symlink, move it first" >&2
   exit 1
 fi
-ln -sfn "$root/toil" "$target"
-echo "[link] $target -> $root/toil"
+ln -sfn "$root" "$target"
+echo "[link] $target -> $root"
 echo "Run /reload-plugins in Claude Code to load toil@skills-dir."

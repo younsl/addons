@@ -2,7 +2,22 @@
 
 [Skills](https://code.claude.com/docs/en/skills) for DevOps and Site Reliability Engineering (SRE) individual contributors (ICs), the engineers who do the hands-on work. They take repetitive work off your hands. Named after [toil](https://sre.google/sre-book/eliminating-toil/), the SRE word for manual work that grows with the service and leaves nothing lasting behind.
 
-A skill holds only what the model cannot know by itself: conventions, site values, and guarded scripts. It loads when a task matches, or by name, such as `/toil:git-ship`. See [Install](../README.md#install).
+A skill holds only what the model cannot know by itself: conventions, site values, and guarded scripts. It loads when a task matches, or by name, such as `/toil:git-ship`. See [Install](#install).
+
+## Install
+
+Run in Claude Code from a clone of this repository:
+
+```console
+/plugin marketplace add ./box/toil
+/plugin install toil@younsl
+```
+
+To load edits without reinstalling, link the clone instead and run `/reload-plugins`:
+
+```console
+$ box/toil/scripts/install.sh
+```
 
 ## Skills
 
@@ -44,3 +59,15 @@ Both hooks run even when no skill is loaded. The first checks every Bash command
 - Destroy and direct state changes ask first.
 
 The second checks Helm chart templates after every Write, Edit, and Bash call. A file that gained a second resource is sent back to be split, one file per resource.
+
+## Development
+
+Run the checks before every commit:
+
+```console
+$ box/toil/scripts/check.sh
+```
+
+## License
+
+[Apache License 2.0](../../LICENSE)

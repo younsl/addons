@@ -10,13 +10,13 @@ err() {
 }
 
 if command -v claude >/dev/null 2>&1; then
-  claude plugin validate . >/dev/null || err "marketplace manifest is invalid"
-  claude plugin validate toil --strict >/dev/null || err "toil plugin is invalid (run: claude plugin validate toil --strict)"
+  claude plugin validate .claude-plugin/marketplace.json >/dev/null || err "marketplace manifest is invalid"
+  claude plugin validate . --strict >/dev/null || err "toil plugin is invalid (run: claude plugin validate . --strict)"
 else
   err "claude CLI not found, plugin manifests were not validated"
 fi
 
-for skill in toil/skills/*/; do
+for skill in skills/*/; do
   dir="${skill%/}"
   name="$(basename "$dir")"
   file="$dir/SKILL.md"
@@ -40,14 +40,14 @@ for skill in toil/skills/*/; do
   fi
 done
 
-python3 scripts/skill-toc.py toil/skills/*/SKILL.md >/dev/null || err "skill-toc rewrote a Contents section, review and commit it"
+python3 scripts/skill-toc.py skills/*/SKILL.md >/dev/null || err "skill-toc rewrote a Contents section, review and commit it"
 scripts/test-guard.sh >/dev/null || err "guard hook regression (run scripts/test-guard.sh)"
 scripts/test-one-resource.sh >/dev/null || err "one-resource hook regression (run scripts/test-one-resource.sh)"
-for test in toil/skills/*/scripts/test_*.py; do
+for test in skills/*/scripts/test_*.py; do
   PYTHONDONTWRITEBYTECODE=1 python3 "$test" >/dev/null 2>&1 || err "$test failed"
 done
 if command -v shellcheck >/dev/null 2>&1; then
-  grep -lE '^#!.*sh$' scripts/*.sh toil/hooks/*.sh toil/skills/*/scripts/* | xargs shellcheck || err "shellcheck failed"
+  grep -lE '^#!.*sh$' scripts/*.sh hooks/*.sh skills/*/scripts/* | xargs shellcheck || err "shellcheck failed"
 fi
 
 scan() {

@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "toil",
-      "source": "./toil",
+      "source": "./",
       "description": "Conventions, verification gates, and guarded workflows for Site Reliability Engineering (SRE) work across Kubernetes, Helm, Terraform, observability, CI, and releases."
     }
   ]

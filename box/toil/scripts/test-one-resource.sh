@@ -2,7 +2,7 @@
 # Usage: scripts/test-one-resource.sh
 set -euo pipefail
 
-hook="$(cd "$(dirname "${BASH_SOURCE[0]}")/../toil/hooks" && pwd)/one-resource.sh"
+hook="$(cd "$(dirname "${BASH_SOURCE[0]}")/../hooks" && pwd)/one-resource.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export TMPDIR="$work/tmp"
