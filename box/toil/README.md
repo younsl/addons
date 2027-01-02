@@ -6,18 +6,20 @@ A skill holds only what the model cannot know by itself: conventions, site value
 
 ## Install
 
-Run in Claude Code from a clone of this repository:
+Run in Claude Code from the root of a clone of this repository:
 
 ```console
 /plugin marketplace add ./box/toil
 /plugin install toil@younsl
 ```
 
-To load edits without reinstalling, link the clone instead and run `/reload-plugins`:
+Or link the clone without a marketplace. Use one way only, since an installed plugin keeps the linked one from loading:
 
 ```console
 $ box/toil/scripts/install.sh
 ```
+
+Both ways read the clone directly. Run `/reload-plugins` after an edit.
 
 ## Skills
 
