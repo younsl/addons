@@ -6,7 +6,7 @@ argument-hint: "[chart path, manifest path, or resource kind]"
 license: Apache-2.0
 compatibility: helm, kubeconform, helm-docs; helm-unittest when the chart has tests; kubectl for server-side dry-run
 metadata:
-  version: "3.1.0"
+  version: "3.2.0"
   category: generator
   related: helm-bump promql-generator terraform-generator dc
 allowed-tools: Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(kubectl apply --dry-run=server *) Bash(kubectl get *) Bash(kubectl api-resources *) Bash(jq *) Bash(yq *) Bash(diff *) Bash(git diff *) Read Write Edit Grep Glob
@@ -74,7 +74,7 @@ The chart sections cover chart files. Workloads through Operations cover every m
 
 ## templates/
 
-- One YAML file declares exactly one resource. Never declare a second one after `---`, not even a small companion (ServiceAccount with its RBAC, Role with RoleBinding, Service with ServiceMonitor) or a second object of the same kind
+- One YAML file declares exactly one resource. Never declare a second one after `---`, not even a small companion (ServiceAccount with its RBAC, Role with RoleBinding, Service with ServiceMonitor) or a second object of the same kind. This holds while writing, not only in review: list the resources first, then create one file for each. The toil `one-resource.sh` hook reports a file that gained a second resource, through Write, Edit, or Bash alike, and it is split before any other work
 - A `range` that renders one declared resource per list item is fine, `---` separator inside the loop included. The rule counts resources declared in the source, not objects rendered
 - File name is the lowercase kind (`clusterrolebinding.yaml`), plus a `-<component>` suffix when the kind repeats, unless the chart's siblings follow another pattern. A condition shared by split files is repeated in each file
 
@@ -169,7 +169,7 @@ Target is the named commit or path, else the uncommitted diff plus commits ahead
 ## Validation
 
 - `helm lint --strict` and `helm template` for every values file in use, with `--api-versions <group/version/Kind>` for each `.Capabilities`-guarded kind, piped to `kubeconform -strict`
-- Every template file the change adds or edits declares at most one resource: `grep -c '^kind:' templates/<file>` on the source, not the render, prints 0 or 1
+- Every template file the change adds or edits declares at most one resource: `grep -c '^kind:' templates/<file>` on the source, not the render, prints 0 or 1, or more only when an `if`/`else` picks one of the kinds. The result is reported as a line of its own, and files that were already in breach are listed with it
 - A values file with a misspelled root or `config` key fails `helm template`, and so does a wrong type (`--set tolerations=abc`). In the first of the two releases only the wrong type fails
 - Every root key read as `.Values.<key>` under `templates/` exists in values.yaml
 - `helm unittest` when `tests/` exists

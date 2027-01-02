@@ -16,9 +16,11 @@ A skill holds only what the model cannot know by itself: conventions, site value
 
 How they work, in pictures: [disk-cleanup](docs/disk-cleanup.md), [jira-issue](docs/jira-issue.md), [unfork](docs/unfork.md).
 
-## Guard hook
+## Hooks
 
-The hook checks every Bash command, even when no skill is loaded.
+Both hooks run even when no skill is loaded. The first checks every Bash command before it runs.
 
 - A raw Terraform, OpenTofu, or Terragrunt apply is denied. Use [tf-safe-apply](skills/terraform-generator/scripts/tf-safe-apply), which stops on any delete or replace the request did not name.
 - Destroy and direct state changes ask first.
+
+The second checks Helm chart templates after every Write, Edit, and Bash call. A file that gained a second resource is sent back to be split, one file per resource.

@@ -6,7 +6,7 @@ argument-hint: "[path or version]"
 license: Apache-2.0
 compatibility: Uses whichever toolchains the change touches (cargo, cargo-llvm-cov, go, helm, helm-docs, kubeconform, terraform, terragrunt, actionlint, glab, hadolint, docker, trivy); missing tools are reported as not run
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
   category: validator
   related: git-ship release-retrigger writing-style helm-chart terraform-generator
 allowed-tools: Bash(cargo *) Bash(go *) Bash(gofmt *) Bash(make *) Bash(helm *) Bash(helm-docs *) Bash(kubeconform *) Bash(terraform *) Bash(terragrunt *) Bash(actionlint *) Bash(glab ci lint*) Bash(hadolint *) Bash(docker build *) Bash(trivy *) Bash(grep *) Bash(git *) Read Grep Glob
@@ -34,7 +34,7 @@ Answer "is it done?" with evidence, not memory of what was attempted.
 | Rust | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; before a release `cargo llvm-cov --fail-under-lines 70` (or the repo `coverage` target), below threshold is failed |
 | Go | `gofmt -l` empty, `go fix ./...` repeated until no diff, `go vet ./...`, `go test ./...` |
 | Rust, Go, or Node project, any file | `trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 <project dir>` exits 0, without `--ignore-unfixed` or a `.trivyignore`. One finding is failed, fixable or not. Not run blocks a done verdict |
-| Helm chart | `helm-chart` skill Validation (`helm lint --strict`, `helm template` per values file piped to `kubeconform -strict`, `helm unittest`, helm-docs) |
+| Helm chart | One resource per changed template (`grep -c '^kind:'` prints 0 or 1), 2 or more is failed unless an `if`/`else` picks one of the kinds. Then the `helm-chart` skill Validation (`helm lint --strict`, `helm template` per values file piped to `kubeconform -strict`, `helm unittest`, helm-docs) |
 | Terraform | `terraform-generator` skill Validation (`terraform fmt -check -recursive` or `terragrunt hcl fmt --check`, `validate`) |
 | Kubernetes YAML | `helm-chart` skill Validation (`kubeconform -strict` with CRD schemas; server-side dry-run only where cluster access exists) |
 | GitHub Actions workflow | `actionlint` with the repo `.github/actionlint.yaml` declaring the `ubuntu-26.04*` runner labels (github-actions-generator Validation). A missing config is reported, never bypassed with `-ignore` |

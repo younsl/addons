@@ -6,9 +6,9 @@ Claude Code plugin marketplace. The `toil` plugin holds the conventions, verific
 
 - `.claude-plugin/marketplace.json`: marketplace `younsl`
 - `toil/skills/<name>/`: skills
-- `toil/hooks/`: `guard.sh` PreToolUse guard, wired in `hooks.json`
+- `toil/hooks/`: `guard.sh` PreToolUse guard and `one-resource.sh` PostToolUse check with its SessionStart baseline, wired in `hooks.json`
 - `toil/skills/<name>/scripts/`: executables a skill owns, such as `terraform-generator/scripts/tf-safe-apply`
-- `scripts/`: `check.sh` (validation), `test-guard.sh` (guard cases), `install.sh` (local link), `skill-toc.py` (Contents for long skills), `eval-cases.py` (renders skill evals as `claude plugin eval` cases)
+- `scripts/`: `check.sh` (validation), `test-guard.sh` (guard cases), `test-one-resource.sh` (template check cases), `install.sh` (local link), `skill-toc.py` (Contents for long skills), `eval-cases.py` (renders skill evals as `claude plugin eval` cases)
 
 ## Rules
 
