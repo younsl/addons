@@ -15,6 +15,9 @@ Every addon README carries a maturity badge. The level names follow the [CNCF pr
 - **Graduated**: Stable and production ready
 - **Archived**: End of life. No further releases, and the artifacts can be removed
 
+> [!WARNING]
+> The source code, container images, and Helm charts of an Archived addon can be deleted at any time.
+
 <details>
 <summary>Maturity of every addon</summary>
 
