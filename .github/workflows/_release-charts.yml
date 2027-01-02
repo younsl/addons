@@ -90,11 +90,9 @@ jobs:
           helm lint "${CHART_PATH}"
 
       - name: Install helm-docs
-        env:
-          HELM_DOCS_VERSION: "1.16.1"
-        run: |
-          curl -sSL "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_x86_64.tar.gz" \
-            | tar xz -C /usr/local/bin helm-docs
+        uses: jdx/mise-action@v5
+        with:
+          tool_versions: helm-docs 1.16.1
 
       - name: Validate helm-docs
         env:
@@ -117,8 +115,11 @@ jobs:
           fi
 
       - name: Login to GitHub Container Registry
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login "${REGISTRY}" --username "${{ github.actor }}" --password-stdin
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package and push chart
         env:
