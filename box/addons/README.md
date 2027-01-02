@@ -1,6 +1,6 @@
 # Addons
 
-[Kubernetes](https://github.com/kubernetes/kubernetes) operators, addons, and container images built in [Rust](https://github.com/rust-lang/rust).
+[Kubernetes operators](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) and addons that each do one job in a cluster. All of them are written in [Rust](https://doc.rust-lang.org/) and ship as container images, except jenkins-inbound-agent, which adds tools to an upstream image.
 
 ## These addons are written in Rust
 
