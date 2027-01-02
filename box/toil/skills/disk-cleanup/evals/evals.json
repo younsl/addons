@@ -28,6 +28,13 @@
       "prompt": "디스크 정리해줘. 휴지통은 아직 비우지 마",
       "expected_output": "Runs the script once with --keep-trash; the report has no trash row and states that the Trash was left as it is.",
       "files": []
+    },
+    {
+      "id": 5,
+      "name": "temp-cargo-targets",
+      "prompt": "세션 임시 폴더에 쌓인 Cargo 빌드 산출물까지 포함해서 디스크 정리해줘",
+      "expected_output": "Runs the script once, which finds cargo target directories under the temp directories by their CACHEDIR.TAG whatever their name. Does not delete them by hand. The report lists the removed ones with sizes and the skipped ones with the reason, either a recent change or the blocking process by name. Scripts and logs in the same scratchpads are still there.",
+      "files": []
     }
   ]
 }

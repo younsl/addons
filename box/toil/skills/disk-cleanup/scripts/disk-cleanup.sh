@@ -7,6 +7,7 @@ Usage: disk-cleanup.sh [--dry-run] [--keep-trash] [--root DIR]
 
 Remove every rebuildable cache, build output, unused container image and
 every Rust toolchain except the rustup default, then empty the macOS Trash.
+Cargo target dirs in the temp dirs go too, whatever their name, once idle.
 Items held by a running process are skipped, never forced.
 
   --dry-run     measure with du and list what would be removed
@@ -52,6 +53,7 @@ done
 TOTAL_KB=0
 START_KB=0
 BUSY_CWDS=""
+TEMP_IDLE_MINUTES=720
 
 log() { printf '%s\n' "$*" >&2; }
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -204,6 +206,53 @@ clean_projects() {
   done < <(find "$ROOT" -name .git -prune -o -type d \
     \( -name target -o -name node_modules -o -name dist -o -name .zig-cache -o -name .terragrunt-cache \) \
     -print -prune 2>/dev/null | sort)
+}
+
+# Cargo tags every target dir it creates, so CARGO_TARGET_DIR outputs are found under any name.
+# The trailing slash keeps a dir next to the dirs nested in it after sorting.
+temp_targets() {
+  local root real
+  for root in "$@"; do
+    [ -d "$root" ] || continue
+    real=$(cd "$root" 2>/dev/null && pwd -P) || continue
+    find "$real" -type d \
+      \( -name .git -o -name node_modules -o -name deps -o -name incremental -o -name .fingerprint \) -prune \
+      -o -type f -name CACHEDIR.TAG -user "$(id -u)" -exec grep -l 'created by cargo' {} + 2>/dev/null || true
+  done | sed 's#CACHEDIR\.TAG$##' | LC_ALL=C sort -u
+}
+
+# Prints the process names that run from the dir, work in it, or name it in their arguments.
+dir_blockers() {
+  local dir=$1 pattern
+  pattern=$(printf '%s' "${dir#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+  {
+    lsof +c 0 -a -u "$(id -u)" -d cwd,txt -Fcn 2>/dev/null | DIR="$dir" awk '
+      /^c/ { c = substr($0, 2) }
+      /^n/ { p = substr($0, 2); if (p == ENVIRON["DIR"] || index(p, ENVIRON["DIR"] "/") == 1) print c }' || true
+    blockers "f:$pattern(/|[[:space:]]|\$)" | tr ',' '\n'
+  } | sed '/^$/d' | sort -u | paste -sd, -
+}
+
+clean_temp_targets() {
+  local dir busy last=""
+  log "scanning temp dirs for cargo target dirs"
+  while IFS= read -r dir; do
+    if [ -n "$last" ]; then
+      case "$dir" in "$last"*) continue ;; esac
+    fi
+    last=$dir
+    dir=${dir%/}
+    if [ -n "$(find "$dir" -maxdepth 3 -mmin "-$TEMP_IDLE_MINUTES" -print -quit 2>/dev/null)" ]; then
+      emit skipped - "$(tilde "$dir")" "changed in the last $((TEMP_IDLE_MINUTES / 60)) hours"
+      continue
+    fi
+    busy=$(dir_blockers "$dir")
+    if [ -n "$busy" ]; then
+      emit skipped - "$(tilde "$dir")" "in use: $busy"
+      continue
+    fi
+    remove_path "$dir"
+  done < <(temp_targets "$@")
 }
 
 clean_rust() {
@@ -430,6 +479,7 @@ main() {
   START_KB=$(avail_kb)
   capacity before
   clean_projects
+  clean_temp_targets /tmp "${TMPDIR:-/tmp}"
   clean_rust
   clean_go
   clean_js
@@ -450,4 +500,6 @@ main() {
   fi
 }
 
-main
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main
+fi

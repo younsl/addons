@@ -24,6 +24,7 @@ disable-model-invocation: false
 - A request for the Trash alone does not run the script. Name its items, then empty it through Finder
 - Rust keeps only the toolchain from `rustup default`; `stable` and channels pinned in `rust-toolchain.toml` are removed and re-download on the next build in those repos
 - Project build outputs (`target`, `node_modules`, `dist`, `.zig-cache`, `.terragrunt-cache`) are removed only when git ignores them, or outside git when the matching `Cargo.toml` or `package.json` sits next to them
+- Cargo target directories under `/tmp` and `$TMPDIR` (`CARGO_TARGET_DIR` outputs of agent sessions, under any name) are removed only when they carry the `CACHEDIR.TAG` that cargo writes, nothing in them changed for 12 hours, and no process uses them. Everything else in a session scratchpad stays
 - An item in use by a live process is skipped, never forced; the report names the blocking process by name only
 - Process listings use process names; full command lines can carry inline secrets and never go into the report
 - Reclaimed size per item is the `df` free-space delta, so concurrent writes can make it read low
@@ -46,6 +47,7 @@ disable-model-invocation: false
 |---------|-------|
 | `partial: still being written` | A build wrote into the directory during removal; rerun after it ends |
 | `~/.cache/uv (current buckets)` skipped | `uvx` processes (MCP servers) hold the cache; only stale `*-vN` buckets go |
+| `changed in the last 12 hours` | A session built there recently and may still need the output. Rerun later |
 | `go build ... cache` skipped with `go` | A `go test` or `go build` is running, often an e2e suite with a kind cluster |
 | `podman` reclaimed less than the dry run | Images still referenced by stopped containers stay |
 | `trash` skipped | The terminal app has no Finder access (System Settings, Privacy & Security, Automation). macOS also blocks listing `~/.Trash` directly |
@@ -56,7 +58,7 @@ disable-model-invocation: false
 
 - Capacity before and after from the script's stderr
 - Table of `removed` rows, largest first; group the many `.terragrunt-cache` and `dist` rows into one line each with count and sum
-- `skipped` rows with the blocking process
+- `skipped` rows with the blocking process or the reason
 - Number and names of the Trash items deleted, since they cannot be restored
 - Toolchain kept and toolchains removed
 
